@@ -228,19 +228,6 @@ function buildingChar(b: CampusBuilding): string {
   return hit ? hit[0] : 'n'
 }
 
-// 建物の地面の影。建物の外形の外にもはみ出すため、本体より先に別に描く。
-function drawBuildingShadow(ctx: Ctx, b: CampusBuilding): void {
-  ctx.save()
-  ctx.globalAlpha = 0.4
-  ctx.fillStyle = CAMPUS_PALETTE.shadow
-  ctx.fillRect(b.x + 6, b.y + 10, b.w, b.h)
-  ctx.globalAlpha = 0.22
-  ctx.fillRect(b.x + 3, b.y + 5, b.w, b.h)
-  ctx.globalAlpha = 0.12
-  ctx.fillRect(b.x, b.y + 2, b.w, b.h)
-  ctx.restore()
-}
-
 // 矩形のうち、文字 ch のマスに重なる部分だけを塗る。不整形の建物が周囲の道や草を覆わないようにする。
 function fillIn(ctx: Ctx, ch: string, x: number, y: number, w: number, h: number): void {
   const c0 = Math.floor(x / CAMPUS_CELL)
@@ -370,11 +357,6 @@ function drawBuildingBody(ctx: Ctx, b: CampusBuilding, rng: Rng): void {
   ctx.globalAlpha = 0.45
   ctx.fillStyle = CAMPUS_PALETTE.shadow
   fill(b.x, wallY - 2, b.w, 3)
-  // 建物の外形を濃い線で縁取り、地面と混ざらないようにする。
-  ctx.globalAlpha = 0.7
-  ctx.strokeStyle = CAMPUS_PALETTE.shadow
-  ctx.lineWidth = 2
-  ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2)
   ctx.restore()
 }
 
@@ -524,37 +506,7 @@ function drawProps(ctx: Ctx, rng: Rng): void {
   ctx.save()
   const width = CAMPUS_LAYOUT.width
   const height = CAMPUS_LAYOUT.height
-  const flowerColors = [CAMPUS_PALETTE.flowerPink, CAMPUS_PALETTE.flowerYellow, CAMPUS_PALETTE.flowerWhite]
-  let flowers = 0
-  for (let attempt = 0; attempt < 340 * 20 && flowers < 340; attempt += 1) {
-    const x = Math.floor(rng() * width)
-    const y = Math.floor(rng() * height)
-    if (cellAtPoint(x, y) !== '.') continue
-    flowers += 1
-    ctx.globalAlpha = 1
-    ctx.fillStyle = pick(rng, flowerColors)
-    ctx.fillRect(x, y, 3, 3)
-    ctx.fillRect(x + 2, y - 2, 2, 2)
-  }
-  let bushes = 0
-  for (let attempt = 0; attempt < 90 * 20 && bushes < 90; attempt += 1) {
-    const x = Math.floor(rng() * width)
-    const y = Math.floor(rng() * height)
-    if (cellAtPoint(x, y) !== '.' || !spotClear(x, y)) continue
-    bushes += 1
-    ctx.globalAlpha = 0.9
-    ctx.fillStyle = CAMPUS_PALETTE.shadow
-    ctx.beginPath()
-    ctx.arc(x + 2, y + 3, between(rng, 5, 9), 0, TAU)
-    ctx.fill()
-    ctx.fillStyle = pick(rng, [CAMPUS_PALETTE.canopyDark, CAMPUS_PALETTE.canopyMid])
-    ctx.beginPath()
-    ctx.arc(x, y, between(rng, 5, 9), 0, TAU)
-    ctx.fill()
-    ctx.globalAlpha = 0.5
-    ctx.fillStyle = CAMPUS_PALETTE.canopyLight
-    ctx.fillRect(x - 3, y - 5, 4, 3)
-  }
+  // (装飾の花・低木は削除)
   const roadside = roadsideGrass()
   for (let i = 0; i < 8 && roadside.length > 0; i += 1) {
     const cell = roadside[Math.floor(((i + 0.5) / 8) * roadside.length)]
@@ -636,7 +588,6 @@ function drawSignboard(ctx: Ctx, x: number, y: number): void {
 export function drawCampusBase(ctx: Ctx): void {
   const rng = mulberry32(0x5fc0a5)
   drawTerrain(ctx, rng)
-  for (const b of CAMPUS_LAYOUT.buildings) drawBuildingShadow(ctx, b)
   for (const b of CAMPUS_LAYOUT.buildings) drawBuilding(ctx, b, rng)
   drawTrees(ctx, rng)
   drawProps(ctx, rng)

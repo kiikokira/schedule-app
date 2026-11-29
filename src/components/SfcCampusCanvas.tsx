@@ -396,7 +396,7 @@ export default function SfcCampusCanvas({
 
       const view = viewRef.current
       const map = { w: scene.mapW, h: scene.mapH }
-      const hudInset = 90 / scene.zoom
+      const hudInset = 110 / scene.zoom
       const targetCam = clampCamera(posRef.current, view, map, 1, hudInset)
       const k = 1 - Math.exp(-10 * dt)
       camRef.current = clampCamera(

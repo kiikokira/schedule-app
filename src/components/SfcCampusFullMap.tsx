@@ -91,7 +91,7 @@ export default function SfcCampusFullMap({ scene, playerX, playerY, onClose }: P
         <div
           style={{
             position: 'relative',
-            width: 'min(100%, 380px)',
+            width: 'min(100%, 520px)',
             aspectRatio: `${scene.mapW} / ${scene.mapH}`,
             alignSelf: 'center',
             flexShrink: 0,

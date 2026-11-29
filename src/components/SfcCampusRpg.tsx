@@ -183,8 +183,8 @@ export default function SfcCampusRpg({
         data-testid="sfc-map-card"
         style={{
           position: 'relative',
-          height: 'min(62vh, 560px)',
-          minHeight: 360,
+          height: 'min(70vh, 640px)',
+          minHeight: 420,
           borderRadius: 16,
           overflow: 'hidden',
           border: `2px solid ${GOLD}`,

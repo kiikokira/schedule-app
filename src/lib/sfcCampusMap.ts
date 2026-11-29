@@ -13,7 +13,7 @@ export type MapLabel = { text: string; x: number; y: number; kind: 'building' | 
 
 export const MAP_W = CAMPUS_LAYOUT.width
 export const MAP_H = CAMPUS_LAYOUT.height
-export const ZOOM = 1.6
+export const ZOOM = 1.4
 export const PLAYER_RADIUS = 6
 
 function cellCenter(cell: { col: number; row: number }): { x: number; y: number } {
