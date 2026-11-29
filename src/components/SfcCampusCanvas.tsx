@@ -396,7 +396,8 @@ export default function SfcCampusCanvas({
 
       const view = viewRef.current
       const map = { w: scene.mapW, h: scene.mapH }
-      const targetCam = clampCamera(posRef.current, view, map, 1)
+      const hudInset = 90 / scene.zoom
+      const targetCam = clampCamera(posRef.current, view, map, 1, hudInset)
       const k = 1 - Math.exp(-10 * dt)
       camRef.current = clampCamera(
         {
@@ -406,6 +407,7 @@ export default function SfcCampusCanvas({
         view,
         map,
         1,
+        hudInset,
       )
 
       const dpr = dprRef.current
@@ -436,6 +438,7 @@ export default function SfcCampusCanvas({
         dirRef.current,
         walkFrame as 0 | 1,
         moving,
+        scene.isIndoor ? 0.75 : 1,
       )
 
       if (debug) drawDebug(ctx, scene)

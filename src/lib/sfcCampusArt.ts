@@ -231,11 +231,13 @@ function buildingChar(b: CampusBuilding): string {
 // 建物の地面の影。建物の外形の外にもはみ出すため、本体より先に別に描く。
 function drawBuildingShadow(ctx: Ctx, b: CampusBuilding): void {
   ctx.save()
-  ctx.globalAlpha = 0.25
+  ctx.globalAlpha = 0.4
   ctx.fillStyle = CAMPUS_PALETTE.shadow
   ctx.fillRect(b.x + 6, b.y + 10, b.w, b.h)
-  ctx.globalAlpha = 0.15
+  ctx.globalAlpha = 0.22
   ctx.fillRect(b.x + 3, b.y + 5, b.w, b.h)
+  ctx.globalAlpha = 0.12
+  ctx.fillRect(b.x, b.y + 2, b.w, b.h)
   ctx.restore()
 }
 
@@ -368,6 +370,11 @@ function drawBuildingBody(ctx: Ctx, b: CampusBuilding, rng: Rng): void {
   ctx.globalAlpha = 0.45
   ctx.fillStyle = CAMPUS_PALETTE.shadow
   fill(b.x, wallY - 2, b.w, 3)
+  // 建物の外形を濃い線で縁取り、地面と混ざらないようにする。
+  ctx.globalAlpha = 0.7
+  ctx.strokeStyle = CAMPUS_PALETTE.shadow
+  ctx.lineWidth = 2
+  ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2)
   ctx.restore()
 }
 
@@ -376,22 +383,25 @@ function drawEntrance(ctx: Ctx, b: CampusBuilding): void {
   const color = roofColor(b.roof)
   const wallH = b.h - roofHeight(b)
   const doorH = Math.max(10, Math.round(wallH * 0.6))
-  const doorY = b.y + b.h - doorH
+  const doorY = b.y + b.h - doorH - 2
   const doorX = b.entrance.x - 7
   ctx.save()
   ctx.globalAlpha = 1
+  // 扉枠（壁に食い込むように描き、建物から浮かないようにする）。
   ctx.fillStyle = CAMPUS_PALETTE.wallShadow
-  ctx.fillRect(doorX - 2, doorY - 2, 18, doorH + 2)
+  ctx.fillRect(doorX - 2, doorY - 2, 18, doorH + 4)
   ctx.fillStyle = '#3a2f28'
-  ctx.fillRect(doorX, doorY, 14, doorH)
+  ctx.fillRect(doorX, doorY, 14, doorH + 2)
   ctx.fillStyle = CAMPUS_PALETTE.roofOchre
   ctx.fillRect(doorX + 11, doorY + 3, 1, 2)
+  // 庇。
   ctx.fillStyle = color
   ctx.fillRect(b.entrance.x - 15, b.y + b.h, 30, 4)
   ctx.globalAlpha = 0.5
   ctx.fillStyle = CAMPUS_PALETTE.shadow
   ctx.fillRect(b.entrance.x - 15, b.y + b.h + 4, 30, 2)
   ctx.globalAlpha = 1
+  // 階段。
   ctx.fillStyle = CAMPUS_PALETTE.stoneLight
   ctx.fillRect(b.entrance.x - 5, b.y + b.h + 2, 2, 3)
   ctx.fillRect(b.entrance.x + 3, b.y + b.h + 2, 2, 3)

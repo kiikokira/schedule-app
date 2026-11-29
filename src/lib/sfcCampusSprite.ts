@@ -115,11 +115,14 @@ export function drawStudent(
   dir: Direction,
   frame: 0 | 1,
   moving: boolean,
+  scale = 1,
 ): void {
   const rows = SPRITE_FRAMES[dir][moving && frame === 1 ? 1 : 0]
-  const ox = x - 12
-  const oy = y - 32
   ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(scale, scale)
+  const ox = -12
+  const oy = -32
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r]
     for (let c = 0; c < row.length; c += 1) {

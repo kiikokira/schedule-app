@@ -307,11 +307,13 @@ export function clampCamera(
   view: { w: number; h: number },
   map: { w: number; h: number },
   zoom: number,
+  topInset = 0,
 ): Point {
   const z = zoom > 0 ? zoom : 1
   const halfW = view.w / (2 * z)
   const halfH = view.h / (2 * z)
+  const inset = topInset > 0 ? topInset : 0
   const x = map.w <= halfW * 2 ? map.w / 2 : Math.max(halfW, Math.min(map.w - halfW, center.x))
-  const y = map.h <= halfH * 2 ? map.h / 2 : Math.max(halfH, Math.min(map.h - halfH, center.y))
+  const y = map.h <= halfH * 2 ? map.h / 2 : Math.max(halfH + inset, Math.min(map.h - halfH, center.y))
   return { x, y }
 }
