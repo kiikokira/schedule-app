@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  collides, isWalkable, moveWithCollision, nearestWalkable, findPath, clampCamera,
-  type Blocker, type WalkOptions,
+  blockedAt, collides, isWalkable, moveWithCollision, nearestWalkable, findPath, clampCamera,
+  type Blocker, type WalkGrid, type WalkOptions,
 } from './sfcCampusMovement'
 
 const base: WalkOptions = { blockers: [], radius: 6, mapW: 200, mapH: 200 }
@@ -81,6 +81,47 @@ describe('nearestWalkable', () => {
     const p = nearestWalkable({ x: 60, y: 60 }, o, 10)
     expect(isWalkable(p, o)).toBe(true)
     expect(Math.hypot(p.x - 60, p.y - 60)).toBeLessThanOrEqual(40)
+  })
+})
+
+function gridOf(cols: number, rows: number, blocked: Array<[number, number]>, cell = 8): WalkGrid {
+  const walkable = new Uint8Array(cols * rows).fill(1)
+  for (const [c, r] of blocked) walkable[r * cols + c] = 0
+  return { cell, cols, rows, walkable }
+}
+
+function gridOptions(grid: WalkGrid, radius = 4): WalkOptions {
+  return { blockers: [], radius, mapW: grid.cols * grid.cell, mapH: grid.rows * grid.cell, grid }
+}
+
+describe('grid walkability', () => {
+  it('blocks a circle that overlaps a blocked tile', () => {
+    const o = gridOptions(gridOf(10, 10, [[5, 5]]))
+    expect(blockedAt(5 * 8 + 4, 5 * 8 + 4, o)).toBe(true)
+    expect(blockedAt(5 * 8 + 4, 5 * 8 + 4 + 13, o)).toBe(false)
+    expect(isWalkable({ x: 5 * 8 + 4, y: 5 * 8 + 4 }, o)).toBe(false)
+    expect(isWalkable({ x: 5 * 8 + 4, y: 5 * 8 + 4 + 13 }, o)).toBe(true)
+  })
+  it('still applies rect blockers when a grid is present', () => {
+    const o: WalkOptions = {
+      ...gridOptions(gridOf(10, 10, [])),
+      blockers: [{ kind: 'rect', x: 0, y: 0, w: 40, h: 8 }],
+    }
+    expect(isWalkable({ x: 20, y: 4 }, o)).toBe(false)
+  })
+  it('stops movement at a grid wall', () => {
+    const grid = gridOf(10, 10, [[5, 4], [5, 5], [5, 6]])
+    const o = gridOptions(grid, 2)
+    const moved = moveWithCollision({ x: 4 * 8 + 4, y: 5 * 8 + 4 }, 8, 0, o)
+    expect(moved.x).toBe(4 * 8 + 4)
+  })
+  it('routes a path around blocked tiles', () => {
+    const grid = gridOf(10, 10, [[5, 4], [5, 5], [5, 6]])
+    const o = gridOptions(grid, 2)
+    const path = findPath({ x: 2 * 8 + 4, y: 5 * 8 + 4 }, { x: 8 * 8 + 4, y: 5 * 8 + 4 }, o, 8)
+    expect(path.length).toBeGreaterThan(0)
+    expect(path.every((p) => isWalkable(p, o))).toBe(true)
+    expect(path.some((p) => p.y < 4 * 8 || p.y > 7 * 8)).toBe(true)
   })
 })
 

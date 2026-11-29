@@ -5,7 +5,15 @@ export type Point = { x: number; y: number }
 export type RectBlocker = { kind: 'rect'; x: number; y: number; w: number; h: number }
 export type CircleBlocker = { kind: 'circle'; x: number; y: number; r: number }
 export type Blocker = RectBlocker | CircleBlocker
-export type WalkOptions = { blockers: readonly Blocker[]; radius: number; mapW: number; mapH: number }
+// 屋内フロア用の歩行グリッド。walkable[i] が 0 のタイルは通れない。
+export type WalkGrid = { cell: number; cols: number; rows: number; walkable: Uint8Array }
+export type WalkOptions = {
+  blockers: readonly Blocker[]
+  radius: number
+  mapW: number
+  mapH: number
+  grid?: WalkGrid
+}
 export type PadState = { dx: number; dy: number }
 
 // 円が矩形・円に重なっているか。境界にちょうど接するだけなら非衝突。
@@ -28,11 +36,39 @@ export function collides(x: number, y: number, blockers: readonly Blocker[], rad
   return false
 }
 
+// 円の外接矩形に入るタイルだけを見て、非歩行タイルとの重なりを判定する。
+function gridBlocked(x: number, y: number, grid: WalkGrid, radius: number): boolean {
+  const { cell, cols, rows, walkable } = grid
+  if (cols <= 0 || rows <= 0) return false
+  const minC = Math.max(0, Math.floor((x - radius) / cell))
+  const maxC = Math.min(cols - 1, Math.floor((x + radius) / cell))
+  const minR = Math.max(0, Math.floor((y - radius) / cell))
+  const maxR = Math.min(rows - 1, Math.floor((y + radius) / cell))
+  const r2 = radius * radius
+  for (let r = minR; r <= maxR; r += 1) {
+    for (let c = minC; c <= maxC; c += 1) {
+      if (walkable[r * cols + c]) continue
+      const nx = Math.max(c * cell, Math.min(x, (c + 1) * cell))
+      const ny = Math.max(r * cell, Math.min(y, (r + 1) * cell))
+      const dx = x - nx
+      const dy = y - ny
+      if (dx * dx + dy * dy < r2) return true
+    }
+  }
+  return false
+}
+
+// グリッドとブロッカーの両方を見た衝突判定（マップ外周は含まない）。
+export function blockedAt(x: number, y: number, o: WalkOptions): boolean {
+  if (o.grid && gridBlocked(x, y, o.grid, o.radius)) return true
+  return collides(x, y, o.blockers, o.radius)
+}
+
 export function isWalkable(p: Point, o: WalkOptions): boolean {
   const { radius, mapW, mapH } = o
   if (p.x < radius || p.x > mapW - radius) return false
   if (p.y < radius || p.y > mapH - radius) return false
-  return !collides(p.x, p.y, o.blockers, radius)
+  return !blockedAt(p.x, p.y, o)
 }
 
 function clampToMap(value: number, radius: number, size: number): number {
@@ -47,9 +83,9 @@ export function moveWithCollision(pos: Point, dx: number, dy: number, o: WalkOpt
   let x = pos.x
   let y = pos.y
   const nextX = x + dx
-  if (!collides(nextX, y, o.blockers, o.radius)) x = nextX
+  if (!blockedAt(nextX, y, o)) x = nextX
   const nextY = y + dy
-  if (!collides(x, nextY, o.blockers, o.radius)) y = nextY
+  if (!blockedAt(x, nextY, o)) y = nextY
   return {
     x: clampToMap(x, o.radius, o.mapW),
     y: clampToMap(y, o.radius, o.mapH),
