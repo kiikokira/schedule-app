@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import SfcCampusRpg from './SfcCampusRpg'
 
 // jsdom は touch-action を computed style に反映しないため、テスト内だけで
@@ -16,14 +16,43 @@ import SfcCampusRpg from './SfcCampusRpg'
   }
 }
 
+type MockInteractable = { id: string; kind: string; panel?: string; title: string }
+type MockScene = { id: string; interactables: MockInteractable[] }
+
+// キャンバスの代わりに、任意のインタラクタブルを nearby に流し込めるボタンを出す。
 vi.mock('./SfcCampusCanvas', () => ({
-  default: () => <div data-testid="sfc-campus-canvas" />,
+  default: ({
+    scene,
+    onNearbyChange,
+    onAction,
+  }: {
+    scene: MockScene
+    onNearbyChange: (item: MockInteractable | null) => void
+    onAction: () => void
+  }) => {
+    const pick = (match: (i: MockInteractable) => boolean) => () =>
+      onNearbyChange(scene.interactables.find(match) ?? null)
+    return (
+      <div data-testid="sfc-campus-canvas" data-scene={scene.id}>
+        <button data-testid="mock-pick-portal" onClick={pick((i) => i.kind === 'portal')} />
+        <button data-testid="mock-pick-elevator" onClick={pick((i) => i.panel === 'elevator')} />
+        <button data-testid="mock-pick-today" onClick={pick((i) => i.panel === 'today')} />
+        <button data-testid="mock-pick-info" onClick={pick((i) => i.kind === 'panel')} />
+        <button data-testid="mock-action" onClick={onAction} />
+      </div>
+    )
+  },
 }))
 
 const base = {
   level: 3, title: '街の守り手', expInLevel: 250, todayPages: 12, totalPages: 3456,
   slots: [], slotsDone: false, bulletin: '入試まで100日',
   onOpenToday: vi.fn(), onOpenBook: vi.fn(),
+}
+
+function enterLibrary(): void {
+  fireEvent.click(screen.getByTestId('mock-pick-portal'))
+  fireEvent.click(screen.getByTestId('mock-action'))
 }
 
 describe('SfcCampusRpg', () => {
@@ -86,5 +115,124 @@ describe('SfcCampusRpg', () => {
     expect(screen.queryByTestId('sfc-dpad-up')).toBeNull()
     expect(screen.queryByTestId('sfc-dpad-left')).toBeNull()
     expect(screen.getByText(/マップをなぞって移動/)).toBeInTheDocument()
+  })
+
+  it('enters the library through a loading fade', () => {
+    vi.useFakeTimers()
+    try {
+      render(<SfcCampusRpg {...base} />)
+      expect(screen.queryByTestId('sfc-fade')).toBeNull()
+      enterLibrary()
+
+      expect(screen.getByTestId('sfc-fade')).toHaveTextContent('Μメディアセンター 1F')
+      expect(screen.getByTestId('sfc-hud-scene')).toHaveTextContent('Μメディアセンター 1F')
+      expect(screen.getByTestId('sfc-campus-canvas')).toHaveAttribute('data-scene', 'campus')
+
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(screen.getByTestId('sfc-campus-canvas')).toHaveAttribute('data-scene', 'mu-1f')
+      expect(screen.getByTestId('sfc-fade')).toHaveAttribute('data-phase', 'hold')
+
+      act(() => {
+        vi.advanceTimersByTime(700)
+      })
+      expect(screen.queryByTestId('sfc-fade')).toBeNull()
+      expect(screen.getByTestId('sfc-hud-scene')).toHaveTextContent('Μメディアセンター 1F')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('changes floors from the elevator panel', () => {
+    vi.useFakeTimers()
+    try {
+      render(<SfcCampusRpg {...base} />)
+      enterLibrary()
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+
+      fireEvent.click(screen.getByTestId('mock-pick-elevator'))
+      fireEvent.click(screen.getByTestId('mock-action'))
+      const panel = screen.getByTestId('sfc-elevator-panel')
+      expect(panel).toHaveTextContent('エレベーター')
+      for (const id of ['mu-b1', 'mu-1f', 'mu-2f', 'mu-3f']) {
+        expect(screen.getByTestId(`sfc-ev-${id}`)).toBeInTheDocument()
+      }
+
+      fireEvent.click(screen.getByTestId('sfc-ev-mu-3f'))
+      expect(screen.getByTestId('sfc-fade')).toHaveTextContent('Μメディアセンター 3F')
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(screen.getByTestId('sfc-campus-canvas')).toHaveAttribute('data-scene', 'mu-3f')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows a floor map with room names indoors and never says 準備中', () => {
+    vi.useFakeTimers()
+    try {
+      render(<SfcCampusRpg {...base} />)
+      enterLibrary()
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+
+      expect(screen.getByTestId('sfc-map-button')).toHaveTextContent('フロアマップ')
+      expect(document.body).not.toHaveTextContent('準備中')
+
+      fireEvent.click(screen.getByTestId('sfc-map-button'))
+      const overlay = screen.getByTestId('sfc-map-overlay')
+      expect(overlay).toHaveTextContent('Μメディアセンター 1F')
+      expect(overlay).toHaveTextContent('エントランス')
+      expect(overlay).toHaveTextContent('ラウンジ')
+      expect(overlay).not.toHaveTextContent('準備中')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('opens today from the information desk indoors', () => {
+    vi.useFakeTimers()
+    const onOpenToday = vi.fn()
+    try {
+      render(<SfcCampusRpg {...base} onOpenToday={onOpenToday} />)
+      enterLibrary()
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+
+      fireEvent.click(screen.getByTestId('mock-pick-today'))
+      fireEvent.click(screen.getByTestId('mock-action'))
+      expect(screen.getByTestId('sfc-info-panel')).toHaveTextContent('インフォメーション')
+      fireEvent.click(screen.getByText('今日の計画を開く'))
+      expect(onOpenToday).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignores actions while the screen is fading', () => {
+    vi.useFakeTimers()
+    try {
+      render(<SfcCampusRpg {...base} />)
+      enterLibrary()
+      // 暗転中にもう一度Eを押しても、遷移は重ならない。
+      fireEvent.click(screen.getByTestId('mock-action'))
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(screen.getByTestId('sfc-campus-canvas')).toHaveAttribute('data-scene', 'mu-1f')
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+      expect(screen.queryByTestId('sfc-fade')).toBeNull()
+      expect(screen.getByTestId('sfc-campus-canvas')).toHaveAttribute('data-scene', 'mu-1f')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

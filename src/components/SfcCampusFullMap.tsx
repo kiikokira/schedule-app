@@ -1,9 +1,10 @@
-// 全体マップ。本体と同じ地形描画を縮小し、自分の位置とホットスポットを重ねる。
+// 全体マップ。現在のシーンの地形描画を縮小し、自分の位置と
+// インタラクタブル（階段・EV・入口など）を重ねる。
 import { useEffect, useRef } from 'react'
-import { drawCampusBase } from '../lib/sfcCampusArt'
-import { HOTSPOTS, LABELS, MAP_H, MAP_W } from '../lib/sfcCampusMap'
+import type { Scene } from '../lib/sfcScene'
 
 type Props = {
+  scene: Scene
   playerX: number
   playerY: number
   onClose: () => void
@@ -12,7 +13,7 @@ type Props = {
 const NAVY = '#1e2a5a'
 const GOLD = '#eab308'
 
-export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
+export default function SfcCampusFullMap({ scene, playerX, playerY, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
@@ -21,17 +22,20 @@ export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const base = document.createElement('canvas')
-    base.width = MAP_W
-    base.height = MAP_H
+    base.width = scene.mapW
+    base.height = scene.mapH
     const baseCtx = base.getContext('2d')
     if (!baseCtx) return
-    drawCampusBase(baseCtx)
-    canvas.width = MAP_W
-    canvas.height = MAP_H
+    scene.drawBase(baseCtx)
+    canvas.width = scene.mapW
+    canvas.height = scene.mapH
     ctx.imageSmoothingEnabled = false
-    ctx.clearRect(0, 0, MAP_W, MAP_H)
+    ctx.clearRect(0, 0, scene.mapW, scene.mapH)
     ctx.drawImage(base, 0, 0)
-  }, [])
+    scene.drawLabels(ctx, { x: 0, y: 0, w: scene.mapW, h: scene.mapH })
+  }, [scene])
+
+  const heading = scene.isIndoor ? `🗺️ ${scene.title} フロアマップ` : '🗺️ SFCキャンパス全体マップ'
 
   return (
     <div
@@ -62,7 +66,9 @@ export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
           borderBottom: `1px solid ${GOLD}`,
         }}
       >
-        <strong style={{ fontSize: 16 }}>🗺️ SFCキャンパス全体マップ</strong>
+        <strong data-testid="sfc-map-title" style={{ fontSize: 16 }}>
+          {heading}
+        </strong>
         <button
           type="button"
           data-testid="sfc-map-close"
@@ -86,7 +92,7 @@ export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
           style={{
             position: 'relative',
             width: 'min(100%, 380px)',
-            aspectRatio: `${MAP_W} / ${MAP_H}`,
+            aspectRatio: `${scene.mapW} / ${scene.mapH}`,
             alignSelf: 'center',
             flexShrink: 0,
             borderRadius: 8,
@@ -97,19 +103,19 @@ export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
         >
           <canvas
             data-testid="sfc-full-map-canvas"
-            aria-label="SFCキャンパス全体マップ"
+            aria-label={`${scene.title}のマップ`}
             ref={canvasRef}
             style={{ width: '100%', height: '100%', display: 'block', imageRendering: 'pixelated' }}
           />
-          {HOTSPOTS.map((h) => (
+          {scene.interactables.map((h) => (
             <span
               key={h.id}
               data-testid="sfc-full-map-hotspot"
               aria-label={h.title}
               style={{
                 position: 'absolute',
-                left: `${(h.x / MAP_W) * 100}%`,
-                top: `${(h.y / MAP_H) * 100}%`,
+                left: `${(h.x / scene.mapW) * 100}%`,
+                top: `${(h.y / scene.mapH) * 100}%`,
                 width: 8,
                 height: 8,
                 marginLeft: -4,
@@ -125,8 +131,8 @@ export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
             aria-label="現在地"
             style={{
               position: 'absolute',
-              left: `${(playerX / MAP_W) * 100}%`,
-              top: `${(playerY / MAP_H) * 100}%`,
+              left: `${(playerX / scene.mapW) * 100}%`,
+              top: `${(playerY / scene.mapH) * 100}%`,
               width: 10,
               height: 10,
               marginLeft: -5,
@@ -138,7 +144,7 @@ export default function SfcCampusFullMap({ playerX, playerY, onClose }: Props) {
           />
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {LABELS.filter((label) => label.text).map((label, i) => (
+          {scene.labels.filter((label) => label.text).map((label, i) => (
             <span
               key={`${label.text}-${i}`}
               style={{

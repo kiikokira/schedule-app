@@ -2,7 +2,6 @@
 // ゲーム状態はすべてrefに保持し、描画と入力をrequestAnimationFrameで回す。
 
 import { useEffect, useRef, type KeyboardEvent, type MutableRefObject } from 'react'
-import { drawCampusBase } from '../lib/sfcCampusArt'
 import {
   drawHotspotMarker,
   drawStudent,
@@ -16,27 +15,17 @@ import {
   nearestWalkable,
   type PadState,
   type Point,
-  type WalkOptions,
 } from '../lib/sfcCampusMovement'
 import { isTap, stickVector } from '../lib/sfcCampusStick'
-import {
-  BLOCKERS,
-  HOTSPOTS,
-  LABELS,
-  MAP_H,
-  MAP_W,
-  PLAYER_RADIUS,
-  SPAWN,
-  ZOOM,
-  findNearbyHotspot,
-  nearestArea,
-  type Hotspot,
-} from '../lib/sfcCampusMap'
+import { findNearby, type Interactable, type Scene } from '../lib/sfcScene'
 
 type Props = {
+  scene: Scene
   padRef: MutableRefObject<PadState>
   paused?: boolean
-  onNearbyChange?: (hotspot: Hotspot | null) => void
+  /** デバッグ用の開始位置。省略するとシーンのスポーンを使う。 */
+  startAt?: Point
+  onNearbyChange?: (item: Interactable | null) => void
   onAction?: () => void
   onAreaChange?: (area: string) => void
   onCancel?: () => void
@@ -53,12 +42,6 @@ type DragState = {
 
 const SPEED = 110
 const TAU = Math.PI * 2
-const WALK_OPTIONS: WalkOptions = {
-  blockers: BLOCKERS,
-  radius: PLAYER_RADIUS,
-  mapW: MAP_W,
-  mapH: MAP_H,
-}
 const KEY_VECTORS: Record<string, readonly [number, number]> = {
   w: [0, -1],
   arrowup: [0, -1],
@@ -82,19 +65,19 @@ function directionOf(dx: number, dy: number): Direction {
   return dy >= 0 ? 'down' : 'up'
 }
 
-function drawDebug(ctx: CanvasRenderingContext2D): void {
+function drawDebug(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.save()
   ctx.globalAlpha = 0.18
   ctx.strokeStyle = '#ffffff'
   ctx.lineWidth = 1
   ctx.beginPath()
-  for (let x = 0; x <= MAP_W; x += 100) {
+  for (let x = 0; x <= scene.mapW; x += 100) {
     ctx.moveTo(x, 0)
-    ctx.lineTo(x, MAP_H)
+    ctx.lineTo(x, scene.mapH)
   }
-  for (let y = 0; y <= MAP_H; y += 100) {
+  for (let y = 0; y <= scene.mapH; y += 100) {
     ctx.moveTo(0, y)
-    ctx.lineTo(MAP_W, y)
+    ctx.lineTo(scene.mapW, y)
   }
   ctx.stroke()
 
@@ -103,12 +86,12 @@ function drawDebug(ctx: CanvasRenderingContext2D): void {
   ctx.font = '10px system-ui'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
-  for (let x = 0; x < MAP_W; x += 200) ctx.fillText(String(x), x + 2, 2)
-  for (let y = 200; y < MAP_H; y += 200) ctx.fillText(String(y), 2, y + 2)
+  for (let x = 0; x < scene.mapW; x += 200) ctx.fillText(String(x), x + 2, 2)
+  for (let y = 200; y < scene.mapH; y += 200) ctx.fillText(String(y), 2, y + 2)
 
   ctx.globalAlpha = 0.8
   ctx.strokeStyle = '#ef4444'
-  for (const b of BLOCKERS) {
+  for (const b of scene.walk.blockers) {
     if (b.kind === 'rect') {
       ctx.strokeRect(b.x, b.y, b.w, b.h)
     } else {
@@ -120,7 +103,7 @@ function drawDebug(ctx: CanvasRenderingContext2D): void {
 
   ctx.globalAlpha = 0.8
   ctx.strokeStyle = '#60a5fa'
-  for (const h of HOTSPOTS) {
+  for (const h of scene.interactables) {
     ctx.beginPath()
     ctx.arc(h.x, h.y, h.r, 0, TAU)
     ctx.stroke()
@@ -128,55 +111,11 @@ function drawDebug(ctx: CanvasRenderingContext2D): void {
   ctx.restore()
 }
 
-function drawLabels(
-  ctx: CanvasRenderingContext2D,
-  view: { x: number; y: number; w: number; h: number },
-): void {
-  const margin = 24
-  for (const label of LABELS) {
-    if (
-      label.x < view.x - margin ||
-      label.x > view.x + view.w + margin ||
-      label.y < view.y - margin ||
-      label.y > view.y + view.h + margin
-    ) {
-      continue
-    }
-    if (label.kind === 'building') {
-      ctx.font = '600 8px system-ui'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      const w = ctx.measureText(label.text).width
-      ctx.globalAlpha = 0.78
-      ctx.fillStyle = '#1e2a5a'
-      ctx.beginPath()
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(label.x - w / 2 - 2, label.y - 5, w + 4, 10, 3)
-      } else {
-        ctx.rect(label.x - w / 2 - 2, label.y - 5, w + 4, 10)
-      }
-      ctx.fill()
-      ctx.globalAlpha = 1
-      ctx.fillStyle = '#ffffff'
-      ctx.fillText(label.text, label.x, label.y)
-    } else {
-      ctx.font = '600 12px system-ui'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.globalAlpha = 0.85
-      ctx.lineWidth = 3
-      ctx.strokeStyle = '#0b1f16'
-      ctx.strokeText(label.text, label.x, label.y)
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillText(label.text, label.x, label.y)
-      ctx.globalAlpha = 1
-    }
-  }
-}
-
 export default function SfcCampusCanvas({
+  scene,
   padRef,
   paused = false,
+  startAt,
   onNearbyChange,
   onAction,
   onAreaChange,
@@ -187,8 +126,8 @@ export default function SfcCampusCanvas({
   const wrapperRef = useRef<HTMLDivElement | null>(null)
 
   const dragRef = useRef<DragState | null>(null)
-  const posRef = useRef<Point>({ x: SPAWN.x, y: SPAWN.y })
-  const camRef = useRef<Point>({ x: SPAWN.x, y: SPAWN.y })
+  const posRef = useRef<Point>({ x: scene.spawn.x, y: scene.spawn.y })
+  const camRef = useRef<Point>({ x: scene.spawn.x, y: scene.spawn.y })
   const dirRef = useRef<Direction>('down')
   const walkTimeRef = useRef(0)
   const pathRef = useRef<Point[]>([])
@@ -222,13 +161,22 @@ export default function SfcCampusCanvas({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    // 背景はMAP_W x MAP_Hのオフスクリーンに一度だけ描く。
+    // 背景はシーンの大きさのオフスクリーンに一度だけ描く。
     const base = document.createElement('canvas')
-    base.width = MAP_W
-    base.height = MAP_H
+    base.width = scene.mapW
+    base.height = scene.mapH
     const baseCtx = base.getContext('2d')
     if (!baseCtx) return
-    drawCampusBase(baseCtx)
+    scene.drawBase(baseCtx)
+
+    // シーンが切り替わったら、前のフロアの位置を引き継がずに新しいスポーンへ置く。
+    const start = startAt ?? scene.spawn
+    posRef.current = { x: start.x, y: start.y }
+    camRef.current = { x: start.x, y: start.y }
+    pathRef.current = []
+    pendingHotspotRef.current = null
+    nearbyIdRef.current = null
+    areaRef.current = ''
 
     const debug = new URLSearchParams(window.location.search).get('sfcdebug') === '1'
 
@@ -240,7 +188,7 @@ export default function SfcCampusCanvas({
       canvas.width = Math.round(cssW * dpr)
       canvas.height = Math.round(cssH * dpr)
       sizeRef.current = { w: cssW, h: cssH }
-      viewRef.current = { w: cssW / ZOOM, h: cssH / ZOOM }
+      viewRef.current = { w: cssW / scene.zoom, h: cssH / scene.zoom }
       dprRef.current = dpr
     }
     resize()
@@ -253,24 +201,24 @@ export default function SfcCampusCanvas({
       const view = viewRef.current
       const topLeft = { x: camRef.current.x - view.w / 2, y: camRef.current.y - view.h / 2 }
       return {
-        x: topLeft.x + (clientX - rect.left) / ZOOM,
-        y: topLeft.y + (clientY - rect.top) / ZOOM,
+        x: topLeft.x + (clientX - rect.left) / scene.zoom,
+        y: topLeft.y + (clientY - rect.top) / scene.zoom,
       }
     }
 
     const handleTap = (clientX: number, clientY: number): void => {
       const target = targetAt(clientX, clientY)
-      const hit = HOTSPOTS.find((h) => Math.hypot(target.x - h.x, target.y - h.y) <= h.r)
+      const hit = scene.interactables.find((h) => Math.hypot(target.x - h.x, target.y - h.y) <= h.r)
       const aim = hit ? { x: hit.x, y: hit.y } : target
-      if (hit && findNearbyHotspot(posRef.current.x, posRef.current.y)?.id === hit.id) {
+      if (hit && findNearby(scene, posRef.current.x, posRef.current.y)?.id === hit.id) {
         onActionRef.current?.()
         return
       }
       pendingHotspotRef.current = hit ? hit.id : null
-      const goal = isWalkable(aim, WALK_OPTIONS)
+      const goal = isWalkable(aim, scene.walk)
         ? aim
-        : nearestWalkable(aim, WALK_OPTIONS, 8)
-      const found = findPath(posRef.current, goal, WALK_OPTIONS, 8)
+        : nearestWalkable(aim, scene.walk, 8)
+      const found = findPath(posRef.current, goal, scene.walk, 8)
       if (found.length === 0) {
         pendingHotspotRef.current = null
         return
@@ -383,7 +331,7 @@ export default function SfcCampusCanvas({
             posRef.current,
             dx * SPEED * dt,
             dy * SPEED * dt,
-            WALK_OPTIONS,
+            scene.walk,
           )
           moving = next.x !== posRef.current.x || next.y !== posRef.current.y
           posRef.current = next
@@ -404,7 +352,7 @@ export default function SfcCampusCanvas({
               posRef.current,
               (vx / dist) * step,
               (vy / dist) * step,
-              WALK_OPTIONS,
+              scene.walk,
             )
             const travelled = Math.hypot(next.x - posRef.current.x, next.y - posRef.current.y)
             if (travelled < 0.001) {
@@ -423,8 +371,8 @@ export default function SfcCampusCanvas({
         }
       }
 
-      // 近傍ホットスポットは変化したときだけ通知する。
-      const nearby = findNearbyHotspot(posRef.current.x, posRef.current.y)
+      // 近傍のインタラクタブルは変化したときだけ通知する。
+      const nearby = findNearby(scene, posRef.current.x, posRef.current.y)
       const nearbyId = nearby?.id ?? null
       if (nearbyId !== nearbyIdRef.current) {
         nearbyIdRef.current = nearbyId
@@ -434,7 +382,7 @@ export default function SfcCampusCanvas({
       // エリア名は0.5秒ごとに再計算し、変化したときだけ通知する。
       if (now - lastAreaAtRef.current >= 500) {
         lastAreaAtRef.current = now
-        const area = nearestArea(posRef.current.x, posRef.current.y)
+        const area = scene.areaAt(posRef.current.x, posRef.current.y)
         if (area !== areaRef.current) {
           areaRef.current = area
           onAreaChangeRef.current?.(area)
@@ -447,7 +395,7 @@ export default function SfcCampusCanvas({
       }
 
       const view = viewRef.current
-      const map = { w: MAP_W, h: MAP_H }
+      const map = { w: scene.mapW, h: scene.mapH }
       const targetCam = clampCamera(posRef.current, view, map, 1)
       const k = 1 - Math.exp(-10 * dt)
       camRef.current = clampCamera(
@@ -465,19 +413,19 @@ export default function SfcCampusCanvas({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, size.w, size.h)
       ctx.save()
-      ctx.scale(ZOOM, ZOOM)
+      ctx.scale(scene.zoom, scene.zoom)
       const topLeft = {
         x: camRef.current.x - view.w / 2,
         y: camRef.current.y - view.h / 2,
       }
       ctx.translate(-topLeft.x, -topLeft.y)
       ctx.imageSmoothingEnabled = false
-      ctx.drawImage(base, 0, 0, MAP_W, MAP_H)
+      ctx.drawImage(base, 0, 0, scene.mapW, scene.mapH)
 
-      drawLabels(ctx, { ...topLeft, w: view.w, h: view.h })
+      scene.drawLabels(ctx, { ...topLeft, w: view.w, h: view.h })
 
       const t = now / 1000
-      for (const h of HOTSPOTS) {
+      for (const h of scene.interactables) {
         drawHotspotMarker(ctx, h.x, h.y - 18, h.id === nearbyIdRef.current, t)
       }
       const walkFrame = Math.floor(walkTimeRef.current * 6) % 2
@@ -490,7 +438,7 @@ export default function SfcCampusCanvas({
         moving,
       )
 
-      if (debug) drawDebug(ctx)
+      if (debug) drawDebug(ctx, scene)
       ctx.restore()
 
       const drag = dragRef.current
@@ -535,7 +483,7 @@ export default function SfcCampusCanvas({
       canvas.removeEventListener('lostpointercapture', onPointerCancel)
       window.removeEventListener('blur', onBlur)
     }
-  }, [padRef])
+  }, [padRef, scene, startAt])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (isTypingTarget(event.target)) return
@@ -567,6 +515,7 @@ export default function SfcCampusCanvas({
   return (
     <div
       ref={wrapperRef}
+      data-scene={scene.id}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import SfcCampusCanvas from './SfcCampusCanvas'
+import { getScene } from '../lib/sfcScene'
 
 function fakeCtx() {
   const fn = vi.fn()
@@ -28,13 +29,23 @@ beforeEach(() => {
 describe('SfcCampusCanvas', () => {
   it('renders the map canvas', () => {
     const padRef = { current: { dx: 0, dy: 0 } }
-    render(<SfcCampusCanvas padRef={padRef as never} />)
+    render(<SfcCampusCanvas scene={getScene('campus')} padRef={padRef as never} />)
     expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument()
+  })
+
+  it('marks the active scene on the wrapper', () => {
+    const padRef = { current: { dx: 0, dy: 0 } }
+    const { container, rerender } = render(
+      <SfcCampusCanvas scene={getScene('campus')} padRef={padRef as never} />,
+    )
+    expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', 'campus')
+    rerender(<SfcCampusCanvas scene={getScene('mu-1f')} padRef={padRef as never} />)
+    expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', 'mu-1f')
   })
 
   it('stops dragging when the pointer is cancelled', () => {
     const padRef = { current: { dx: 0, dy: 0 } }
-    render(<SfcCampusCanvas padRef={padRef as never} />)
+    render(<SfcCampusCanvas scene={getScene('campus')} padRef={padRef as never} />)
     const canvas = screen.getByTestId('sfc-campus-canvas')
     const pointer = (type: string, x: number): Event => {
       const event = new MouseEvent(type, { clientX: x, clientY: 10, bubbles: true })
