@@ -20,15 +20,16 @@ describe('SFC campus map', () => {
     for (let r = 0; r < CAMPUS_GRID.length; r += 1) {
       for (let c = 0; c < CAMPUS_GRID[r].length; c += 1) {
         const ch = cellAt(c, r)
-        if ('~nSKEIOLMUTWYA'.includes(ch)) expect(isWalkable(cellCenter(c, r), o)).toBe(false)
+        if (ch === '~' || ch === '#' || /^[A-Z]$/.test(ch)) expect(isWalkable(cellCenter(c, r), o)).toBe(false)
       }
     }
   })
-  it('has unique hotspot ids and no village hotspots', () => {
+  it('has unique hotspot ids including the new areas', () => {
     const ids = HOTSPOTS.map((h) => h.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).not.toContain('beta-village')
-    expect(ids).not.toContain('eta-village')
+    expect(ids).toContain('beta-village')
+    expect(ids).toContain('h-village')
+    expect(ids).toContain('nursing')
   })
   it('keeps every hotspot reachable from walkable ground within its radius', () => {
     for (const h of HOTSPOTS) {
@@ -58,17 +59,16 @@ describe('SFC campus map', () => {
     expect(findNearbyHotspot(h.x, h.y)?.id).toBe(h.id)
     expect(findNearbyHotspot(-999, -999)).toBeNull()
   })
-  it('labels the named buildings and areas, without villages', () => {
+  it('labels the named buildings and areas including the villages', () => {
     const text = LABELS.map((l) => l.text).join(' ')
     for (const name of [
       'Α本館', 'Μメディアセンター', 'κ館', 'ε館', 'ι館', 'ο館', 'λ館',
-      'Θ館', 'Ω館', 'τ大学院棟', 'Σ生協食堂', '学生ラウンジ', '鴨池', '並木道',
+      'Θ大講義室棟', 'Ω大講義室棟', 'τ大学院棟', 'Σ館（生協・食堂）', '学生ラウンジ',
+      'βヴィレッジ', 'Hヴィレッジ', '看護医療学部校舎', '中等部・高等部',
+      '鴨池', '並木道', '大学グラウンド', '南門',
     ]) {
       expect(text).toContain(name)
     }
-    expect(text).not.toContain('βヴィレッジ')
-    expect(text).not.toContain('Ηヴィレッジ')
-    expect(AREA_LABELS.map((a) => a.text)).not.toContain('ヴィレッジ')
   })
   it('names the nearest area', () => {
     const pond = AREA_LABELS.find((a) => a.text === '鴨池')
