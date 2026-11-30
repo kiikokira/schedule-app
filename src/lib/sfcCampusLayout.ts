@@ -2,7 +2,7 @@
 // 建物は地形グリッド（sfcCampusGrid.ts）から導出する。描画・当たり判定・ホットスポットはここから導出する。
 
 import { CAMPUS_CELL, CAMPUS_COLS, CAMPUS_ROWS } from './sfcCampusGrid'
-import { buildingsFromGrid } from './sfcCampusGridQuery'
+import { buildingsFromGrid, type GridRowSpan } from './sfcCampusGridQuery'
 
 export { BUILDING_NAMES } from './sfcCampusGridQuery'
 
@@ -16,6 +16,8 @@ export type CampusBuilding = {
   w: number
   h: number
   roof: RoofStyle
+  /** 建物文字が存在する行ごとの左右端。行番号の昇順。 */
+  rows: GridRowSpan[]
   entrance: CampusPoint
 }
 export type CampusLayout = {
@@ -50,6 +52,7 @@ export const CAMPUS_LAYOUT: CampusLayout = {
     w: (g.c1 - g.c0 + 1) * CAMPUS_CELL,
     h: (g.r1 - g.r0 + 1) * CAMPUS_CELL,
     roof: ROOFS[g.id] ?? 'gray',
+    rows: g.rows,
     entrance: g.entrance,
   })),
 }

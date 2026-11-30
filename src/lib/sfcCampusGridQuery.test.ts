@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { cellAt, cellAtPoint, isRoadCell, isBlockedCell, buildingsFromGrid, blockerRects, roadCellCenters } from './sfcCampusGridQuery'
 import { isWalkable, type WalkOptions } from './sfcCampusMovement'
-import { CAMPUS_SPAWN_CELL } from './sfcCampusGrid'
+import { CAMPUS_CELL, CAMPUS_SPAWN_CELL } from './sfcCampusGrid'
 
 const NAMED = ['sigma-cafeteria', 'kappa', 'epsilon', 'iota', 'omicron', 'lambda', 'mu', 'lounge', 'theta', 'omega', 'tau', 'alpha']
 
@@ -56,6 +56,35 @@ describe('campus grid query', () => {
     const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: 1480, mapH: 1184 }
     for (let r = 0; r < 148; r += 1) for (let c = 0; c < 185; c += 1) {
       if (isBlockedCell(cellAt(c, r))) expect(isWalkable({ x: c * 8 + 4, y: r * 8 + 4 }, o)).toBe(false)
+    }
+  })
+})
+
+describe('building footprints', () => {
+  it('gives every building contiguous row spans in ascending order', () => {
+    for (const b of buildingsFromGrid()) {
+      expect(b.rows.length).toBeGreaterThan(0)
+      expect(b.rows[0].row).toBe(b.r0)
+      expect(b.rows[b.rows.length - 1].row).toBe(b.r1)
+      for (let i = 1; i < b.rows.length; i += 1) {
+        expect(b.rows[i].row).toBe(b.rows[i - 1].row + 1)
+      }
+      for (const span of b.rows) {
+        expect(span.col0).toBeGreaterThanOrEqual(b.c0)
+        expect(span.col1).toBeLessThanOrEqual(b.c1)
+        expect(span.col0).toBeLessThanOrEqual(span.col1)
+        expect((span.col1 - span.col0 + 1) * CAMPUS_CELL).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('matches the layout bbox exactly', () => {
+    for (const b of buildingsFromGrid()) {
+      const minCol = Math.min(...b.rows.map((r) => r.col0))
+      const maxCol = Math.max(...b.rows.map((r) => r.col1))
+      expect(minCol).toBe(b.c0)
+      expect(maxCol).toBe(b.c1)
+      expect(b.rows.length).toBe(b.r1 - b.r0 + 1)
     }
   })
 })

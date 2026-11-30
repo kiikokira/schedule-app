@@ -1,6 +1,8 @@
 import { CAMPUS_CELL, CAMPUS_COLS, CAMPUS_GRID, CAMPUS_ROWS } from './sfcCampusGrid'
 import type { Point, RectBlocker } from './sfcCampusMovement'
 
+export type GridRowSpan = { row: number; col0: number; col1: number }
+
 export type GridBuilding = {
   id: string
   name: string | null
@@ -8,6 +10,8 @@ export type GridBuilding = {
   c1: number
   r0: number
   r1: number
+  /** 建物文字が存在する行ごとの左右端。行番号の昇順。 */
+  rows: GridRowSpan[]
   entrance: { x: number; y: number }
 }
 
@@ -59,12 +63,20 @@ export function buildingsFromGrid(): GridBuilding[] {
       let c1 = c
       let r0 = r
       let r1 = r
+      const spanByRow = new Map<number, { col0: number; col1: number }>()
       while (stack.length > 0) {
         const [cc, rr] = stack.pop()!
         c0 = Math.min(c0, cc)
         c1 = Math.max(c1, cc)
         r0 = Math.min(r0, rr)
         r1 = Math.max(r1, rr)
+        const span = spanByRow.get(rr)
+        if (span) {
+          span.col0 = Math.min(span.col0, cc)
+          span.col1 = Math.max(span.col1, cc)
+        } else {
+          spanByRow.set(rr, { col0: cc, col1: cc })
+        }
         for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nc = cc + dc
           const nr = rr + dr
@@ -89,6 +101,9 @@ export function buildingsFromGrid(): GridBuilding[] {
         c1,
         r0,
         r1,
+        rows: [...spanByRow.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(([row, span]) => ({ row, col0: span.col0, col1: span.col1 })),
         entrance: {
           x: Math.round((c0 + c1) / 2) * CAMPUS_CELL + CAMPUS_CELL / 2,
           y: (r1 + 2) * CAMPUS_CELL + CAMPUS_CELL / 2,
