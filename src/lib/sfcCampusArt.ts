@@ -3,7 +3,7 @@
 // 模様はすべて mulberry32 で決定論的に散布し、文字・画像・グラデーションは使わない。
 
 import { CAMPUS_CELL, CAMPUS_COLS, CAMPUS_GRID, CAMPUS_NAMIKI_CELL, CAMPUS_ROWS } from './sfcCampusGrid'
-import { BUILDING_NAMES, cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
+import { cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
 import type { CampusBuilding, RoofStyle } from './sfcCampusLayout'
 
@@ -222,34 +222,31 @@ function roofHeight(b: CampusBuilding): number {
   return Math.max(30, Math.round(b.h * 0.62))
 }
 
-function buildingChar(b: CampusBuilding): string {
-  if (b.name === '') return 'n'
-  const hit = Object.entries(BUILDING_NAMES).find(([, v]) => v.id === b.id)
-  return hit ? hit[0] : 'n'
-}
-
-// 矩形のうち、文字 ch のマスに重なる部分だけを塗る。不整形の建物が周囲の道や草を覆わないようにする。
-function fillIn(ctx: Ctx, ch: string, x: number, y: number, w: number, h: number): void {
-  const c0 = Math.floor(x / CAMPUS_CELL)
-  const c1 = Math.floor((x + w - 1) / CAMPUS_CELL)
-  const r0 = Math.floor(y / CAMPUS_CELL)
-  const r1 = Math.floor((y + h - 1) / CAMPUS_CELL)
-  for (let r = r0; r <= r1; r += 1) {
-    for (let c = c0; c <= c1; c += 1) {
-      if (cellAt(c, r) !== ch) continue
-      const x0 = Math.max(x, c * CAMPUS_CELL)
-      const y0 = Math.max(y, r * CAMPUS_CELL)
-      const x1 = Math.min(x + w, (c + 1) * CAMPUS_CELL)
-      const y1 = Math.min(y + h, (r + 1) * CAMPUS_CELL)
-      if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
-    }
+// 指定矩形と建物の行スパンの交差を返す。マスクの穴や斜め欠けを埋め、
+// 屋根・壁が途中で途切れないようにする。
+export function footprintRects(
+  b: CampusBuilding,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): Array<{ x: number; y: number; w: number; h: number }> {
+  const out: Array<{ x: number; y: number; w: number; h: number }> = []
+  for (const span of b.rows) {
+    const x0 = Math.max(x, span.col0 * CAMPUS_CELL)
+    const x1 = Math.min(x + w, (span.col1 + 1) * CAMPUS_CELL)
+    const y0 = Math.max(y, span.row * CAMPUS_CELL)
+    const y1 = Math.min(y + h, (span.row + 1) * CAMPUS_CELL)
+    if (x1 > x0 && y1 > y0) out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
   }
+  return out
 }
 
-// 屋根・壁・窓。bboxではなく、同じ文字の連結マスの上だけに描く。
+// 屋根・壁・窓。bboxではなく、建物の行スパン（フットプリント）だけに描く。
 function drawBuildingBody(ctx: Ctx, b: CampusBuilding, rng: Rng): void {
-  const ch = buildingChar(b)
-  const fill = (x: number, y: number, w: number, h: number): void => fillIn(ctx, ch, x, y, w, h)
+  const fill = (fx: number, fy: number, fw: number, fh: number): void => {
+    for (const r of footprintRects(b, fx, fy, fw, fh)) ctx.fillRect(r.x, r.y, r.w, r.h)
+  }
   const color = roofColor(b.roof)
   const roofH = roofHeight(b)
   const wallY = b.y + roofH
@@ -293,7 +290,12 @@ function drawBuildingBody(ctx: Ctx, b: CampusBuilding, rng: Rng): void {
     fill(ux, uy, 10, 7)
     ctx.fillStyle = '#e6e2d8'
     fill(ux, uy, 10, 1)
-    if (cellAtPoint(ux + 5, uy + 4) !== ch) continue
+    const inside = b.rows.some((s) => {
+      const cx = Math.floor((ux + 5) / CAMPUS_CELL)
+      const cy = Math.floor((uy + 4) / CAMPUS_CELL)
+      return s.row === cy && s.col0 <= cx && cx <= s.col1
+    })
+    if (!inside) continue
     ctx.fillStyle = '#6f7377'
     ctx.beginPath()
     ctx.arc(ux + 5, uy + 4, 2, 0, TAU)
@@ -360,12 +362,18 @@ function drawBuildingBody(ctx: Ctx, b: CampusBuilding, rng: Rng): void {
   ctx.restore()
 }
 
-// 入口: ドア・庇・階段。道の側へ出っ張る部分なので、建物の外形の外に描く。
+// 入口: ドア・庇・階段。bboxの下端ではなく、入口列に届くフットプリントの最南端を壁の南端にする。
 function drawEntrance(ctx: Ctx, b: CampusBuilding): void {
   const color = roofColor(b.roof)
-  const wallH = b.h - roofHeight(b)
+  const col = Math.floor(b.entrance.x / CAMPUS_CELL)
+  const spans = b.rows.filter((s) => s.col0 <= col && col <= s.col1)
+  const doorRow = spans.length > 0
+    ? Math.max(...spans.map((s) => s.row))
+    : Math.floor((b.y + b.h - 1) / CAMPUS_CELL)
+  const doorBottom = (doorRow + 1) * CAMPUS_CELL
+  const wallH = Math.max(8, doorBottom - (b.y + roofHeight(b)))
   const doorH = Math.max(10, Math.round(wallH * 0.6))
-  const doorY = b.y + b.h - doorH - 2
+  const doorY = doorBottom - doorH - 2
   const doorX = b.entrance.x - 7
   ctx.save()
   ctx.globalAlpha = 1
@@ -378,15 +386,15 @@ function drawEntrance(ctx: Ctx, b: CampusBuilding): void {
   ctx.fillRect(doorX + 11, doorY + 3, 1, 2)
   // 庇。
   ctx.fillStyle = color
-  ctx.fillRect(b.entrance.x - 15, b.y + b.h, 30, 4)
+  ctx.fillRect(b.entrance.x - 15, doorBottom, 30, 4)
   ctx.globalAlpha = 0.5
   ctx.fillStyle = CAMPUS_PALETTE.shadow
-  ctx.fillRect(b.entrance.x - 15, b.y + b.h + 4, 30, 2)
+  ctx.fillRect(b.entrance.x - 15, doorBottom + 4, 30, 2)
   ctx.globalAlpha = 1
   // 階段。
   ctx.fillStyle = CAMPUS_PALETTE.stoneLight
-  ctx.fillRect(b.entrance.x - 5, b.y + b.h + 2, 2, 3)
-  ctx.fillRect(b.entrance.x + 3, b.y + b.h + 2, 2, 3)
+  ctx.fillRect(b.entrance.x - 5, doorBottom + 2, 2, 3)
+  ctx.fillRect(b.entrance.x + 3, doorBottom + 2, 2, 3)
   ctx.restore()
 }
 

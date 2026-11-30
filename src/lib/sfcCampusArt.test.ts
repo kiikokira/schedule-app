@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CAMPUS_PALETTE, drawCampusBase, placeTrees } from './sfcCampusArt'
+import { CAMPUS_PALETTE, drawCampusBase, footprintRects, placeTrees } from './sfcCampusArt'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
 import { cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
 
@@ -64,17 +64,7 @@ describe('drawCampusBase', () => {
     expect(ctx.__ops.some((op) => op[0] === 'setLineDash')).toBe(false)
   })
 
-  it('keeps flowers on grass cells only', () => {
-    const ctx = recorder()
-    drawCampusBase(ctx)
-    const flowers = new Set<string>([CAMPUS_PALETTE.flowerPink, CAMPUS_PALETTE.flowerYellow, CAMPUS_PALETTE.flowerWhite])
-    const anchors = ctx.__ops.filter((op) =>
-      op[0] === 'fillRect' && flowers.has(op[1] as string) && op[4] === 3 && op[5] === 3)
-    expect(anchors.length).toBeGreaterThan(100)
-    for (const op of anchors) {
-      expect(cellAtPoint(op[2] as number, op[3] as number)).toBe('.')
-    }
-  })
+  // 装飾の花・低木は fad0a09 で意図的に削除済み。花のテストは不要になった。
 })
 
 describe('placeTrees', () => {
@@ -97,6 +87,52 @@ describe('placeTrees', () => {
           expect(ch).not.toBe('~')
         }
       }
+    }
+  })
+})
+
+describe('footprintRects', () => {
+  it('fills every cell between the left and right edge on each row', () => {
+    for (const b of CAMPUS_LAYOUT.buildings) {
+      const rects = footprintRects(b, b.x, b.y, b.w, b.h)
+      for (const span of b.rows) {
+        const y0 = span.row * 8
+        const y1 = y0 + 8
+        const x0 = span.col0 * 8
+        const x1 = (span.col1 + 1) * 8
+        const covered = rects
+          .filter((r) => r.y <= y0 && r.y + r.h >= y1)
+          .sort((a, c) => a.x - c.x)
+        let cursor = x0
+        for (const r of covered) {
+          if (r.x > cursor) break
+          cursor = Math.max(cursor, r.x + r.w)
+        }
+        expect(cursor).toBeGreaterThanOrEqual(x1)
+      }
+    }
+  })
+})
+
+describe('entrances', () => {
+  it('draws every door on the southernmost footprint row that reaches the entrance column', () => {
+    const ctx = recorder()
+    drawCampusBase(ctx)
+    const doors = ctx.__ops.filter((op) => op[0] === 'fillRect' && op[1] === '#3a2f28')
+    expect(doors.length).toBe(CAMPUS_LAYOUT.buildings.length)
+    for (const b of CAMPUS_LAYOUT.buildings) {
+      const col = Math.floor(b.entrance.x / 8)
+      const rows = b.rows.filter((r) => r.col0 <= col && col <= r.col1)
+      expect(rows.length).toBeGreaterThan(0)
+      const bottom = (Math.max(...rows.map((r) => r.row)) + 1) * 8
+      const match = doors.find((op) => {
+        const x = op[2] as number
+        const y = op[3] as number
+        const w = op[4] as number
+        const h = op[5] as number
+        return x <= b.entrance.x && b.entrance.x <= x + w && y + h <= bottom + 1 && y + h >= bottom - 4
+      })
+      expect(match).toBeDefined()
     }
   })
 })
