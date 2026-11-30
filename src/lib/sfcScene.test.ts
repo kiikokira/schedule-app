@@ -45,7 +45,7 @@ describe('getScene interiors', () => {
   it('builds indoor scenes from the floor data', () => {
     const s = getScene('mu-2f')
     expect(s.isIndoor).toBe(true)
-    expect(s.zoom).toBeLessThanOrEqual(1.3)
+    expect(s.zoom).toBeCloseTo(1.45)
     expect(s.title).toBe('Μメディアセンター 2F')
     expect(s.mapW).toBe(LIBRARY_FLOORS['mu-2f'].mapW)
     expect(s.areaAt(100, 100)).toBe('DVD・CD')
@@ -143,6 +143,10 @@ describe('scene ids', () => {
 })
 
 describe('scene scale and zoom', () => {
+  it('narrows the indoor view slightly', () => {
+    expect(getScene('mu-1f').zoom).toBeCloseTo(1.45)
+  })
+
   it('makes the basement student smaller than upper floors and both smaller than 1', () => {
     expect(indoorSpriteScale('mu-b1')).toBe(0.5)
     for (const id of ['mu-1f', 'mu-2f', 'mu-3f'] as const) {

@@ -52,7 +52,7 @@ export type Scene = {
   areaAt: (x: number, y: number) => string
 }
 
-const INTERIOR_ZOOM = 1.3
+const INTERIOR_ZOOM = 1.45
 
 // 屋内ポータルの当たり半径。階段は広め、出口は狭めにして、
 // 入口に入った直後に出口のE表示が出ないようにする。
