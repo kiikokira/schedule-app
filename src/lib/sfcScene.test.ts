@@ -142,6 +142,15 @@ describe('scene ids', () => {
   })
 })
 
+describe('full campus hotspots', () => {
+  it('exposes info hotspots for the new campus areas', () => {
+    const ids = HOTSPOTS.map((h) => h.id)
+    for (const id of ['nursing', 'junior-high', 'beta-village', 'h-village', 'nu-building']) {
+      expect(ids).toContain(id)
+    }
+  })
+})
+
 describe('scene scale and zoom', () => {
   it('narrows the indoor view slightly', () => {
     expect(getScene('mu-1f').zoom).toBeCloseTo(1.45)
