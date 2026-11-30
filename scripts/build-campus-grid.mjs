@@ -13,7 +13,7 @@ const CELL = 8
 const COLS = 252
 const ROWS = 198
 const CROP = { x0: 0.012, x1: 0.705, y0: 0.085, y1: 0.82 }
-const SAMPLE = [0.2, 0.5, 0.8]
+const SAMPLE = [0.1, 0.3, 0.5, 0.7, 0.9]
 const WALL = 6
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
@@ -54,9 +54,9 @@ const inside = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS
 const idx = (c, r) => r * COLS + c
 
 function classify(r, g, b) {
-  if (r > 200 && g > 215 && b < 130) return 'y'
+  if (b > 205 && g > 165 && r < 190) return 'c'
   if (r > 225 && g > 225 && b > 225) return 'w'
-  if (r < 60 && g >= 150 && g <= 200 && b >= 220) return 'c'
+  if (r > 205 && g > 195 && b < 180) return 'y'
   if (r < 110 && g < 110 && b < 110) return 'd'
   if (g > r + 25 && g > b + 25) return 'g'
   return '.'
@@ -144,7 +144,8 @@ function buildGrid(png) {
   const pond = new Set(pondComps[0] ?? [])
 
   for (let k = 0; k < cells.length; k += 1) {
-    if (cells[k] === 'w' || cells[k] === 'y') cells[k] = '='
+    if (cells[k] === 'w') cells[k] = '='
+    else if (cells[k] === 'y') cells[k] = ':'
     else if (cells[k] === 'c') cells[k] = '~'
     else cells[k] = '.'
   }
