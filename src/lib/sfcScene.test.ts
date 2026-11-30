@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { HOTSPOTS } from './sfcCampusMap'
+import { HOTSPOTS, ZOOM } from './sfcCampusMap'
 import { isWalkable } from './sfcCampusMovement'
 import { LIBRARY_FLOORS, LIBRARY_SCENE_IDS, type LibrarySceneId } from './sfcLibraryFloors'
-import { elevatorLanding, findNearby, getScene, type SceneId } from './sfcScene'
+import { elevatorLanding, findNearby, getScene, indoorSpriteScale, type SceneId } from './sfcScene'
 
 describe('getScene campus', () => {
   it('keeps the outdoor hotspots as interactables', () => {
     const s = getScene('campus')
     expect(s.isIndoor).toBe(false)
-    expect(s.zoom).toBe(2)
+    expect(s.zoom).toBe(ZOOM)
+    expect(ZOOM).toBeLessThanOrEqual(1.1)
     expect(s.interactables.length).toBe(HOTSPOTS.length)
     expect(s.interactables.find((i) => i.id === 'namiki-board')?.kind).toBe('quest')
   })
@@ -44,7 +45,7 @@ describe('getScene interiors', () => {
   it('builds indoor scenes from the floor data', () => {
     const s = getScene('mu-2f')
     expect(s.isIndoor).toBe(true)
-    expect(s.zoom).toBe(3)
+    expect(s.zoom).toBeLessThanOrEqual(1.3)
     expect(s.title).toBe('Μメディアセンター 2F')
     expect(s.mapW).toBe(LIBRARY_FLOORS['mu-2f'].mapW)
     expect(s.areaAt(100, 100)).toBe('DVD・CD')
@@ -121,6 +122,7 @@ describe('findNearby', () => {
 
   it('does not find the exit right after entering the first floor', () => {
     const s = getScene('mu-1f')
+    expect(isWalkable(s.spawn, s.walk)).toBe(true)
     expect(findNearby(s, s.spawn.x, s.spawn.y)).toBeNull()
   })
 })
@@ -137,5 +139,16 @@ describe('scene ids', () => {
     }
     const library: LibrarySceneId = 'mu-b1'
     expect(getScene(library).isIndoor).toBe(true)
+  })
+})
+
+describe('scene scale and zoom', () => {
+  it('makes the basement student smaller than upper floors and both smaller than 1', () => {
+    expect(indoorSpriteScale('mu-b1')).toBe(0.5)
+    for (const id of ['mu-1f', 'mu-2f', 'mu-3f'] as const) {
+      const s = indoorSpriteScale(id)
+      expect(s).toBeGreaterThan(indoorSpriteScale('mu-b1'))
+      expect(s).toBeLessThan(1)
+    }
   })
 })

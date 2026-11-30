@@ -18,7 +18,7 @@ import {
   type Point,
 } from '../lib/sfcCampusMovement'
 import { isTap, stickVector } from '../lib/sfcCampusStick'
-import { findNearby, type Interactable, type Scene } from '../lib/sfcScene'
+import { findNearby, indoorSpriteScale, type Interactable, type Scene } from '../lib/sfcScene'
 
 type Props = {
   scene: Scene
@@ -444,7 +444,7 @@ export default function SfcCampusCanvas({
         dirRef.current,
         walkFrame as 0 | 1,
         moving,
-        scene.isIndoor ? 0.75 : 1,
+        scene.isIndoor ? indoorSpriteScale(scene.id) : 1,
       )
 
       if (debug) drawDebug(ctx, scene)

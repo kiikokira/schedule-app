@@ -132,7 +132,7 @@ const F1: FloorDef = {
   title: 'Μメディアセンター 1F',
   cols: COLS,
   rows: ROWS,
-  spawn: { x: 284, y: 188 },
+  spawn: { x: 284, y: 180 },
   rooms: [
     { id: '1f-lounge', name: 'ラウンジ', material: 'wood', x: 2, y: 2, w: 11, h: 4 },
     { id: '1f-wc', name: 'トイレ', material: 'tile', x: 14, y: 2, w: 5, h: 4 },

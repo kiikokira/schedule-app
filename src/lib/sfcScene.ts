@@ -52,7 +52,7 @@ export type Scene = {
   areaAt: (x: number, y: number) => string
 }
 
-const INTERIOR_ZOOM = 1.7
+const INTERIOR_ZOOM = 1.3
 
 // 屋内ポータルの当たり半径。階段は広め、出口は狭めにして、
 // 入口に入った直後に出口のE表示が出ないようにする。
@@ -192,6 +192,11 @@ export function getScene(id: SceneId): Scene {
 }
 
 export const SCENE_IDS: SceneId[] = ['campus', 'mu-b1', 'mu-1f', 'mu-2f', 'mu-3f']
+
+/** 屋内の学生スプライト倍率。地下はさらに小さくして家具に飲み込まれないようにする。 */
+export function indoorSpriteScale(id: SceneId): number {
+  return id === 'mu-b1' ? 0.5 : 0.58
+}
 
 export function isSceneId(value: string | null | undefined): value is SceneId {
   return typeof value === 'string' && (SCENE_IDS as string[]).includes(value)
