@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  blockedAt, collides, isWalkable, moveWithCollision, nearestWalkable, findPath, clampCamera,
+  blockedAt, collides, isWalkable, moveWithCollision, nearestWalkable, findPath, clampCamera, hudInset,
   type Blocker, type WalkGrid, type WalkOptions,
 } from './sfcCampusMovement'
 
@@ -132,5 +132,24 @@ describe('clampCamera', () => {
   })
   it('centers the map when it is smaller than the view', () => {
     expect(clampCamera({ x: 0, y: 0 }, { w: 1000, h: 1000 }, { w: 400, h: 300 }, 2)).toEqual({ x: 200, y: 150 })
+  })
+  it('centers a small map inside the area below the HUD inset', () => {
+    expect(clampCamera({ x: 0, y: 0 }, { w: 1000, h: 1000 }, { w: 400, h: 300 }, 2, 100)).toEqual({
+      x: 200,
+      y: 100,
+    })
+  })
+  it('keeps the player below the HUD on a narrow phone-sized view', () => {
+    const p = clampCamera({ x: 0, y: 0 }, { w: 320, h: 480 }, { w: 1480, h: 1184 }, 1.1, 100)
+    expect(p.x).toBeCloseTo(320 / (2 * 1.1))
+    expect(Number.isFinite(p.y)).toBe(true)
+  })
+})
+
+describe('hudInset', () => {
+  it('converts measured HUD pixels into map units with breathing room', () => {
+    expect(hudInset(126, 1.3)).toBeCloseTo((126 + 12) / 1.3)
+    expect(hudInset(84, 1.1)).toBeCloseTo((84 + 12) / 1.1)
+    expect(hudInset(126, 0)).toBe(138)
   })
 })

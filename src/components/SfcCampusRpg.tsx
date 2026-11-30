@@ -109,6 +109,22 @@ export default function SfcCampusRpg({
   })
   const [fade, setFade] = useState<Fade | null>(null)
 
+  const hudRef = useRef<HTMLDivElement | null>(null)
+  const [hudHeight, setHudHeight] = useState(96)
+  useEffect(() => {
+    const el = hudRef.current
+    if (!el) return
+    const update = (): void => {
+      const h = el.getBoundingClientRect().height
+      if (h > 0) setHudHeight(h)
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const scene = getScene(sceneId)
 
   // 連打で二重遷移しないよう、state より先に ref で受ける。
@@ -199,6 +215,7 @@ export default function SfcCampusRpg({
             startAt={debugStart.at}
             padRef={padRef}
             paused={panel !== null || mapOpen || fade !== null}
+            hudHeight={hudHeight}
             onNearbyChange={setNearby}
             onAction={runAction}
             onAreaChange={setArea}
@@ -211,6 +228,7 @@ export default function SfcCampusRpg({
         </div>
 
         <div
+          ref={hudRef}
           style={{
             position: 'absolute',
             top: 0,

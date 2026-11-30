@@ -314,6 +314,13 @@ export function clampCamera(
   const halfH = view.h / (2 * z)
   const inset = topInset > 0 ? topInset : 0
   const x = map.w <= halfW * 2 ? map.w / 2 : Math.max(halfW, Math.min(map.w - halfW, center.x))
-  const y = map.h <= halfH * 2 ? map.h / 2 : Math.max(halfH + inset, Math.min(map.h - halfH, center.y))
+  const y = map.h <= halfH * 2
+    ? map.h / 2 - inset / 2
+    : Math.max(halfH + inset, Math.min(map.h - halfH, center.y))
   return { x, y }
+}
+
+// 計測したHUDの高さ(CSS px)をマップ単位の上余白へ変換する。
+export function hudInset(hudPx: number, zoom: number): number {
+  return (hudPx + 12) / (zoom > 0 ? zoom : 1)
 }

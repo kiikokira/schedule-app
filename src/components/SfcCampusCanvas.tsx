@@ -9,6 +9,7 @@ import {
 } from '../lib/sfcCampusSprite'
 import {
   clampCamera,
+  hudInset,
   findPath,
   isWalkable,
   moveWithCollision,
@@ -23,6 +24,8 @@ type Props = {
   scene: Scene
   padRef: MutableRefObject<PadState>
   paused?: boolean
+  /** HUDの実高(CSS px)。カメラの上余白を決めるために使う。 */
+  hudHeight?: number
   /** デバッグ用の開始位置。省略するとシーンのスポーンを使う。 */
   startAt?: Point
   onNearbyChange?: (item: Interactable | null) => void
@@ -115,6 +118,7 @@ export default function SfcCampusCanvas({
   scene,
   padRef,
   paused = false,
+  hudHeight = 96,
   startAt,
   onNearbyChange,
   onAction,
@@ -139,6 +143,8 @@ export default function SfcCampusCanvas({
   const sizeRef = useRef({ w: 0, h: 0 })
   const viewRef = useRef({ w: 0, h: 0 })
   const dprRef = useRef(1)
+  const hudHeightRef = useRef(hudHeight)
+  hudHeightRef.current = hudHeight
 
   const pausedRef = useRef(paused)
   const onNearbyChangeRef = useRef(onNearbyChange)
@@ -396,8 +402,8 @@ export default function SfcCampusCanvas({
 
       const view = viewRef.current
       const map = { w: scene.mapW, h: scene.mapH }
-      const hudInset = 110 / scene.zoom
-      const targetCam = clampCamera(posRef.current, view, map, 1, hudInset)
+      const inset = hudInset(hudHeightRef.current, scene.zoom)
+      const targetCam = clampCamera(posRef.current, view, map, 1, inset)
       const k = 1 - Math.exp(-10 * dt)
       camRef.current = clampCamera(
         {
@@ -407,7 +413,7 @@ export default function SfcCampusCanvas({
         view,
         map,
         1,
-        hudInset,
+        inset,
       )
 
       const dpr = dprRef.current
