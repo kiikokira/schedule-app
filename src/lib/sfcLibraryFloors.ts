@@ -180,9 +180,9 @@ const F1: FloorDef = {
     { kind: 'chair', x: 23, y: 23, w: 1, h: 1 },
     { kind: 'plant', x: 33, y: 22, w: 1, h: 1 },
     { kind: 'plant', x: 37, y: 22, w: 1, h: 1 },
-    ...deskRow(42, 22, 2, 4),
-    { kind: 'table', x: 53, y: 22, w: 5, h: 2 },
-    { kind: 'chair', x: 54, y: 24, w: 1, h: 1 },
+    ...deskRow(42, 22, 2, 5),
+    { kind: 'table', x: 54, y: 22, w: 5, h: 2 },
+    { kind: 'chair', x: 55, y: 24, w: 1, h: 1 },
   ],
   portals: [
     { ...ELEVATOR, to: { scene: 'mu-1f', x: 252, y: 52 } },

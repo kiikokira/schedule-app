@@ -118,3 +118,15 @@ describe('library floors', () => {
     expect(floorPoint('mu-2f', 10, 20)).toEqual({ scene: 'mu-2f', x: 10, y: 20 })
   })
 })
+
+describe('indoor passages', () => {
+  it('uses a radius small enough for two-tile corridors', () => {
+    expect(INTERIOR_PLAYER_RADIUS).toBe(3)
+  })
+  it('leaves at least two free tiles between the KIC desks', () => {
+    const floor = LIBRARY_FLOORS['mu-1f']
+    const free = (c: number, r: number): boolean => floor.walkable[r * floor.cols + c] === 1
+    expect(free(45, 22)).toBe(true)
+    expect(free(46, 22)).toBe(true)
+  })
+})

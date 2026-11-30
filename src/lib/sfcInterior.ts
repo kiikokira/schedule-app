@@ -6,7 +6,7 @@ import type { Point, WalkOptions } from './sfcCampusMovement'
 export const INTERIOR_CELL = 8
 
 // 屋内のプレイヤー半径。廊下2タイル(16単位)の中央を通れる大きさにする。
-export const INTERIOR_PLAYER_RADIUS = 4
+export const INTERIOR_PLAYER_RADIUS = 3
 
 export type FloorMaterial = 'wood' | 'carpet' | 'tile' | 'concrete'
 
