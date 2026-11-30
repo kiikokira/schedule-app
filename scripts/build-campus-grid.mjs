@@ -298,7 +298,7 @@ const data = [
   rows.join('\n'),
   ']',
   `export const CAMPUS_NAMIKI_CELL = { col: 26, row: 68 }`,
-  `export const CAMPUS_KAMOIKE_CELL = { col: 48, row: 46 }`,
+  `export const CAMPUS_KAMOIKE_CELL = { col: 32, row: 42 }`,
   `export const CAMPUS_SPAWN_CELL = { col: ${SPAWN.col}, row: ${SPAWN.row} }`,
   '',
 ].join('\n')

@@ -92,14 +92,14 @@ export const AREA_LABELS: MapLabel[] = [
   { text: '生協食堂前', ...entranceOf('sigma-cafeteria'), kind: 'area' },
   { text: '大学院棟', ...entranceOf('tau'), kind: 'area' },
   { text: 'メディアセンター前', ...entranceOf('mu'), kind: 'area' },
-  { text: '大学グラウンド', x: 220 * 8, y: 42 * 8, kind: 'area' },
-  { text: '多目的グラウンド', x: 236 * 8, y: 22 * 8, kind: 'area' },
-  { text: '中高グラウンド', x: 58 * 8, y: 22 * 8, kind: 'area' },
-  { text: 'テニスコート', x: 92 * 8, y: 142 * 8, kind: 'area' },
-  { text: '駐車場', x: 198 * 8, y: 160 * 8, kind: 'area' },
-  { text: '南門', x: 126 * 8, y: 192 * 8, kind: 'area' },
-  { text: '北門', x: 170 * 8, y: 188 * 8, kind: 'area' },
-  { text: 'バス停', x: 182 * 8, y: 188 * 8, kind: 'area' },
+  { text: '大学グラウンド', x: 186 * 8, y: 19 * 8, kind: 'area' },
+  { text: '多目的グラウンド', x: 216 * 8, y: 16 * 8, kind: 'area' },
+  { text: '中高グラウンド', x: 19 * 8, y: 37 * 8, kind: 'area' },
+  { text: 'テニスコート', x: 74 * 8, y: 133 * 8, kind: 'area' },
+  { text: '駐車場', x: 160 * 8, y: 140 * 8, kind: 'area' },
+  { text: '南門', x: 10 * 8, y: 40 * 8, kind: 'area' },
+  { text: '北門', x: 168 * 8, y: 150 * 8, kind: 'area' },
+  { text: 'バス停', x: 182 * 8, y: 150 * 8, kind: 'area' },
 ]
 
 export const LABELS: MapLabel[] = [
