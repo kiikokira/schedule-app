@@ -27,18 +27,31 @@ export type CampusLayout = {
 }
 
 const ROOFS: Readonly<Record<string, RoofStyle>> = {
-  'sigma-cafeteria': 'ochre',
+  alpha: 'gray',
+  omega: 'red',
+  mu: 'blue',
   kappa: 'gray',
   epsilon: 'gray',
   iota: 'gray',
   omicron: 'gray',
   lambda: 'brown',
-  mu: 'blue',
-  lounge: 'brown',
   theta: 'red',
-  omega: 'red',
+  delta: 'gray',
   tau: 'ochre',
-  alpha: 'gray',
+  psi: 'brown',
+  phi: 'brown',
+  gamma: 'red',
+  'sigma-cafeteria': 'ochre',
+  lounge: 'brown',
+  nursing: 'ochre',
+  innovation: 'blue',
+  seminar: 'brown',
+  nu: 'gray',
+  zeta: 'red',
+  beta: 'ochre',
+  'junior-high': 'ochre',
+  dormitory: 'gray',
+  'h-village': 'ochre',
 }
 
 export const CAMPUS_LAYOUT: CampusLayout = {

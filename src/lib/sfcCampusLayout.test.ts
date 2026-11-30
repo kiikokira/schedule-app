@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { CAMPUS_LAYOUT, buildingById } from './sfcCampusLayout'
 
 const REQUIRED = [
-  'Α本館', 'Μメディアセンター', 'κ館', 'ε館', 'ι館', 'ο館', 'λ館',
-  'Σ生協食堂', 'Θ館', 'Ω館', 'τ大学院棟', '学生ラウンジ',
+  'Α本館', 'Ω大講義室棟', 'Μメディアセンター', 'κ館', 'ε館', 'ι館', 'ο館', 'λ館',
+  'Θ大講義室棟', 'Δ棟', 'τ大学院棟', 'Ψ棟（クラブハウス棟）', 'Φ棟（クラブハウス棟）',
+  'Γ館（体育館）', 'Σ館（生協・食堂）', '学生ラウンジ', '看護医療学部校舎',
+  'SFCイノベーションビレッジ', 'セミナーハウス', 'ν棟', 'Ζゼータ棟（研究棟）',
+  'βヴィレッジ', '中等部・高等部', '湘南藤沢国際学生寮', 'Hヴィレッジ',
 ]
 
 describe('CAMPUS_LAYOUT', () => {
@@ -13,10 +16,11 @@ describe('CAMPUS_LAYOUT', () => {
     expect(names.filter((n) => n !== '')).toHaveLength(REQUIRED.length)
     expect(buildingById('alpha')?.name).toBe('Α本館')
   })
-  it('has no village buildings', () => {
-    expect(buildingById('beta')).toBeUndefined()
-    expect(buildingById('eta')).toBeUndefined()
-    expect(CAMPUS_LAYOUT.buildings.map((b) => b.name).join(' ')).not.toContain('ヴィレッジ')
+  it('has the village and newly added area buildings', () => {
+    expect(buildingById('beta')?.name).toBe('βヴィレッジ')
+    expect(buildingById('h-village')?.name).toBe('Hヴィレッジ')
+    expect(buildingById('nursing')?.name).toBe('看護医療学部校舎')
+    expect(buildingById('junior-high')?.name).toBe('中等部・高等部')
   })
   it('keeps every building on the grid, inside the map and apart from the others', () => {
     for (const b of CAMPUS_LAYOUT.buildings) {
@@ -47,8 +51,8 @@ describe('CAMPUS_LAYOUT', () => {
       expect(b.entrance.y).toBeLessThan(CAMPUS_LAYOUT.height)
     }
   })
-  it('uses the 185 by 148 cell map', () => {
-    expect(CAMPUS_LAYOUT.width).toBe(1480)
-    expect(CAMPUS_LAYOUT.height).toBe(1184)
+  it('uses the full-campus cell map', () => {
+    expect(CAMPUS_LAYOUT.width).toBe(252 * 8)
+    expect(CAMPUS_LAYOUT.height).toBe(198 * 8)
   })
 })

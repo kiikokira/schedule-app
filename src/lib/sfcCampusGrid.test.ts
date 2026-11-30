@@ -6,12 +6,12 @@ describe('campus grid', () => {
   it('has the fixed dimensions', () => {
     expect(CAMPUS_CELL).toBe(8)
     expect(CAMPUS_GRID.length).toBe(CAMPUS_ROWS)
-    expect(CAMPUS_COLS).toBe(185)
-    expect(CAMPUS_ROWS).toBe(148)
+    expect(CAMPUS_COLS).toBe(252)
+    expect(CAMPUS_ROWS).toBe(198)
     for (const row of CAMPUS_GRID) expect(row.length).toBe(CAMPUS_COLS)
   })
   it('uses only the known terrain characters', () => {
-    const allowed = new Set(['.', '=', ':', '~', '#', 'n', 'S', 'K', 'E', 'I', 'O', 'L', 'M', 'U', 'T', 'W', 'Y', 'A'])
+    const allowed = new Set(['.', '=', ':', '~', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')])
     for (const row of CAMPUS_GRID) for (const ch of row) expect(allowed.has(ch)).toBe(true)
   })
 })

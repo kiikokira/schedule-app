@@ -16,18 +16,31 @@ export type GridBuilding = {
 }
 
 export const BUILDING_NAMES: Readonly<Record<string, { id: string; name: string }>> = {
-  S: { id: 'sigma-cafeteria', name: 'Σ生協食堂' },
+  A: { id: 'alpha', name: 'Α本館' },
+  W: { id: 'omega', name: 'Ω大講義室棟' },
+  M: { id: 'mu', name: 'Μメディアセンター' },
   K: { id: 'kappa', name: 'κ館' },
   E: { id: 'epsilon', name: 'ε館' },
   I: { id: 'iota', name: 'ι館' },
   O: { id: 'omicron', name: 'ο館' },
   L: { id: 'lambda', name: 'λ館' },
-  M: { id: 'mu', name: 'Μメディアセンター' },
-  U: { id: 'lounge', name: '学生ラウンジ' },
-  T: { id: 'theta', name: 'Θ館' },
-  W: { id: 'omega', name: 'Ω館' },
+  T: { id: 'theta', name: 'Θ大講義室棟' },
+  D: { id: 'delta', name: 'Δ棟' },
   Y: { id: 'tau', name: 'τ大学院棟' },
-  A: { id: 'alpha', name: 'Α本館' },
+  P: { id: 'psi', name: 'Ψ棟（クラブハウス棟）' },
+  F: { id: 'phi', name: 'Φ棟（クラブハウス棟）' },
+  G: { id: 'gamma', name: 'Γ館（体育館）' },
+  S: { id: 'sigma-cafeteria', name: 'Σ館（生協・食堂）' },
+  U: { id: 'lounge', name: '学生ラウンジ' },
+  N: { id: 'nursing', name: '看護医療学部校舎' },
+  V: { id: 'innovation', name: 'SFCイノベーションビレッジ' },
+  R: { id: 'seminar', name: 'セミナーハウス' },
+  J: { id: 'nu', name: 'ν棟' },
+  Z: { id: 'zeta', name: 'Ζゼータ棟（研究棟）' },
+  B: { id: 'beta', name: 'βヴィレッジ' },
+  C: { id: 'junior-high', name: '中等部・高等部' },
+  Q: { id: 'dormitory', name: '湘南藤沢国際学生寮' },
+  H: { id: 'h-village', name: 'Hヴィレッジ' },
 }
 
 const BUILDING_CHARS = new Set(['n', ...Object.keys(BUILDING_NAMES)])
@@ -47,6 +60,29 @@ export function isRoadCell(ch: string): boolean {
 
 export function isBlockedCell(ch: string): boolean {
   return ch === '#' || ch === '~' || BUILDING_CHARS.has(ch)
+}
+
+// 建物の南側で最初に見つかる歩行可能マスを入口にする。
+function findEntrance(c0: number, c1: number, r1: number): { x: number; y: number } {
+  const baseCol = Math.round((c0 + c1) / 2)
+  for (let dy = 2; dy <= 30; dy += 1) {
+    const row = r1 + dy
+    if (row >= CAMPUS_ROWS) break
+    for (const dc of [0, 1, -1, 2, -2, 3, -3]) {
+      const col = baseCol + dc
+      if (col < 0 || col >= CAMPUS_COLS) continue
+      let wideEnough = true
+      for (let dr = -1; dr <= 1 && wideEnough; dr += 1) {
+        for (let dc = -1; dc <= 1 && wideEnough; dc += 1) {
+          if (isBlockedCell(cellAt(col + dc, row + dr))) wideEnough = false
+        }
+      }
+      if (wideEnough) {
+        return { x: col * CAMPUS_CELL + CAMPUS_CELL / 2, y: row * CAMPUS_CELL + CAMPUS_CELL / 2 }
+      }
+    }
+  }
+  return { x: baseCol * CAMPUS_CELL + CAMPUS_CELL / 2, y: (r1 + 2) * CAMPUS_CELL + CAMPUS_CELL / 2 }
 }
 
 export function buildingsFromGrid(): GridBuilding[] {
@@ -104,10 +140,7 @@ export function buildingsFromGrid(): GridBuilding[] {
         rows: [...spanByRow.entries()]
           .sort((a, b) => a[0] - b[0])
           .map(([row, span]) => ({ row, col0: span.col0, col1: span.col1 })),
-        entrance: {
-          x: Math.round((c0 + c1) / 2) * CAMPUS_CELL + CAMPUS_CELL / 2,
-          y: (r1 + 2) * CAMPUS_CELL + CAMPUS_CELL / 2,
-        },
+        entrance: findEntrance(c0, c1, r1),
       })
     }
   }
