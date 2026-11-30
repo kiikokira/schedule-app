@@ -2,7 +2,8 @@
 export const CAMPUS_CELL = 8
 export const CAMPUS_COLS = 185
 export const CAMPUS_ROWS = 148
-export const CAMPUS_GRID: readonly string[] = [
+// 元データ（トレース由来）。建物の不整形マスクは下の rectifyBuildings で長方形に正規化する。
+const RAW_CAMPUS_GRID: readonly string[] = [
   '#############################################################################################################################################YYYYYYYYYYYYYYYYYYYYYY######################',
   '#############################################################################################################################################YYYYYYYYYYYYYYYYYYYYYYY#####################',
   '############################################################################################################################################YYYYYYYYYYYYYYYYYYYYYYYY#####################',
@@ -152,6 +153,78 @@ export const CAMPUS_GRID: readonly string[] = [
   '#########################################################################################################################################################################################',
   '#########################################################################################################################################################################################',
 ]
+
+// 建物文字のみを4近傍で連結成分に分け、それぞれ最大内接矩形へ置き換える。
+// 矩形外だった元マスクのセルは草地に戻す。これで描画・当たり判定・入口が
+// すべて同じ長方形になり、建物の中に草や道が入らず、道にはみ出さない。
+const BUILDING_CHARS = new Set(['n', 'S', 'K', 'E', 'I', 'O', 'L', 'M', 'U', 'T', 'W', 'Y', 'A'])
+
+type BuildingRect = { c0: number; c1: number; r0: number; r1: number }
+
+function largestRect(cells: ReadonlyArray<readonly [number, number]>): BuildingRect {
+  const c0 = Math.min(...cells.map(([c]) => c))
+  const c1 = Math.max(...cells.map(([c]) => c))
+  const r0 = Math.min(...cells.map(([, r]) => r))
+  const r1 = Math.max(...cells.map(([, r]) => r))
+  const width = c1 - c0 + 1
+  const heights = new Array<number>(width).fill(0)
+  let best: BuildingRect & { area: number } = { c0, c1, r0, r1, area: 0 }
+  for (let r = r0; r <= r1; r += 1) {
+    for (let c = c0; c <= c1; c += 1) {
+      heights[c - c0] = cells.some(([cc, rr]) => cc === c && rr === r) ? heights[c - c0] + 1 : 0
+    }
+    const stack: number[] = []
+    for (let c = 0; c <= width; c += 1) {
+      const current = c === width ? 0 : heights[c]
+      while (stack.length > 0 && heights[stack[stack.length - 1]] > current) {
+        const top = stack.pop()!
+        const height = heights[top]
+        const left = stack.length > 0 ? stack[stack.length - 1] + 1 : 0
+        const area = height * (c - left)
+        if (area > best.area) {
+          best = { c0: c0 + left, c1: c0 + c - 1, r0: r - height + 1, r1: r, area }
+        }
+      }
+      stack.push(c)
+    }
+  }
+  return { c0: best.c0, c1: best.c1, r0: best.r0, r1: best.r1 }
+}
+
+function rectifyBuildings(raw: readonly string[]): string[] {
+  const grid = raw.map((row) => row.split(''))
+  const seen = raw.map((row) => row.split('').map(() => false))
+  for (let r = 0; r < CAMPUS_ROWS; r += 1) {
+    for (let c = 0; c < CAMPUS_COLS; c += 1) {
+      const ch = grid[r][c]
+      if (seen[r][c] || !BUILDING_CHARS.has(ch)) continue
+      const stack: Array<[number, number]> = [[c, r]]
+      const cells: Array<[number, number]> = []
+      seen[r][c] = true
+      while (stack.length > 0) {
+        const [cc, rr] = stack.pop()!
+        cells.push([cc, rr])
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nc = cc + dc
+          const nr = rr + dr
+          if (nc < 0 || nr < 0 || nc >= CAMPUS_COLS || nr >= CAMPUS_ROWS) continue
+          if (seen[nr][nc] || grid[nr][nc] !== ch) continue
+          seen[nr][nc] = true
+          stack.push([nc, nr])
+        }
+      }
+      if (cells.length === 0) continue
+      const rect = largestRect(cells)
+      for (const [cc, rr] of cells) {
+        if (cc < rect.c0 || cc > rect.c1 || rr < rect.r0 || rr > rect.r1) grid[rr][cc] = '.'
+      }
+    }
+  }
+  return grid.map((row) => row.join(''))
+}
+
+export const CAMPUS_GRID: readonly string[] = rectifyBuildings(RAW_CAMPUS_GRID)
+
 export const CAMPUS_NAMIKI_CELL = { col: 121, row: 98 }
 export const CAMPUS_KAMOIKE_CELL = { col: 22, row: 88 }
 export const CAMPUS_SPAWN_CELL = { col: 79, row: 138 }
