@@ -7,6 +7,9 @@ import { configure } from '@testing-library/react'
 // 既定タイムアウトを引き上げて計測環境依存のflakyを避ける
 configure({ asyncUtilTimeout: 5000 })
 
+// jsdom は window.scrollTo を実装していないため、警告ではなく何もしない関数にする。
+window.scrollTo = () => {}
+
 // jsdom には IndexedDB が無いため、fake-indexeddb で代替する
 import 'fake-indexeddb/auto'
 
