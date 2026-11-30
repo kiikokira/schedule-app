@@ -6,6 +6,7 @@ function fakeCtx() {
   const fn = (name: string) => vi.fn(() => { calls.push(name) })
   const ctx = {
     save: fn('save'), restore: fn('restore'), fillRect: fn('fillRect'),
+    translate: fn('translate'), scale: fn('scale'),
     beginPath: fn('beginPath'), arc: fn('arc'), fill: fn('fill'),
     fillText: fn('fillText'), measureText: vi.fn(() => ({ width: 8 })),
     fillStyle: '', font: '', textAlign: '', textBaseline: '',
