@@ -422,6 +422,24 @@ function spotClear(x: number, y: number): boolean {
   return ENTRANCE_CELLS.every((e) => Math.max(Math.abs(e.col - col), Math.abs(e.row - row)) > TREE_ENTRANCE_CLEAR)
 }
 
+// 樹冠の円が建物のマスに触れるか。中心セルだけでなく円の外接矩形内の全セルを見る。
+function canopyHitsBuilding(x: number, y: number, r: number): boolean {
+  const rad = r * 1.2
+  const c0 = Math.floor((x - rad) / CAMPUS_CELL)
+  const c1 = Math.floor((x + rad) / CAMPUS_CELL)
+  const r0 = Math.floor((y - rad) / CAMPUS_CELL)
+  const r1 = Math.floor((y + rad) / CAMPUS_CELL)
+  for (let row = r0; row <= r1; row += 1) {
+    for (let col = c0; col <= c1; col += 1) {
+      if (!isBuildingChar(cellAt(col, row))) continue
+      const nx = Math.max(col * CAMPUS_CELL, Math.min(x, (col + 1) * CAMPUS_CELL))
+      const ny = Math.max(row * CAMPUS_CELL, Math.min(y, (row + 1) * CAMPUS_CELL))
+      if (Math.hypot(nx - x, ny - y) < rad) return true
+    }
+  }
+  return false
+}
+
 // 大木の位置。描画と当たり判定（幹）が同じ配置を使うため、一度だけ決めてキャッシュする。
 // 幹の根元 (x, y + r*0.5) と樹冠の中心が、どちらも草地のマスの上にあることを条件にする。
 export function placeTrees(): TreeSpot[] {
@@ -436,6 +454,7 @@ export function placeTrees(): TreeSpot[] {
       const y = (row + rng()) * CAMPUS_CELL
       const r = 13 + (rng() + rng()) * 0.5 * 15
       const cherry = rng() < 0.12
+      if (canopyHitsBuilding(x, y, r)) continue
       const baseY = y + r * 0.5
       if (cellAtPoint(x, y) !== '.' || cellAtPoint(x, baseY) !== '.') continue
       if (!spotClear(x, y) || !spotClear(x, baseY)) continue
@@ -502,6 +521,13 @@ function roadsideGrass(): Array<{ col: number; row: number }> {
   for (let row = cr - 14; row <= cr + 14; row += 1) {
     for (let col = cc - 14; col <= cc + 14; col += 1) {
       if (cellAt(col, row) !== '.') continue
+      let nearBuilding = false
+      for (let dr = -1; dr <= 1 && !nearBuilding; dr += 1) {
+        for (let dc = -1; dc <= 1 && !nearBuilding; dc += 1) {
+          if (isBuildingChar(cellAt(col + dc, row + dr))) nearBuilding = true
+        }
+      }
+      if (nearBuilding) continue
       const beside = DIR4.some(([dc, dr]) => isRoadCell(cellAt(col + 2 * dc, row + 2 * dr)) && cellAt(col + dc, row + dr) === '.')
       if (beside) out.push({ col, row })
     }
