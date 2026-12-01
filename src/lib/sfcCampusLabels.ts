@@ -19,24 +19,24 @@ export function drawCampusLabels(
       continue
     }
     if (label.kind === 'building') {
-      ctx.font = '600 8px system-ui'
+      ctx.font = '600 20px system-ui'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const w = ctx.measureText(label.text).width
-      ctx.globalAlpha = 0.78
+      ctx.globalAlpha = 0.8
       ctx.fillStyle = '#1e2a5a'
       ctx.beginPath()
       if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(label.x - w / 2 - 2, label.y - 5, w + 4, 10, 3)
+        ctx.roundRect(label.x - w / 2 - 4, label.y - 9, w + 8, 18, 5)
       } else {
-        ctx.rect(label.x - w / 2 - 2, label.y - 5, w + 4, 10)
+        ctx.rect(label.x - w / 2 - 4, label.y - 9, w + 8, 18)
       }
       ctx.fill()
       ctx.globalAlpha = 1
       ctx.fillStyle = '#ffffff'
       ctx.fillText(label.text, label.x, label.y)
     } else {
-      ctx.font = '600 12px system-ui'
+      ctx.font = '600 32px system-ui'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.globalAlpha = 0.85

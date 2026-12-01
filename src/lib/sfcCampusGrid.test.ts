@@ -7,49 +7,53 @@ describe('campus grid', () => {
   it('has the fixed dimensions', () => {
     expect(CAMPUS_CELL).toBe(8)
     expect(CAMPUS_GRID.length).toBe(CAMPUS_ROWS)
-    expect(CAMPUS_COLS).toBe(230)
-    expect(CAMPUS_ROWS).toBe(160)
+    expect(CAMPUS_COLS).toBe(300)
+    expect(CAMPUS_ROWS).toBe(210)
     for (const row of CAMPUS_GRID) expect(row.length).toBe(CAMPUS_COLS)
   })
   it('uses only the known terrain characters', () => {
-    const allowed = new Set(['.', '=', ':', '~', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')])
+    const allowed = new Set(['.', '=', ':', ';', '~', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')])
     for (const row of CAMPUS_GRID) for (const ch of row) expect(allowed.has(ch)).toBe(true)
   })
 })
 
-describe('rectified buildings', () => {
-  it('contains no grass or road inside any building bbox', () => {
+describe('shaped buildings', () => {
+  it('keeps every row span filled with building cells', () => {
     for (const b of buildingsFromGrid()) {
-      for (let r = b.r0; r <= b.r1; r += 1) {
-        for (let c = b.c0; c <= b.c1; c += 1) {
-          expect(['=', '.', '~', '#']).not.toContain(cellAt(c, r))
-        }
+      for (const span of b.rows) {
+        // 中庭のある建物は行の内側に空きマスを持つ。左右の端は必ず建物セル。
+        expect(/^[A-Z]$/.test(cellAt(span.col0, span.row))).toBe(true)
+        expect(/^[A-Z]$/.test(cellAt(span.col1, span.row))).toBe(true)
+        expect(span.col1).toBeGreaterThanOrEqual(span.col0)
       }
     }
   })
-  it('draws each building as one filled rectangle per row', () => {
-    for (const b of buildingsFromGrid()) {
-      expect(b.rows.length).toBe(b.r1 - b.r0 + 1)
-      for (const span of b.rows) expect(span.col0).toBe(b.c0)
-      for (const span of b.rows) expect(span.col1).toBe(b.c1)
+  it('gives the main buildings non-rectangular footprints', () => {
+    const shaped = buildingsFromGrid().filter((b) =>
+      b.rows.some((span) => {
+        if (span.col0 !== b.c0 || span.col1 !== b.c1) return true
+        for (let c = span.col0; c <= span.col1; c += 1) {
+          if (!/^[A-Z]$/.test(cellAt(c, span.row))) return true
+        }
+        return false
+      }))
+    expect(shaped.length).toBeGreaterThanOrEqual(8)
+    const ids = shaped.map((b) => b.id)
+    for (const id of ['alpha', 'mu', 'sigma-cafeteria', 'beta', 'nursing', 'tau', 'h-village']) {
+      expect(ids).toContain(id)
     }
   })
 })
 
 describe('ideal campus layout', () => {
-  it('has an elliptical ring road around the university block', () => {
-    const cx = 96
-    const cy = 68
-    const rx = 70
-    const ry = 52
-    let road = 0
-    for (let i = 0; i < 36; i += 1) {
-      const a = (i / 36) * Math.PI * 2
-      const x = Math.round(cx + Math.cos(a) * rx)
-      const y = Math.round(cy + Math.sin(a) * ry)
-      if (cellAt(x, y) === '=') road += 1
-    }
-    expect(road).toBeGreaterThanOrEqual(8)
+  it('keeps the whole ring road closed and drivable', () => {
+    const ring = [
+      [20, 90], [22, 66], [34, 48], [56, 36], [86, 28], [120, 24], [156, 22],
+      [190, 24], [216, 32], [234, 46], [244, 64], [248, 84], [247, 104],
+      [240, 124], [228, 142], [214, 158], [200, 170], [184, 178], [164, 180],
+      [140, 176], [116, 170], [92, 164], [68, 158], [46, 150], [28, 138], [20, 114],
+    ]
+    for (const [c, r] of ring) expect(cellAt(c, r)).toBe('=')
   })
   it('keeps nursing on a separate island', () => {
     const nursing = buildingsFromGrid().find((b) => b.id === 'nursing')!

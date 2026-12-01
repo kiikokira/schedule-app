@@ -91,21 +91,29 @@ describe('placeTrees', () => {
   })
 
   it('keeps every canopy clear of every building footprint', () => {
-    const rects = CAMPUS_LAYOUT.buildings.flatMap((b) =>
-      b.rows.map((s) => ({
-        x0: s.col0 * 8,
-        x1: (s.col1 + 1) * 8,
-        y0: s.row * 8,
-        y1: (s.row + 1) * 8,
-      })),
-    )
+    const cells: Array<{ x0: number; x1: number; y0: number; y1: number }> = []
+    for (const b of CAMPUS_LAYOUT.buildings) {
+      for (const span of b.rows) {
+        for (let c = span.col0; c <= span.col1; c += 1) {
+          if (!/^[A-Z]$/.test(cellAt(c, span.row))) continue
+          cells.push({
+            x0: c * 8,
+            x1: (c + 1) * 8,
+            y0: span.row * 8,
+            y1: (span.row + 1) * 8,
+          })
+        }
+      }
+    }
     for (const t of placeTrees()) {
       const rad = t.r * 1.2
-      for (const r of rects) {
+      let nearest = Infinity
+      for (const r of cells) {
         const nx = Math.max(r.x0, Math.min(t.x, r.x1))
         const ny = Math.max(r.y0, Math.min(t.y, r.y1))
-        expect(Math.hypot(nx - t.x, ny - t.y)).toBeGreaterThanOrEqual(rad)
+        nearest = Math.min(nearest, Math.hypot(nx - t.x, ny - t.y))
       }
+      expect(nearest).toBeGreaterThanOrEqual(rad)
     }
   })
 })

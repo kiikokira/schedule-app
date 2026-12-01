@@ -48,6 +48,16 @@ describe('SfcCampusFullMap', () => {
     expect(overlay).not.toHaveTextContent('準備中')
   })
 
+  it('toggles the map zoom from the zoom button', () => {
+    render(<SfcCampusFullMap scene={getScene('campus')} playerX={0} playerY={0} onClose={() => {}} />)
+    const button = screen.getByTestId('sfc-map-zoom')
+    expect(button).toHaveTextContent('拡大')
+    fireEvent.click(button)
+    expect(button).toHaveTextContent('縮小')
+    fireEvent.click(button)
+    expect(button).toHaveTextContent('拡大')
+  })
+
   it('calls onClose from the close button', () => {
     const onClose = vi.fn()
     render(<SfcCampusFullMap scene={getScene('campus')} playerX={0} playerY={0} onClose={onClose} />)

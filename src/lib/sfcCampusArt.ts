@@ -11,8 +11,16 @@ export const CAMPUS_PALETTE = {
   grassDark: '#2f6b3a',
   grassMid: '#3f8a46',
   grassLight: '#5aa85a',
-  earthDark: '#6b4f33',
   earthMid: '#8a6a45',
+  groundDark: '#7fa85f',
+  groundMid: '#a8c47a',
+  groundLight: '#c6d99a',
+  forestDark: '#1e4a2a',
+  forestMid: '#2a5f34',
+  forestLight: '#3d7a42',
+  courtDark: '#2f7f78',
+  courtMid: '#3f9a8e',
+  courtLight: '#8fd0c2',
   stoneDark: '#8f897e',
   stoneLight: '#b8b2a6',
   waterDeep: '#1f5f8b',
@@ -135,26 +143,50 @@ function drawRoadTile(ctx: Ctx, col: number, row: number, rng: Rng): void {
     ctx.fillRect(x + int(rng, 2, 4), y + int(rng, 2, 4), 2, 2)
   }
   ctx.globalAlpha = 0.45
-  ctx.fillStyle = CAMPUS_PALETTE.earthDark
+  ctx.fillStyle = CAMPUS_PALETTE.stoneDark
   ctx.fillRect(x, y, CAMPUS_CELL, 1)
   ctx.fillRect(x, y, 1, CAMPUS_CELL)
   ctx.globalAlpha = 1
   for (const [dc, dr] of DIR4) {
     if (isRoadCell(cellAt(col + dc, row + dr))) continue
-    ctx.fillStyle = CAMPUS_PALETTE.earthDark
+    ctx.fillStyle = CAMPUS_PALETTE.stoneDark
     ctx.fillRect(...edgeRect(x, y, dc, dr, 1))
   }
 }
 
-function drawDirtTile(ctx: Ctx, col: number, row: number, rng: Rng): void {
+// グラウンド: 茶色ではなく、明るい芝の緑。刈り跡を薄く入れる。
+function drawGroundTile(ctx: Ctx, col: number, row: number, rng: Rng): void {
   const x = col * CAMPUS_CELL
   const y = row * CAMPUS_CELL
   ctx.globalAlpha = 1
-  ctx.fillStyle = pick(rng, [CAMPUS_PALETTE.earthMid, CAMPUS_PALETTE.earthMid, CAMPUS_PALETTE.earthDark])
+  const band = row % 3 === 0 ? CAMPUS_PALETTE.groundLight : CAMPUS_PALETTE.groundMid
+  ctx.fillStyle = pick(rng, [band, band, CAMPUS_PALETTE.groundDark])
   ctx.fillRect(x, y, CAMPUS_CELL, CAMPUS_CELL)
-  if (rng() < 0.4) {
-    ctx.fillStyle = CAMPUS_PALETTE.rockMid
+  ctx.globalAlpha = 0.35
+  ctx.fillStyle = CAMPUS_PALETTE.groundLight
+  ctx.fillRect(x, y + (row % 2 === 0 ? 1 : 5), CAMPUS_CELL, 1)
+  ctx.globalAlpha = 1
+  if (rng() < 0.25) {
+    ctx.fillStyle = CAMPUS_PALETTE.groundDark
     ctx.fillRect(x + int(rng, 1, 5), y + int(rng, 1, 5), 2, 1)
+  }
+}
+
+// テニスコート: 青緑の面に白いライン。隣がコートでない辺だけ縁取る。
+function drawCourtTile(ctx: Ctx, col: number, row: number, rng: Rng): void {
+  const x = col * CAMPUS_CELL
+  const y = row * CAMPUS_CELL
+  ctx.globalAlpha = 1
+  ctx.fillStyle = pick(rng, [CAMPUS_PALETTE.courtMid, CAMPUS_PALETTE.courtMid, CAMPUS_PALETTE.courtDark])
+  ctx.fillRect(x, y, CAMPUS_CELL, CAMPUS_CELL)
+  if (rng() < 0.18) {
+    ctx.fillStyle = CAMPUS_PALETTE.courtLight
+    ctx.fillRect(x + 2, y + 2, 4, 1)
+  }
+  for (const [dc, dr] of DIR4) {
+    if (cellAt(col + dc, row + dr) === ';') continue
+    ctx.fillStyle = CAMPUS_PALETTE.flowerWhite
+    ctx.fillRect(...edgeRect(x, y, dc, dr, 1))
   }
 }
 
@@ -183,21 +215,26 @@ function drawWaterTile(ctx: Ctx, col: number, row: number, rng: Rng): void {
   }
 }
 
+// 外周の森: 茶色の崖ではなく、濃い緑の林床と低木で描く。
 function drawCliffTile(ctx: Ctx, col: number, row: number, rng: Rng): void {
   const x = col * CAMPUS_CELL
   const y = row * CAMPUS_CELL
   ctx.globalAlpha = 1
-  ctx.fillStyle = pick(rng, [CAMPUS_PALETTE.rockMid, CAMPUS_PALETTE.rockDark, CAMPUS_PALETTE.rockMid])
+  ctx.fillStyle = pick(rng, [CAMPUS_PALETTE.forestMid, CAMPUS_PALETTE.forestDark, CAMPUS_PALETTE.forestMid])
   ctx.fillRect(x, y, CAMPUS_CELL, CAMPUS_CELL)
-  if (rng() < 0.35) {
-    ctx.fillStyle = CAMPUS_PALETTE.rockLight
-    ctx.fillRect(x + int(rng, 1, 5), y + int(rng, 1, 5), 2, 2)
+  if (rng() < 0.55) {
+    ctx.fillStyle = pick(rng, [CAMPUS_PALETTE.forestLight, CAMPUS_PALETTE.forestMid])
+    ctx.beginPath()
+    ctx.arc(x + between(rng, 2, 6), y + between(rng, 2, 6), between(rng, 2, 4), 0, TAU)
+    ctx.fill()
   }
-  ctx.fillStyle = CAMPUS_PALETTE.rockDark
+  ctx.globalAlpha = 0.35
+  ctx.fillStyle = CAMPUS_PALETTE.forestDark
   for (const [dc, dr] of DIR4) {
     if (cellAt(col + dc, row + dr) === '#') continue
     ctx.fillRect(...edgeRect(x, y, dc, dr, 2))
   }
+  ctx.globalAlpha = 1
 }
 
 function drawTerrain(ctx: Ctx, rng: Rng): void {
@@ -206,7 +243,8 @@ function drawTerrain(ctx: Ctx, rng: Rng): void {
       const ch = CAMPUS_GRID[row][col]
       if (ch === '.') drawGrassTile(ctx, col, row, rng)
       else if (ch === '=') drawRoadTile(ctx, col, row, rng)
-      else if (ch === ':') drawDirtTile(ctx, col, row, rng)
+      else if (ch === ':') drawGroundTile(ctx, col, row, rng)
+      else if (ch === ';') drawCourtTile(ctx, col, row, rng)
       else if (ch === '~') drawWaterTile(ctx, col, row, rng)
       else if (ch === '#') drawCliffTile(ctx, col, row, rng)
       else {

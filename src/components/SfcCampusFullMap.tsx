@@ -1,6 +1,6 @@
 // 全体マップ。現在のシーンの地形描画を縮小し、自分の位置と
 // インタラクタブル（階段・EV・入口など）を重ねる。
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Scene } from '../lib/sfcScene'
 
 type Props = {
@@ -15,6 +15,7 @@ const GOLD = '#eab308'
 
 export default function SfcCampusFullMap({ scene, playerX, playerY, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [zoomed, setZoomed] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -69,31 +70,52 @@ export default function SfcCampusFullMap({ scene, playerX, playerY, onClose }: P
         <strong data-testid="sfc-map-title" style={{ fontSize: 16 }}>
           {heading}
         </strong>
-        <button
-          type="button"
-          data-testid="sfc-map-close"
-          onClick={onClose}
-          style={{
-            minHeight: 44,
-            minWidth: 44,
-            border: `2px solid ${GOLD}`,
-            borderRadius: 10,
-            background: '#475569',
-            color: '#fff',
-            fontWeight: 800,
-            cursor: 'pointer',
-          }}
-        >
-          閉じる
-        </button>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            type="button"
+            data-testid="sfc-map-zoom"
+            onClick={() => setZoomed((value) => !value)}
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              border: `2px solid ${GOLD}`,
+              borderRadius: 10,
+              background: zoomed ? GOLD : '#475569',
+              color: zoomed ? NAVY : '#fff',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            {zoomed ? '縮小' : '拡大'}
+          </button>
+          <button
+            type="button"
+            data-testid="sfc-map-close"
+            onClick={onClose}
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              border: `2px solid ${GOLD}`,
+              borderRadius: 10,
+              background: '#475569',
+              color: '#fff',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            閉じる
+          </button>
+        </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 12px 12px' }}>
+        <div style={{ width: '100%', overflowX: zoomed ? 'auto' : 'hidden', overflowY: 'hidden' }}>
         <div
           style={{
             position: 'relative',
-            width: 'min(100%, 520px)',
+            width: zoomed ? '180%' : '100%',
+            maxWidth: zoomed ? 'none' : 900,
             aspectRatio: `${scene.mapW} / ${scene.mapH}`,
-            alignSelf: 'center',
+            margin: zoomed ? '0' : '0 auto',
             flexShrink: 0,
             borderRadius: 8,
             border: `1px solid ${GOLD}`,
@@ -142,6 +164,7 @@ export default function SfcCampusFullMap({ scene, playerX, playerY, onClose }: P
               border: `2px solid ${NAVY}`,
             }}
           />
+        </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {scene.labels.filter((label) => label.text).map((label, i) => (
