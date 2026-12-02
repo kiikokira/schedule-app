@@ -144,6 +144,33 @@ describe('buildGrid', () => {
     expect(at(rows, 50, 50)).toBe('=');
   });
 
+  it('接している建物片は一つの建物として、一番近いマーカーの id になる', () => {
+    const { rows } = build([
+      LAND,
+      rect(BUILDING, 40, 40, 60, 60),
+      rect(BUILDING, 60, 40, 80, 60),
+      rect(BUILDING, 200, 100, 220, 120),
+    ], {
+      markers: [{ index: 0, cx: 42, cy: 42 }, { index: 1, cx: 90, cy: 50 }],
+      markerIds: ['alpha', 'omega'],
+    });
+    expect(at(rows, 50, 50)).toBe('A');
+    expect(at(rows, 70, 50)).toBe('A');
+    expect(at(rows, 210, 110)).toBe('=');
+  });
+
+  it('建物の輪郭の中にある道路色の図形は建物の文字になる', () => {
+    const { rows } = build([
+      LAND,
+      rect(BUILDING, 40, 40, 60, 60),
+      rect(ROAD, 45, 45, 50, 50),
+    ], {
+      markers: [{ index: 0, cx: 42, cy: 42 }],
+      markerIds: ['alpha'],
+    });
+    expect(at(rows, 47.5, 47.5)).toBe('A');
+  });
+
   it('3 マス未満の建物片は道路になる', () => {
     const { rows } = build([
       LAND,
@@ -160,7 +187,7 @@ describe('buildGrid', () => {
     const { rows } = build([
       LAND,
       rect(BUILDING, 40, 40, 60, 60),
-      rect(BUILDING, 60, 40, 80, 60),
+      rect(BUILDING, 63, 40, 80, 60),
     ], {
       markers: [{ index: 0, cx: 42, cy: 42 }, { index: 1, cx: 78, cy: 42 }],
       markerIds: ['alpha', 'omega'],

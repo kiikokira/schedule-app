@@ -79,6 +79,7 @@ const CELL_OF_FILL = {
 };
 const MIN_AREA = 2;
 const MARKER_MAX_DIST = 70;
+const CLUSTER_GAP = 2;
 const ARCHERY_SEED_MAX_DIST = 20;
 const MIN_BUILDING_CELLS = 3;
 const MIN_ROAD_CELLS = 3;
@@ -233,6 +234,38 @@ export function markerIds(markers) {
 
 const charOfId = (id) => BUILDING_TABLE.find((b) => b.id === id).ch;
 
+const bboxGap = (a, b) => Math.hypot(
+  Math.max(0, a[0] - b[2], b[0] - a[2]),
+  Math.max(0, a[1] - b[3], b[1] - a[3]),
+);
+
+// 1 棟は道路で区切られた接する図形の集まりなので、外接矩形の間隔が CLUSTER_GAP 以下の図形を連結成分にまとめる
+function clusterPieces(polys, indices) {
+  const boxes = new Map(indices.map((i) => [i, polyBBox(polys[i].subs)]));
+  const parent = new Map(indices.map((i) => [i, i]));
+  const find = (i) => {
+    while (parent.get(i) !== i) {
+      parent.set(i, parent.get(parent.get(i)));
+      i = parent.get(i);
+    }
+    return i;
+  };
+  for (let a = 0; a < indices.length; a++) {
+    for (let b = a + 1; b < indices.length; b++) {
+      const i = indices[a];
+      const j = indices[b];
+      if (bboxGap(boxes.get(i), boxes.get(j)) <= CLUSTER_GAP) parent.set(find(i), find(j));
+    }
+  }
+  const groups = new Map();
+  for (const i of indices) {
+    const root = find(i);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(i);
+  }
+  return [...groups.values()];
+}
+
 function assignBuildings(polys, markers, ids, anchors) {
   const assigned = new Map();
   const candidates = [];
@@ -263,18 +296,24 @@ function assignBuildings(polys, markers, ids, anchors) {
     assigned.set(best, charOfId(id));
   }
 
-  for (const i of candidates) {
-    if (assigned.has(i)) continue;
-    const [gx, gy] = polyCentroid(polys[i].subs);
-    let best = -1;
-    let bestDist = Infinity;
-    markers.forEach((m, k) => {
-      const d = Math.hypot(m.cx - gx, m.cy - gy);
-      if (d < bestDist) { best = k; bestDist = d; }
-    });
-    // 番号マーカーは建物の外に置かれることがあるため、距離は重心ではなく建物の辺までで測る
-    if (best >= 0 && distToEdges(polys[i].subs, markers[best].cx, markers[best].cy) <= MARKER_MAX_DIST) {
-      assigned.set(i, charOfId(ids[best]));
+  for (const group of clusterPieces(polys, candidates.filter((i) => !assigned.has(i)))) {
+    // 接して並ぶ別々の建物は一つの塊になるため、マーカーを二つ以上含む塊は図形ごとに判定する
+    const box = boundsOf(group.map((i) => polys[i].subs));
+    const markersInside = markers.filter((m) => m.cx >= box[0] && m.cx <= box[2] && m.cy >= box[1] && m.cy <= box[3]).length;
+    const units = markersInside > 1 ? group.map((i) => [i]) : [group];
+    for (const unit of units) {
+      let best = -1;
+      let bestDist = Infinity;
+      markers.forEach((m, k) => {
+        for (const i of unit) {
+          // 番号マーカーは建物の外に置かれることがあるため、距離は重心ではなく建物の辺までで測る
+          const d = distToEdges(polys[i].subs, m.cx, m.cy);
+          if (d < bestDist) { best = k; bestDist = d; }
+        }
+      });
+      if (best >= 0 && bestDist <= MARKER_MAX_DIST) {
+        for (const i of unit) assigned.set(i, charOfId(ids[best]));
+      }
     }
   }
   return assigned;
@@ -453,14 +492,17 @@ export function buildGrid({ polys, markers, markerIds: ids, islandPolygon: islan
 
   const buildingOf = assignBuildings(polys, markers, ids, anchors);
   const paint = new Array(COLS * ROWS).fill(null);
-  polys.forEach((p, index) => {
+  const isBuildingIndex = (index) => BUILDING_FILLS.includes(keyOf(polys[index].rgb));
+  const paintOrder = [...polys.keys()].sort((a, b) => Number(isBuildingIndex(a)) - Number(isBuildingIndex(b)));
+  for (const index of paintOrder) {
+    const p = polys[index];
     const k = keyOf(p.rgb);
-    const isBuilding = BUILDING_FILLS.includes(k);
-    if (!isBuilding && !(k in CELL_OF_FILL)) return;
-    if (polyArea(p.subs) < MIN_AREA) return;
+    const isBuilding = isBuildingIndex(index);
+    if (!isBuilding && !(k in CELL_OF_FILL)) continue;
+    if (polyArea(p.subs) < MIN_AREA) continue;
     const ch = isBuilding ? (buildingOf.get(index) ?? '=') : CELL_OF_FILL[k];
     for (const i of map.cellsIn(p.subs)) paint[i] = ch;
-  });
+  }
 
   const g = new Array(COLS * ROWS);
   for (let i = 0; i < g.length; i++) {
