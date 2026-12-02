@@ -1,8 +1,8 @@
 // SFCキャンパスRPGのマップデータ。当たり判定・ホットスポット・ラベルは
 // 地形グリッドと CAMPUS_LAYOUT から導出し、座標の二重管理を避ける。
 
-import { CAMPUS_CELL, CAMPUS_KAMOIKE_CELL, CAMPUS_NAMIKI_CELL, CAMPUS_SPAWN_CELL } from './sfcCampusGrid'
-import { blockerRects } from './sfcCampusGridQuery'
+import { CAMPUS_AREA_CELLS, CAMPUS_CELL, CAMPUS_KAMOIKE_CELL, CAMPUS_NAMIKI_CELL } from './sfcCampusGrid'
+import { blockerRects, roadCellCenters, spawnCellCenter } from './sfcCampusGridQuery'
 import { placeTrees } from './sfcCampusArt'
 import { CAMPUS_LAYOUT, buildingById } from './sfcCampusLayout'
 import type { Blocker, CircleBlocker } from './sfcCampusMovement'
@@ -24,7 +24,16 @@ function entranceOf(id: string): { x: number; y: number } {
   return buildingById(id)!.entrance
 }
 
-export const SPAWN = cellCenter(CAMPUS_SPAWN_CELL)
+export const SPAWN = spawnCellCenter()
+
+// 建物を持たないイノベーションビレッジは、看護医療学部島の道の上に点を置く。
+function nearestRoadCenter(cell: { col: number; row: number }): { x: number; y: number } {
+  const p = cellCenter(cell)
+  return roadCellCenters().reduce((best, q) =>
+    Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best)
+}
+
+const ISLAND_ROAD = nearestRoadCenter(CAMPUS_AREA_CELLS['看護医療学部島'])
 
 // 木の幹は placeTrees の結果から円にする（グリッドからは導出しない）。
 export function treeTrunkCircles(): CircleBlocker[] {
@@ -75,36 +84,25 @@ export const HOTSPOTS: Hotspot[] = [
   { id: 'phi', ...entranceOf('phi'), r: 40, kind: 'info', title: 'Φ棟', text: 'クラブハウス棟。学生活動の拠点。' },
   { id: 'gamma', ...entranceOf('gamma'), r: 40, kind: 'info', title: 'Γ館', text: '体育館。スポーツや行事に使われる。' },
   { id: 'nursing', ...entranceOf('nursing'), r: 44, kind: 'info', title: '看護医療学部校舎', text: '看護医療学部の校舎。キャンパス南東の離れた丘にある。' },
-  { id: 'innovation', ...entranceOf('innovation'), r: 44, kind: 'info', title: 'SFCイノベーションビレッジ', text: '産学連携の研究・実習エリア。' },
+  { id: 'innovation', ...ISLAND_ROAD, r: 44, kind: 'info', title: 'SFCイノベーションビレッジ', text: '産学連携の研究・実習エリア。' },
   { id: 'seminar', ...entranceOf('seminar'), r: 40, kind: 'info', title: 'セミナーハウス', text: '合宿やセミナーに使う宿泊施設。' },
   { id: 'nu-building', ...entranceOf('nu'), r: 40, kind: 'info', title: 'ν棟', text: 'キャンパス南西の研究・演習棟。' },
   { id: 'zeta', ...entranceOf('zeta'), r: 40, kind: 'info', title: 'Ζゼータ棟', text: '研究棟。大学院の研究スペースがある。' },
   { id: 'beta-village', ...entranceOf('beta'), r: 44, kind: 'info', title: 'βヴィレッジ', text: 'β1・β2・β3とドームがある居住・研究エリア。' },
   { id: 'junior-high', ...entranceOf('junior-high'), r: 44, kind: 'info', title: '中等部・高等部', text: '附属中等部・高等部の校舎と体育館。' },
-  { id: 'dormitory', ...entranceOf('dormitory'), r: 44, kind: 'info', title: '湘南藤沢国際学生寮', text: '北門近くの国際学生寮。' },
+  { id: 'dormitory', ...entranceOf('dormitory'), r: 44, kind: 'info', title: '湘南藤沢国際学生寮', text: '国際学生寮。留学生と日本人学生が暮らす寮。' },
   { id: 'h-village', ...entranceOf('h-village'), r: 44, kind: 'info', title: 'Hヴィレッジ', text: '学生食堂・カフェ・ローズマリーハウスなどがある。' },
 ]
 
-export const AREA_LABELS: MapLabel[] = [
-  { text: '並木道', ...cellCenter(CAMPUS_NAMIKI_CELL), kind: 'area' },
-  { text: '鴨池', ...cellCenter(CAMPUS_KAMOIKE_CELL), kind: 'area' },
-  { text: '本館前', ...entranceOf('alpha'), kind: 'area' },
-  { text: '生協食堂前', ...entranceOf('sigma-cafeteria'), kind: 'area' },
-  { text: '大学院棟', ...entranceOf('tau'), kind: 'area' },
-  { text: 'メディアセンター前', ...entranceOf('mu'), kind: 'area' },
-  { text: '大学グラウンド', x: 190 * 8, y: 48 * 8, kind: 'area' },
-  { text: '多目的グラウンド', x: 266 * 8, y: 47 * 8, kind: 'area' },
-  { text: '中高グラウンド', x: 34 * 8, y: 108 * 8, kind: 'area' },
-  { text: 'テニスコート', x: 71 * 8, y: 142 * 8, kind: 'area' },
-  { text: '駐車場', x: 170 * 8, y: 190 * 8, kind: 'area' },
-  { text: '南門', x: 10 * 8, y: 90 * 8, kind: 'area' },
-  { text: '北門', x: 184 * 8, y: 176 * 8, kind: 'area' },
-  { text: 'バス停', x: 170 * 8, y: 190 * 8, kind: 'area' },
-]
+export const AREA_LABELS: MapLabel[] = Object.entries(CAMPUS_AREA_CELLS).map(([text, cell]): MapLabel => ({
+  text,
+  ...cellCenter(cell),
+  kind: 'area',
+}))
 
 export const LABELS: MapLabel[] = [
   ...CAMPUS_LAYOUT.buildings
-    .filter((b) => b.name !== '')
+    .filter((b) => b.name !== '' && buildingById(b.id) === b)
     .map((b) => ({
       text: b.name,
       x: b.x + b.w / 2,

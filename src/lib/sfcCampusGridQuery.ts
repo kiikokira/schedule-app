@@ -1,11 +1,13 @@
-import { CAMPUS_CELL, CAMPUS_COLS, CAMPUS_GRID, CAMPUS_ROWS } from './sfcCampusGrid'
-import type { Point, RectBlocker } from './sfcCampusMovement'
+import { CAMPUS_BUILDING_CHARS, CAMPUS_CELL, CAMPUS_COLS, CAMPUS_GRID, CAMPUS_ROWS, CAMPUS_SPAWN_CELL } from './sfcCampusGrid'
+import { isWalkable, type Point, type RectBlocker, type WalkOptions } from './sfcCampusMovement'
 
 export type GridRowSpan = { row: number; col0: number; col1: number }
 
 export type GridBuilding = {
   id: string
   name: string | null
+  /** この連結成分のマス数。 */
+  cells: number
   c0: number
   c1: number
   r0: number
@@ -15,35 +17,17 @@ export type GridBuilding = {
   entrance: { x: number; y: number }
 }
 
-export const BUILDING_NAMES: Readonly<Record<string, { id: string; name: string }>> = {
-  A: { id: 'alpha', name: 'Α本館' },
-  W: { id: 'omega', name: 'Ω大講義室棟' },
-  M: { id: 'mu', name: 'Μメディアセンター' },
-  K: { id: 'kappa', name: 'κ館' },
-  E: { id: 'epsilon', name: 'ε館' },
-  I: { id: 'iota', name: 'ι館' },
-  O: { id: 'omicron', name: 'ο館' },
-  L: { id: 'lambda', name: 'λ館' },
-  T: { id: 'theta', name: 'Θ大講義室棟' },
-  D: { id: 'delta', name: 'Δ棟' },
-  Y: { id: 'tau', name: 'τ大学院棟' },
-  P: { id: 'psi', name: 'Ψ棟（クラブハウス棟）' },
-  F: { id: 'phi', name: 'Φ棟（クラブハウス棟）' },
-  G: { id: 'gamma', name: 'Γ館（体育館）' },
-  S: { id: 'sigma-cafeteria', name: 'Σ館（生協・食堂）' },
-  U: { id: 'lounge', name: '学生ラウンジ' },
-  N: { id: 'nursing', name: '看護医療学部校舎' },
-  V: { id: 'innovation', name: 'SFCイノベーションビレッジ' },
-  R: { id: 'seminar', name: 'セミナーハウス' },
-  J: { id: 'nu', name: 'ν棟' },
-  Z: { id: 'zeta', name: 'Ζゼータ棟（研究棟）' },
-  B: { id: 'beta', name: 'βヴィレッジ' },
-  C: { id: 'junior-high', name: '中等部・高等部' },
-  Q: { id: 'dormitory', name: '湘南藤沢国際学生寮' },
-  H: { id: 'h-village', name: 'Hヴィレッジ' },
-}
+export const BUILDING_NAMES: Readonly<Record<string, { id: string; name: string }>> = Object.fromEntries(
+  CAMPUS_BUILDING_CHARS.map(({ ch, id, name }) => [ch, { id, name }]),
+)
 
-const BUILDING_CHARS = new Set(['n', ...Object.keys(BUILDING_NAMES)])
+const BUILDING_CHARS = new Set(CAMPUS_BUILDING_CHARS.map((b) => b.ch))
+const ENTRANCE_SEARCH_RADIUS = 24
+const DIR8: ReadonlyArray<readonly [number, number]> = [
+  [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1],
+]
+
+let roadDistanceCache: Int32Array | null = null
 
 export function cellAt(col: number, row: number): string {
   if (col < 0 || row < 0 || col >= CAMPUS_COLS || row >= CAMPUS_ROWS) return '#'
@@ -58,42 +42,131 @@ export function isRoadCell(ch: string): boolean {
   return ch === '='
 }
 
-export function isBlockedCell(ch: string): boolean {
-  return ch === '#' || ch === '~' || BUILDING_CHARS.has(ch)
+export function isBuildingChar(ch: string): boolean {
+  return BUILDING_CHARS.has(ch)
 }
 
-// 建物の南側で最初に見つかる歩行可能マスを入口にする。
-function findEntrance(c0: number, c1: number, r1: number): { x: number; y: number } {
-  const baseCol = Math.round((c0 + c1) / 2)
-  for (let dy = 2; dy <= 30; dy += 1) {
-    const row = r1 + dy
-    if (row >= CAMPUS_ROWS) break
-    for (const dc of [0, 1, -1, 2, -2, 3, -3]) {
-      const col = baseCol + dc
-      if (col < 0 || col >= CAMPUS_COLS) continue
-      let wideEnough = true
-      for (let dr = -1; dr <= 1 && wideEnough; dr += 1) {
-        for (let dc = -1; dc <= 1 && wideEnough; dc += 1) {
-          if (isBlockedCell(cellAt(col + dc, row + dr))) wideEnough = false
-        }
-      }
-      if (wideEnough) {
-        return { x: col * CAMPUS_CELL + CAMPUS_CELL / 2, y: row * CAMPUS_CELL + CAMPUS_CELL / 2 }
-      }
+export function isBlockedCell(ch: string): boolean {
+  return ch === '#' || ch === '~' || ch === ' ' || BUILDING_CHARS.has(ch)
+}
+
+// 各マスから最も近い道路マスまでの8近傍距離（障害物は無視）。入口を道路に寄せるために使う。
+function roadDistances(): Int32Array {
+  if (roadDistanceCache) return roadDistanceCache
+  const dist = new Int32Array(CAMPUS_COLS * CAMPUS_ROWS).fill(-1)
+  const queue: number[] = []
+  for (let r = 0; r < CAMPUS_ROWS; r += 1) {
+    for (let c = 0; c < CAMPUS_COLS; c += 1) {
+      if (!isRoadCell(CAMPUS_GRID[r][c])) continue
+      dist[r * CAMPUS_COLS + c] = 0
+      queue.push(r * CAMPUS_COLS + c)
     }
   }
-  return { x: baseCol * CAMPUS_CELL + CAMPUS_CELL / 2, y: (r1 + 2) * CAMPUS_CELL + CAMPUS_CELL / 2 }
+  for (let head = 0; head < queue.length; head += 1) {
+    const key = queue[head]
+    const c = key % CAMPUS_COLS
+    const r = (key - c) / CAMPUS_COLS
+    for (const [dc, dr] of DIR8) {
+      const nc = c + dc
+      const nr = r + dr
+      if (nc < 0 || nr < 0 || nc >= CAMPUS_COLS || nr >= CAMPUS_ROWS) continue
+      const next = nr * CAMPUS_COLS + nc
+      if (dist[next] >= 0) continue
+      dist[next] = dist[key] + 1
+      queue.push(next)
+    }
+  }
+  roadDistanceCache = dist
+  return dist
 }
 
+// 3×3 の全マスが歩行可能なマス（円の当たり判定で通れる中心）。
+function hasClearance(col: number, row: number): boolean {
+  for (let dr = -1; dr <= 1; dr += 1) {
+    for (let dc = -1; dc <= 1; dc += 1) {
+      if (isBlockedCell(cellAt(col + dc, row + dr))) return false
+    }
+  }
+  return true
+}
+
+let reachableCache: Uint8Array | null = null
+
+// スポーンから 4 近傍で歩いて行けるマス。入口はこの中のマスから選ぶ（囲まれた袋の入口を作らない）。
+function reachableFromSpawn(): Uint8Array {
+  if (reachableCache) return reachableCache
+  const mask = new Uint8Array(CAMPUS_COLS * CAMPUS_ROWS)
+  const spawn = spawnCellCenter()
+  const start = Math.floor(spawn.y / CAMPUS_CELL) * CAMPUS_COLS + Math.floor(spawn.x / CAMPUS_CELL)
+  const queue = [start]
+  mask[start] = 1
+  for (let head = 0; head < queue.length; head += 1) {
+    const key = queue[head]
+    const col = key % CAMPUS_COLS
+    const row = (key - col) / CAMPUS_COLS
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = col + dc
+      const nr = row + dr
+      if (nc < 0 || nr < 0 || nc >= CAMPUS_COLS || nr >= CAMPUS_ROWS) continue
+      const next = nr * CAMPUS_COLS + nc
+      if (mask[next] || !hasClearance(nc, nr)) continue
+      mask[next] = 1
+      queue.push(next)
+    }
+  }
+  reachableCache = mask
+  return mask
+}
+
+// 連結成分の外周から歩行可能マスを探し、道路に最も近いものを入口にする。同点は建物に近い方。
+function findEntrance(cells: ReadonlyArray<readonly [number, number]>): { x: number; y: number } {
+  const roads = roadDistances()
+  const seen = new Map<number, number>()
+  let frontier: number[] = cells.map(([c, r]) => r * CAMPUS_COLS + c)
+  for (const key of frontier) seen.set(key, 0)
+  for (let d = 1; d <= ENTRANCE_SEARCH_RADIUS && frontier.length > 0; d += 1) {
+    const next: number[] = []
+    for (const key of frontier) {
+      const c = key % CAMPUS_COLS
+      const r = (key - c) / CAMPUS_COLS
+      for (const [dc, dr] of DIR8) {
+        const nc = c + dc
+        const nr = r + dr
+        if (nc < 0 || nr < 0 || nc >= CAMPUS_COLS || nr >= CAMPUS_ROWS) continue
+        const nk = nr * CAMPUS_COLS + nc
+        if (seen.has(nk)) continue
+        seen.set(nk, d)
+        next.push(nk)
+      }
+    }
+    frontier = next
+  }
+  const reachable = reachableFromSpawn()
+  let best: { key: number; road: number; d: number } | null = null
+  for (const [key, d] of seen) {
+    if (d < 1) continue
+    if (!reachable[key]) continue
+    const road = roads[key]
+    if (best === null || road < best.road || (road === best.road && d < best.d)) {
+      best = { key, road, d }
+    }
+  }
+  if (best === null) throw new Error(`campus building has no walkable entrance near (${cells[0][0]}, ${cells[0][1]})`)
+  const c = best.key % CAMPUS_COLS
+  const r = (best.key - c) / CAMPUS_COLS
+  return { x: c * CAMPUS_CELL + CAMPUS_CELL / 2, y: r * CAMPUS_CELL + CAMPUS_CELL / 2 }
+}
+
+// 建物の連結成分ごとに1件。同じ id の成分は面積の大きい順に並べ、先頭が主成分になる。
 export function buildingsFromGrid(): GridBuilding[] {
   const seen: boolean[][] = CAMPUS_GRID.map((row) => row.split('').map(() => false))
-  const out: GridBuilding[] = []
-  let unnamed = 0
+  const pieces: GridBuilding[] = []
   for (let r = 0; r < CAMPUS_ROWS; r += 1) {
     for (let c = 0; c < CAMPUS_COLS; c += 1) {
       const ch = CAMPUS_GRID[r][c]
       if (seen[r][c] || !BUILDING_CHARS.has(ch)) continue
       const stack: Array<[number, number]> = [[c, r]]
+      const cells: Array<[number, number]> = []
       seen[r][c] = true
       let c0 = c
       let c1 = c
@@ -102,6 +175,7 @@ export function buildingsFromGrid(): GridBuilding[] {
       const spanByRow = new Map<number, { col0: number; col1: number }>()
       while (stack.length > 0) {
         const [cc, rr] = stack.pop()!
+        cells.push([cc, rr])
         c0 = Math.min(c0, cc)
         c1 = Math.max(c1, cc)
         r0 = Math.min(r0, rr)
@@ -122,17 +196,10 @@ export function buildingsFromGrid(): GridBuilding[] {
           stack.push([nc, nr])
         }
       }
-      const named = BUILDING_NAMES[ch]
-      let id: string
-      if (named) {
-        id = named.id
-      } else {
-        unnamed += 1
-        id = `unnamed-${unnamed}`
-      }
-      out.push({
-        id,
-        name: named ? named.name : null,
+      pieces.push({
+        id: BUILDING_NAMES[ch].id,
+        name: BUILDING_NAMES[ch].name,
+        cells: cells.length,
         c0,
         c1,
         r0,
@@ -140,11 +207,15 @@ export function buildingsFromGrid(): GridBuilding[] {
         rows: [...spanByRow.entries()]
           .sort((a, b) => a[0] - b[0])
           .map(([row, span]) => ({ row, col0: span.col0, col1: span.col1 })),
-        entrance: findEntrance(c0, c1, r1),
+        entrance: findEntrance(cells),
       })
     }
   }
-  return out
+  const firstIndex = new Map<string, number>()
+  pieces.forEach((p, i) => {
+    if (!firstIndex.has(p.id)) firstIndex.set(p.id, i)
+  })
+  return pieces.sort((a, b) => firstIndex.get(a.id)! - firstIndex.get(b.id)! || b.cells - a.cells)
 }
 
 export function blockerRects(): RectBlocker[] {
@@ -200,4 +271,16 @@ export function roadCellCenters(): Point[] {
     }
   }
   return out
+}
+
+// 南門の道は外側の空白に接していて歩けないことがあるため、近くの歩行可能な道路マスを出発点にする。
+export function spawnCellCenter(): Point {
+  const o: WalkOptions = {
+    blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * CAMPUS_CELL, mapH: CAMPUS_ROWS * CAMPUS_CELL,
+  }
+  const seed = { x: CAMPUS_SPAWN_CELL.col * CAMPUS_CELL + CAMPUS_CELL / 2, y: CAMPUS_SPAWN_CELL.row * CAMPUS_CELL + CAMPUS_CELL / 2 }
+  const dist = (p: Point): number => Math.hypot(p.x - seed.x, p.y - seed.y)
+  return roadCellCenters()
+    .filter((p) => isWalkable(p, o))
+    .reduce((best, p) => (dist(p) < dist(best) ? p : best))
 }

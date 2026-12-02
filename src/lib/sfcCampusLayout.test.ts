@@ -1,29 +1,25 @@
 import { describe, it, expect } from 'vitest'
 import { CAMPUS_LAYOUT, buildingById } from './sfcCampusLayout'
-import { cellAt } from './sfcCampusGridQuery'
-
-const BUILDING_CHARS = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''))
-
-const REQUIRED = [
-  'Α本館', 'Ω大講義室棟', 'Μメディアセンター', 'κ館', 'ε館', 'ι館', 'ο館', 'λ館',
-  'Θ大講義室棟', 'Δ棟', 'τ大学院棟', 'Ψ棟（クラブハウス棟）', 'Φ棟（クラブハウス棟）',
-  'Γ館（体育館）', 'Σ館（生協・食堂）', '学生ラウンジ', '看護医療学部校舎',
-  'SFCイノベーションビレッジ', 'セミナーハウス', 'ν棟', 'Ζゼータ棟（研究棟）',
-  'βヴィレッジ', '中等部・高等部', '湘南藤沢国際学生寮', 'Hヴィレッジ',
-]
+import { cellAt, cellAtPoint, isBuildingChar } from './sfcCampusGridQuery'
+import { CAMPUS_BUILDING_CHARS } from './sfcCampusGrid'
 
 describe('CAMPUS_LAYOUT', () => {
-  it('covers the required SFC buildings', () => {
-    const names = CAMPUS_LAYOUT.buildings.map((b) => b.name)
-    for (const name of REQUIRED) expect(names).toContain(name)
-    expect(names.filter((n) => n !== '')).toHaveLength(REQUIRED.length)
-    expect(buildingById('alpha')?.name).toBe('Α本館')
+  it('draws every building piece and names every building id from the table', () => {
+    const ids = new Set(CAMPUS_LAYOUT.buildings.map((b) => b.id))
+    expect(ids.size).toBe(CAMPUS_BUILDING_CHARS.length)
+    expect(CAMPUS_LAYOUT.buildings.length).toBeGreaterThan(ids.size)
+    for (const { id, name } of CAMPUS_BUILDING_CHARS) {
+      expect(buildingById(id)?.name).toBe(name)
+    }
   })
-  it('has the village and newly added area buildings', () => {
-    expect(buildingById('beta')?.name).toBe('βヴィレッジ')
-    expect(buildingById('h-village')?.name).toBe('Hヴィレッジ')
-    expect(buildingById('nursing')?.name).toBe('看護医療学部校舎')
-    expect(buildingById('junior-high')?.name).toBe('中等部・高等部')
+  it('returns the first (largest) piece of each id from buildingById', () => {
+    for (const { id } of CAMPUS_BUILDING_CHARS) {
+      expect(buildingById(id)).toBe(CAMPUS_LAYOUT.buildings.find((b) => b.id === id))
+    }
+  })
+  it('gives the archery hall and security room a roof', () => {
+    expect(buildingById('archery')?.roof).toBe('gray')
+    expect(buildingById('security')?.roof).toBe('gray')
   })
   it('keeps every building on the grid, inside the map and apart from the others', () => {
     for (const b of CAMPUS_LAYOUT.buildings) {
@@ -34,28 +30,27 @@ describe('CAMPUS_LAYOUT', () => {
       expect(b.x + b.w).toBeLessThanOrEqual(CAMPUS_LAYOUT.width)
       expect(b.y + b.h).toBeLessThanOrEqual(CAMPUS_LAYOUT.height)
     }
-    const bs = CAMPUS_LAYOUT.buildings
-    // 複数矩形を組み合わせた建物は外接矩形が重なることがあるので、
-    // 外接矩形ではなく実際のマスが別の建物と接していないことを確認する。
-    for (const b of bs) {
+    // 建物は非矩形のことがあるので、外接矩形ではなく実際のマスで隣接を見る。
+    for (const b of CAMPUS_LAYOUT.buildings) {
       for (const span of b.rows) {
         for (let c = span.col0; c <= span.col1; c += 1) {
           const self = cellAt(c, span.row)
-          if (!BUILDING_CHARS.has(self)) continue
+          if (!isBuildingChar(self)) continue
           for (let dr = -1; dr <= 1; dr += 1) {
             for (let dc = -1; dc <= 1; dc += 1) {
               const ch = cellAt(c + dc, span.row + dr)
-              expect(BUILDING_CHARS.has(ch) && ch !== self).toBe(false)
+              expect(isBuildingChar(ch) && ch !== self).toBe(false)
             }
           }
         }
       }
     }
   })
-  it('puts every entrance outside its footprint and inside the map', () => {
+  it('puts every entrance on a walkable cell that is not a building or outside', () => {
     for (const b of CAMPUS_LAYOUT.buildings) {
-      const inside = b.entrance.x > b.x && b.entrance.x < b.x + b.w && b.entrance.y > b.y && b.entrance.y < b.y + b.h
-      expect(inside).toBe(false)
+      const ch = cellAtPoint(b.entrance.x, b.entrance.y)
+      expect(isBuildingChar(ch)).toBe(false)
+      expect(ch).not.toBe(' ')
       expect(b.entrance.x).toBeGreaterThan(0)
       expect(b.entrance.x).toBeLessThan(CAMPUS_LAYOUT.width)
       expect(b.entrance.y).toBeGreaterThan(0)

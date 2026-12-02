@@ -3,11 +3,12 @@
 // 模様はすべて mulberry32 で決定論的に散布し、文字・画像・グラデーションは使わない。
 
 import { CAMPUS_CELL, CAMPUS_COLS, CAMPUS_GRID, CAMPUS_NAMIKI_CELL, CAMPUS_ROWS } from './sfcCampusGrid'
-import { cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
+import { cellAt, cellAtPoint, isBuildingChar, isRoadCell } from './sfcCampusGridQuery'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
 import type { CampusBuilding, RoofStyle } from './sfcCampusLayout'
 
 export const CAMPUS_PALETTE = {
+  outside: '#dbe6ea',
   grassDark: '#2f6b3a',
   grassMid: '#3f8a46',
   grassLight: '#5aa85a',
@@ -56,6 +57,8 @@ const DIR8: ReadonlyArray<readonly [number, number]> = [
   [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1],
 ]
 const TREE_CHANCE = 0.05
+const TREE_EDGE_CHANCE = 0.12
+const TREE_EDGE_DISTANCE = 2
 const TREE_SPACING = 26
 const TREE_ENTRANCE_CLEAR = 2
 const ENTRANCE_CELLS = CAMPUS_LAYOUT.buildings.map((b) => ({
@@ -95,10 +98,6 @@ function roofColor(style: RoofStyle): string {
     case 'brown': return CAMPUS_PALETTE.roofBrown
     case 'gray': return CAMPUS_PALETTE.roofGray
   }
-}
-
-function isBuildingChar(ch: string): boolean {
-  return isBlockedCell(ch) && ch !== '#' && ch !== '~'
 }
 
 // マスの向こう側（dc,dr）に面した帯の矩形。
@@ -247,7 +246,11 @@ function drawTerrain(ctx: Ctx, rng: Rng): void {
       else if (ch === ';') drawCourtTile(ctx, col, row, rng)
       else if (ch === '~') drawWaterTile(ctx, col, row, rng)
       else if (ch === '#') drawCliffTile(ctx, col, row, rng)
-      else {
+      else if (ch === ' ') {
+        ctx.globalAlpha = 1
+        ctx.fillStyle = CAMPUS_PALETTE.outside
+        ctx.fillRect(col * CAMPUS_CELL, row * CAMPUS_CELL, CAMPUS_CELL, CAMPUS_CELL)
+      } else {
         ctx.globalAlpha = 1
         ctx.fillStyle = CAMPUS_PALETTE.grassDark
         ctx.fillRect(col * CAMPUS_CELL, row * CAMPUS_CELL, CAMPUS_CELL, CAMPUS_CELL)
@@ -405,9 +408,11 @@ function drawEntrance(ctx: Ctx, b: CampusBuilding): void {
   const color = roofColor(b.roof)
   const col = Math.floor(b.entrance.x / CAMPUS_CELL)
   const spans = b.rows.filter((s) => s.col0 <= col && col <= s.col1)
+  const topRow = Math.floor(b.y / CAMPUS_CELL)
+  const bottomRow = Math.floor((b.y + b.h - 1) / CAMPUS_CELL)
   const doorRow = spans.length > 0
     ? Math.max(...spans.map((s) => s.row))
-    : Math.floor((b.y + b.h - 1) / CAMPUS_CELL)
+    : Math.min(bottomRow, Math.max(topRow, Math.floor(b.entrance.y / CAMPUS_CELL)))
   const doorBottom = (doorRow + 1) * CAMPUS_CELL
   const wallH = Math.max(8, doorBottom - (b.y + roofHeight(b)))
   const doorH = Math.max(10, Math.round(wallH * 0.6))
@@ -478,8 +483,19 @@ function canopyHitsBuilding(x: number, y: number, r: number): boolean {
   return false
 }
 
+// 陸地の縁（外側の空白から TREE_EDGE_DISTANCE マス以内）か。
+function nearOutside(col: number, row: number): boolean {
+  for (let dr = -TREE_EDGE_DISTANCE; dr <= TREE_EDGE_DISTANCE; dr += 1) {
+    for (let dc = -TREE_EDGE_DISTANCE; dc <= TREE_EDGE_DISTANCE; dc += 1) {
+      if (cellAt(col + dc, row + dr) === ' ') return true
+    }
+  }
+  return false
+}
+
 // 大木の位置。描画と当たり判定（幹）が同じ配置を使うため、一度だけ決めてキャッシュする。
 // 幹の根元 (x, y + r*0.5) と樹冠の中心が、どちらも草地のマスの上にあることを条件にする。
+// 陸地の縁は木が増えやすく、外側の空白マスには置かない。
 export function placeTrees(): TreeSpot[] {
   if (treeCache) return treeCache
   const rng = mulberry32(0x7ee5)
@@ -487,7 +503,7 @@ export function placeTrees(): TreeSpot[] {
   for (let row = 0; row < CAMPUS_ROWS; row += 1) {
     for (let col = 0; col < CAMPUS_COLS; col += 1) {
       if (CAMPUS_GRID[row][col] !== '.') continue
-      if (rng() > TREE_CHANCE) continue
+      if (rng() > (nearOutside(col, row) ? TREE_EDGE_CHANCE : TREE_CHANCE)) continue
       const x = (col + rng()) * CAMPUS_CELL
       const y = (row + rng()) * CAMPUS_CELL
       const r = 13 + (rng() + rng()) * 0.5 * 15

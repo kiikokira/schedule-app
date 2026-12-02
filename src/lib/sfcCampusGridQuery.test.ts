@@ -1,42 +1,56 @@
 import { describe, it, expect } from 'vitest'
-import { cellAt, cellAtPoint, isRoadCell, isBlockedCell, buildingsFromGrid, blockerRects, roadCellCenters } from './sfcCampusGridQuery'
+import {
+  cellAt, cellAtPoint, isRoadCell, isBlockedCell, buildingsFromGrid, blockerRects, roadCellCenters, spawnCellCenter, BUILDING_NAMES,
+} from './sfcCampusGridQuery'
 import { isWalkable, type WalkOptions } from './sfcCampusMovement'
-import { CAMPUS_CELL, CAMPUS_COLS, CAMPUS_ROWS, CAMPUS_SPAWN_CELL } from './sfcCampusGrid'
-
-const NAMED = [
-  'alpha', 'omega', 'mu', 'kappa', 'epsilon', 'iota', 'omicron', 'lambda', 'theta', 'delta',
-  'tau', 'psi', 'phi', 'gamma', 'sigma-cafeteria', 'lounge', 'nursing', 'innovation', 'seminar',
-  'nu', 'zeta', 'beta', 'junior-high', 'dormitory', 'h-village',
-]
+import { CAMPUS_BUILDING_CHARS, CAMPUS_CELL, CAMPUS_COLS, CAMPUS_ROWS } from './sfcCampusGrid'
 
 describe('campus grid query', () => {
-  it('treats outside cells as blocked cliffs', () => {
+  it('treats outside cells, blank cells and the map edge as blocked', () => {
     expect(cellAt(-1, 0)).toBe('#')
     expect(isBlockedCell(cellAt(-1, 0))).toBe(true)
+    expect(isBlockedCell(' ')).toBe(true)
+    expect(isBlockedCell('=')).toBe(false)
   })
-  it('finds every named building exactly once', () => {
-    const names = buildingsFromGrid().filter((b) => b.name !== null).map((b) => b.id)
-    expect([...names].sort()).toEqual([...NAMED].sort())
+  it('names every building character from the generated table', () => {
+    for (const { ch, id, name } of CAMPUS_BUILDING_CHARS) expect(BUILDING_NAMES[ch]).toEqual({ id, name })
+  })
+  it('has one main piece per id with the right name, and no second piece as large as the main one', () => {
+    const pieces = buildingsFromGrid()
+    for (const { id, name } of CAMPUS_BUILDING_CHARS) {
+      const own = pieces.filter((b) => b.id === id)
+      expect(own.length).toBeGreaterThan(0)
+      const [main, ...rest] = own
+      expect(main.name).toBe(name)
+      for (const b of rest) expect(b.cells).toBeLessThan(main.cells)
+    }
+  })
+  it('lists the pieces of each id largest first', () => {
+    const pieces = buildingsFromGrid()
+    for (const { id } of CAMPUS_BUILDING_CHARS) {
+      const sizes = pieces.filter((b) => b.id === id).map((b) => b.cells)
+      expect(sizes).toEqual([...sizes].sort((a, b) => b - a))
+    }
   })
   it('puts every building entrance on a walkable road or grass cell', () => {
-    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * 8, mapH: CAMPUS_ROWS * 8 }
+    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * CAMPUS_CELL, mapH: CAMPUS_ROWS * CAMPUS_CELL }
     for (const b of buildingsFromGrid()) {
       expect(isBlockedCell(cellAtPoint(b.entrance.x, b.entrance.y))).toBe(false)
       expect(isWalkable(b.entrance, o)).toBe(true)
     }
   })
   it('spawns on a walkable road cell', () => {
-    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * 8, mapH: CAMPUS_ROWS * 8 }
-    const spawn = { x: CAMPUS_SPAWN_CELL.col * 8 + 4, y: CAMPUS_SPAWN_CELL.row * 8 + 4 }
-    expect(isRoadCell(cellAt(CAMPUS_SPAWN_CELL.col, CAMPUS_SPAWN_CELL.row))).toBe(true)
+    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * CAMPUS_CELL, mapH: CAMPUS_ROWS * CAMPUS_CELL }
+    const spawn = spawnCellCenter()
+    expect(isRoadCell(cellAtPoint(spawn.x, spawn.y))).toBe(true)
     expect(isWalkable(spawn, o)).toBe(true)
   })
   it('reaches every walkable road centre and every entrance from the spawn over walkable cells', () => {
-    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * 8, mapH: CAMPUS_ROWS * 8 }
+    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * CAMPUS_CELL, mapH: CAMPUS_ROWS * CAMPUS_CELL }
     const centers = roadCellCenters().filter((p) => isWalkable(p, o))
     expect(centers.length).toBeGreaterThan(100)
-    // 8マス刻みのBFSで、スポーンから歩けるマス（道・土・草地）を辿る
-    const start = { x: CAMPUS_SPAWN_CELL.col * 8 + 4, y: CAMPUS_SPAWN_CELL.row * 8 + 4 }
+    // 8マス刻みのBFSで、スポーンから歩けるマスを辿る。
+    const start = spawnCellCenter()
     const seen = new Set<string>([`${start.x},${start.y}`])
     const queue = [start]
     while (queue.length) {
@@ -57,9 +71,9 @@ describe('campus grid query', () => {
     }
   })
   it('keeps the pond and buildings blocked', () => {
-    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * 8, mapH: CAMPUS_ROWS * 8 }
+    const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * CAMPUS_CELL, mapH: CAMPUS_ROWS * CAMPUS_CELL }
     for (let r = 0; r < CAMPUS_ROWS; r += 1) for (let c = 0; c < CAMPUS_COLS; c += 1) {
-      if (isBlockedCell(cellAt(c, r))) expect(isWalkable({ x: c * 8 + 4, y: r * 8 + 4 }, o)).toBe(false)
+      if (isBlockedCell(cellAt(c, r))) expect(isWalkable({ x: c * CAMPUS_CELL + 4, y: r * CAMPUS_CELL + 4 }, o)).toBe(false)
     }
   })
 })

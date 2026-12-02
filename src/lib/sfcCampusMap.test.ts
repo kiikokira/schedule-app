@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { MAP_W, MAP_H, SPAWN, BLOCKERS, HOTSPOTS, LABELS, AREA_LABELS, findNearbyHotspot, nearestArea } from './sfcCampusMap'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
-import { CAMPUS_CELL, CAMPUS_GRID, CAMPUS_NAMIKI_CELL } from './sfcCampusGrid'
-import { cellAt, cellAtPoint, isRoadCell } from './sfcCampusGridQuery'
+import { CAMPUS_AREA_CELLS, CAMPUS_BUILDING_CHARS, CAMPUS_CELL, CAMPUS_GRID, CAMPUS_NAMIKI_CELL } from './sfcCampusGrid'
+import { cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
 import { isWalkable, nearestWalkable, type WalkOptions } from './sfcCampusMovement'
 
 const o: WalkOptions = { blockers: BLOCKERS, radius: 6, mapW: MAP_W, mapH: MAP_H }
@@ -20,7 +20,7 @@ describe('SFC campus map', () => {
     for (let r = 0; r < CAMPUS_GRID.length; r += 1) {
       for (let c = 0; c < CAMPUS_GRID[r].length; c += 1) {
         const ch = cellAt(c, r)
-        if (ch === '~' || ch === '#' || /^[A-Z]$/.test(ch)) expect(isWalkable(cellCenter(c, r), o)).toBe(false)
+        if (isBlockedCell(ch)) expect(isWalkable(cellCenter(c, r), o)).toBe(false)
       }
     }
   })
@@ -38,16 +38,23 @@ describe('SFC campus map', () => {
       expect(Math.hypot(p.x - h.x, p.y - h.y)).toBeLessThanOrEqual(h.r)
     }
   })
-  it('puts the kamoike hotspot on the pond shore', () => {
+  it('puts the kamoike hotspot on the pond', () => {
     const k = HOTSPOTS.find((h) => h.id === 'kamoike')!
-    expect(cellAtPoint(k.x, k.y)).not.toBe('~')
-    let nearWater = false
-    for (let dr = -1; dr <= 1; dr += 1) {
-      for (let dc = -1; dc <= 1; dc += 1) {
-        if (cellAtPoint(k.x + dc * CAMPUS_CELL, k.y + dr * CAMPUS_CELL) === '~') nearWater = true
-      }
-    }
-    expect(nearWater).toBe(true)
+    expect(cellAtPoint(k.x, k.y)).toBe('~')
+  })
+  it('puts the innovation hotspot on a road', () => {
+    const h = HOTSPOTS.find((s) => s.id === 'innovation')!
+    expect(isRoadCell(cellAtPoint(h.x, h.y))).toBe(true)
+  })
+  it('gives the dormitory hotspot no location in its text', () => {
+    const h = HOTSPOTS.find((s) => s.id === 'dormitory')!
+    expect(h.text).toBe('国際学生寮。留学生と日本人学生が暮らす寮。')
+  })
+  it('labels each building id once and takes the area labels from the grid table', () => {
+    const buildingLabels = LABELS.filter((l) => l.kind === 'building')
+    expect(buildingLabels).toHaveLength(CAMPUS_BUILDING_CHARS.length)
+    expect(new Set(buildingLabels.map((l) => l.text)).size).toBe(CAMPUS_BUILDING_CHARS.length)
+    expect(AREA_LABELS.map((a) => a.text).sort()).toEqual(Object.keys(CAMPUS_AREA_CELLS).sort())
   })
   it('puts the namiki board at the centre of the namiki cell', () => {
     const h = HOTSPOTS.find((s) => s.id === 'namiki-board')!

@@ -44,7 +44,6 @@ const ROOFS: Readonly<Record<string, RoofStyle>> = {
   'sigma-cafeteria': 'ochre',
   lounge: 'brown',
   nursing: 'ochre',
-  innovation: 'blue',
   seminar: 'brown',
   nu: 'gray',
   zeta: 'red',
@@ -52,6 +51,8 @@ const ROOFS: Readonly<Record<string, RoofStyle>> = {
   'junior-high': 'ochre',
   dormitory: 'gray',
   'h-village': 'ochre',
+  archery: 'gray',
+  security: 'gray',
 }
 
 export const CAMPUS_LAYOUT: CampusLayout = {
@@ -70,6 +71,7 @@ export const CAMPUS_LAYOUT: CampusLayout = {
   })),
 }
 
+// buildingsFromGrid は同じ id の成分を面積順に並べるので、先頭が主成分（最大の成分）になる。
 export function buildingById(id: string): CampusBuilding | undefined {
   return CAMPUS_LAYOUT.buildings.find((b) => b.id === id)
 }

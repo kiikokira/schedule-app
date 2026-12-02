@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { CAMPUS_PALETTE, drawCampusBase, footprintRects, placeTrees } from './sfcCampusArt'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
-import { cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
+import { cellAt, cellAtPoint, isBuildingChar, isRoadCell } from './sfcCampusGridQuery'
 
 type Op = unknown[]
 
@@ -24,10 +24,6 @@ function recorder() {
   return ctx as unknown as CanvasRenderingContext2D & { __ops: Op[] }
 }
 
-function isBuildingCell(ch: string): boolean {
-  return isBlockedCell(ch) && ch !== '#' && ch !== '~'
-}
-
 describe('drawCampusBase', () => {
   it('draws a rich, deterministic campus with no text or images', () => {
     const a = recorder()
@@ -43,6 +39,7 @@ describe('drawCampusBase', () => {
     expect(methods.has('strokeText')).toBe(false)
     expect(methods.has('drawImage')).toBe(false)
     expect(JSON.stringify(a.__ops)).toContain(CAMPUS_PALETTE.grassDark)
+    expect(JSON.stringify(a.__ops)).toContain(CAMPUS_PALETTE.outside)
   })
 
   it('draws windows only inside the south wall and never dashes a path', () => {
@@ -53,13 +50,13 @@ describe('drawCampusBase', () => {
     for (const op of windows) {
       const x = op[2] as number
       const y = op[3] as number
-      const b = CAMPUS_LAYOUT.buildings.find((building) =>
-        x >= building.x && x <= building.x + building.w && y >= building.y && y <= building.y + building.h)
-      expect(b).toBeDefined()
-      if (!b) continue
-      const wallY = b.y + Math.max(30, Math.round(b.h * 0.62))
-      expect(y).toBeGreaterThanOrEqual(wallY)
-      expect(y).toBeLessThan(b.y + b.h - 2)
+      const owners = CAMPUS_LAYOUT.buildings.filter((building) =>
+        building.rows.some((s) => s.row === Math.floor(y / 8) && s.col0 <= Math.floor(x / 8) && Math.floor(x / 8) <= s.col1))
+      expect(owners.length).toBeGreaterThan(0)
+      expect(owners.some((b) => {
+        const wallY = b.y + Math.max(30, Math.round(b.h * 0.62))
+        return y >= wallY && y < b.y + b.h - 2
+      })).toBe(true)
     }
     expect(ctx.__ops.some((op) => op[0] === 'setLineDash')).toBe(false)
   })
@@ -83,11 +80,27 @@ describe('placeTrees', () => {
         for (let dc = -1; dc <= 1; dc += 1) {
           const ch = cellAt(col + dc, row + dr)
           expect(isRoadCell(ch)).toBe(false)
-          expect(isBuildingCell(ch)).toBe(false)
+          expect(isBuildingChar(ch)).toBe(false)
           expect(ch).not.toBe('~')
         }
       }
     }
+  })
+
+  it('never plants on the outside, and plants trees along the land edge', () => {
+    const trees = placeTrees()
+    for (const t of trees) expect(cellAtPoint(t.x, t.y)).not.toBe(' ')
+    const nearEdge = trees.filter((t) => {
+      const col = Math.floor(t.x / 8)
+      const row = Math.floor(t.y / 8)
+      for (let dr = -2; dr <= 2; dr += 1) {
+        for (let dc = -2; dc <= 2; dc += 1) {
+          if (cellAt(col + dc, row + dr) === ' ') return true
+        }
+      }
+      return false
+    })
+    expect(nearEdge.length).toBeGreaterThan(0)
   })
 
   it('keeps every canopy clear of every building footprint', () => {
@@ -142,22 +155,18 @@ describe('footprintRects', () => {
 })
 
 describe('entrances', () => {
-  it('draws every door on the southernmost footprint row that reaches the entrance column', () => {
+  it('draws every door at its entrance, on the height of its own footprint', () => {
     const ctx = recorder()
     drawCampusBase(ctx)
     const doors = ctx.__ops.filter((op) => op[0] === 'fillRect' && op[1] === '#3a2f28')
     expect(doors.length).toBe(CAMPUS_LAYOUT.buildings.length)
     for (const b of CAMPUS_LAYOUT.buildings) {
-      const col = Math.floor(b.entrance.x / 8)
-      const rows = b.rows.filter((r) => r.col0 <= col && col <= r.col1)
-      expect(rows.length).toBeGreaterThan(0)
-      const bottom = (Math.max(...rows.map((r) => r.row)) + 1) * 8
       const match = doors.find((op) => {
         const x = op[2] as number
         const y = op[3] as number
         const w = op[4] as number
         const h = op[5] as number
-        return x <= b.entrance.x && b.entrance.x <= x + w && y + h <= bottom + 1 && y + h >= bottom - 4
+        return x <= b.entrance.x && b.entrance.x <= x + w && y + h > b.y && y + h <= b.y + b.h + 1
       })
       expect(match).toBeDefined()
     }
