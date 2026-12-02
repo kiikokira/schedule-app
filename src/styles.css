@@ -28,6 +28,8 @@ body {
   font-size: 18px;
   position: sticky;
   top: 0;
+  /* transform付き要素（カルーセル等）がヘッダーの上に描画されないようにする */
+  z-index: 10;
   border-bottom: 1px solid var(--border);
 }
 .app-footer {
@@ -242,6 +244,10 @@ main { padding-bottom: 80px; }
   padding: 12px;
   max-width: 100%;
   overflow-wrap: anywhere;
+  /* 背景を透過させない（他カードと同じ面の色） */
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .queue-card-body {
   flex: 1;
