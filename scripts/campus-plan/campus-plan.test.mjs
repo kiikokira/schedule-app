@@ -237,6 +237,26 @@ describe('buildGrid', () => {
     expect(seen.size).toBe(roads);
   });
 
+  it('道路は周りの芝へ 8 近傍の 1 マスだけ広がる', () => {
+    const { rows } = build([LAND, rect(ROAD, 150, 0, 151, 202)]);
+    expect(rows[100].slice(152, 157)).toBe('.===.');
+  });
+
+  it('道路を広げても池と建物の文字は変わらない', () => {
+    const { rows } = build([
+      LAND,
+      rect(ROAD, 150, 0, 151, 202),
+      rect(POND, 151, 20, 165, 40),
+      rect(BUILDING, 151, 90, 165, 110),
+    ], {
+      markers: [{ index: 0, cx: 160, cy: 100 }],
+      markerIds: ['alpha'],
+    });
+    expect(rows[100][154]).toBe('=');
+    expect(rows[100][155]).toBe('A');
+    expect(rows[175][155]).toBe('~');
+  });
+
   it('島の多角形は陸地に加わる', () => {
     const island = [[200, 50], [292, 50], [292, 150], [200, 150]];
     const { rows } = build([rect(GREEN, 0, 0, 200, 202)], {

@@ -469,6 +469,16 @@ function connectRoads(g) {
   }
 }
 
+// 道路は 1〜2 マス幅のままだと人が通れないため、元の道路に 8 近傍で接する芝・グラウンドを 1 回だけ道路にする。建物・池・外・森は対象外。
+function widenRoads(g) {
+  const grow = [];
+  for (let i = 0; i < g.length; i++) {
+    if (g[i] !== '=') continue;
+    forEachNeighbour8(i, (j) => { if (g[j] === '.' || g[j] === ':') grow.push(j); });
+  }
+  for (const j of grow) g[j] = '=';
+}
+
 function nearestCell(map, g, point, pred) {
   let best = -1;
   let bestDist = Infinity;
@@ -510,6 +520,7 @@ export function buildGrid({ polys, markers, markerIds: ids, islandPolygon: islan
   }
   settleBuildings(g);
   connectRoads(g);
+  widenRoads(g);
 
   const present = new Set(g.filter(isBuildingChar));
   const buildings = BUILDING_TABLE.filter((b) => present.has(b.ch)).map((b) => ({ ch: b.ch, id: b.id, name: b.name }));

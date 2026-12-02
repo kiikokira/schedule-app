@@ -5,6 +5,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPagePolygons } from './campus-plan/pdf-vector.mjs'
+import { carvePassages } from './campus-plan/passages.mjs'
 import {
   ANCHORS,
   BUILDING_TABLE,
@@ -142,6 +143,36 @@ function nearestCellOf(rows, col, row, radius, ch) {
   return found
 }
 
+// 建物の文字ごとの計画面積（マス数）。図形の多数決で文字を決める。
+function plannedBuildingCells(polys, geom, grid) {
+  const buildingArea = new Map()
+  for (const p of polys) {
+    if (!BUILDING_FILLS.includes(keyOf(p.rgb))) continue
+    const area = polyArea(p.subs)
+    if (area < MIN_AREA) continue
+    const tally = new Map()
+    for (const [c, r] of geom.cellsOf(p.subs)) {
+      const ch = grid[r][c]
+      if (BUILDING_CH.has(ch)) tally.set(ch, (tally.get(ch) ?? 0) + 1)
+    }
+    let best = null
+    for (const [ch, n] of tally) if (!best || n > best[1]) best = [ch, n]
+    if (best) buildingArea.set(best[0], (buildingArea.get(best[0]) ?? 0) + area)
+  }
+  const cellArea = geom.s * geom.s
+  return new Map([...buildingArea].map(([ch, area]) => [ch, area / cellArea]))
+}
+
+// 通路を開けるときに下回ってはいけないマス数（validate の面積比 0.8 以上、小さい建物は ±1.5 マス）。
+function minimumBuildingCells(planned) {
+  return new Map([...planned].map(([ch, expected]) => {
+    const lower = expected < SMALL_BUILDING_CELLS
+      ? Math.min(RATIO_MIN * expected, expected - SMALL_BUILDING_ABS)
+      : RATIO_MIN * expected
+    return [ch, Math.ceil(lower - 1e-9)]
+  }))
+}
+
 function check(condition, message, failures) {
   if (!condition) failures.push(message)
 }
@@ -183,23 +214,9 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   const buildingCells = grid.flat().filter((ch) => BUILDING_CH.has(ch)).length
   const pondCells = countOf.get('~') ?? 0
 
-  const buildingArea = new Map()
-  for (const p of polys) {
-    if (!BUILDING_FILLS.includes(keyOf(p.rgb))) continue
-    const area = polyArea(p.subs)
-    if (area < MIN_AREA) continue
-    const tally = new Map()
-    for (const [c, r] of geom.cellsOf(p.subs)) {
-      const ch = grid[r][c]
-      if (BUILDING_CH.has(ch)) tally.set(ch, (tally.get(ch) ?? 0) + 1)
-    }
-    let best = null
-    for (const [ch, n] of tally) if (!best || n > best[1]) best = [ch, n]
-    if (best) buildingArea.set(best[0], (buildingArea.get(best[0]) ?? 0) + area)
-  }
-  const cellArea = geom.s * geom.s
+  const planned = plannedBuildingCells(polys, geom, grid)
   for (const b of buildings) {
-    const expected = (buildingArea.get(b.ch) ?? 0) / cellArea
+    const expected = planned.get(b.ch) ?? 0
     const actual = countOf.get(b.ch) ?? 0
     if (expected === 0) {
       failures.push(`建物 ${b.id}（${b.ch}）に対応する橙の図形がない`)
@@ -214,6 +231,7 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   for (const p of polys) {
     if (keyOf(p.rgb) === POND && polyArea(p.subs) >= MIN_AREA) pondArea += polyArea(p.subs)
   }
+  const cellArea = geom.s * geom.s
   const pondRatio = (pondCells * cellArea) / pondArea
   check(pondRatio >= RATIO_MIN && pondRatio <= RATIO_MAX, `池の面積比 ${pondRatio.toFixed(2)} が範囲外`, failures)
 
@@ -271,6 +289,14 @@ function main() {
   const ids = markerIds(markers)
   const grid = buildGrid({ polys, mediaBox, markers, markerIds: ids, islandPolygon, anchors: ANCHORS })
   const geom = gridGeometry(polys)
+  const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
+  const minCells = minimumBuildingCells(plannedBuildingCells(polys, geom, grid.rows.map((line) => line.split(''))))
+  const passages = carvePassages(grid.rows, { spawn: grid.cells.spawn, buildingChars, minCells })
+  grid.rows = passages.rows
+  for (const [ch, n] of passages.carved) {
+    const b = BUILDING_TABLE.find((x) => x.ch === ch)
+    console.log(`通路: ${b.name}（${ch}）を ${n} マス道路にした`)
+  }
 
   const failures = validate({ ...grid, markers, ids, geom, polys })
   const summaryLine = failures.find((f) => f.startsWith('__summary '))
