@@ -21,6 +21,9 @@ describe('CAMPUS_LAYOUT', () => {
     expect(buildingById('archery')?.roof).toBe('gray')
     expect(buildingById('security')?.roof).toBe('gray')
   })
+  it('gives the hospital a roof', () => {
+    expect(buildingById('hospital')?.roof).toBe('blue');
+  })
   it('keeps every building on the grid, inside the map and apart from the others', () => {
     for (const b of CAMPUS_LAYOUT.buildings) {
       expect(b.x % 8).toBe(0)

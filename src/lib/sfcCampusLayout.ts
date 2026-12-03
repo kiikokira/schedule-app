@@ -53,6 +53,7 @@ const ROOFS: Readonly<Record<string, RoofStyle>> = {
   'h-village': 'ochre',
   archery: 'gray',
   security: 'gray',
+  hospital: 'blue',
 }
 
 export const CAMPUS_LAYOUT: CampusLayout = {

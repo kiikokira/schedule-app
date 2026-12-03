@@ -92,6 +92,7 @@ export const HOTSPOTS: Hotspot[] = [
   { id: 'junior-high', ...entranceOf('junior-high'), r: 44, kind: 'info', title: '中等部・高等部', text: '附属中等部・高等部の校舎と体育館。' },
   { id: 'dormitory', ...entranceOf('dormitory'), r: 44, kind: 'info', title: '湘南藤沢国際学生寮', text: '国際学生寮。留学生と日本人学生が暮らす寮。' },
   { id: 'h-village', ...entranceOf('h-village'), r: 44, kind: 'info', title: 'Hヴィレッジ', text: '学生食堂・カフェ・ローズマリーハウスなどがある。' },
+  { id: 'hospital', ...entranceOf('hospital'), r: 44, kind: 'info', title: '湘南慶育病院', text: '地域の中核病院。救急外来と一般外来がある。' },
 ]
 
 export const AREA_LABELS: MapLabel[] = Object.entries(CAMPUS_AREA_CELLS).map(([text, cell]): MapLabel => ({

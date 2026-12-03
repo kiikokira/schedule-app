@@ -30,6 +30,7 @@ describe('SFC campus map', () => {
     expect(ids).toContain('beta-village')
     expect(ids).toContain('h-village')
     expect(ids).toContain('nursing')
+    expect(ids).toContain('hospital');
   })
   it('keeps every hotspot reachable from walkable ground within its radius', () => {
     for (const h of HOTSPOTS) {
@@ -73,6 +74,7 @@ describe('SFC campus map', () => {
       'Θ大講義室棟', 'Ω大講義室棟', 'τ大学院棟', 'Σ館（生協・食堂）', '学生ラウンジ',
       'βヴィレッジ', 'Hヴィレッジ', '看護医療学部校舎', '中等部・高等部',
       '鴨池', '並木道', '大学グラウンド', '南門',
+      '湘南慶育病院',
     ]) {
       expect(text).toContain(name)
     }
