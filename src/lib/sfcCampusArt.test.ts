@@ -61,6 +61,18 @@ describe('drawCampusBase', () => {
     expect(ctx.__ops.some((op) => op[0] === 'setLineDash')).toBe(false)
   })
 
+  it('uses the muted ground palette for grounds and the tennis court', () => {
+    expect(CAMPUS_PALETTE.groundDark).toBe('#7f8f6a');
+    expect(CAMPUS_PALETTE.groundMid).toBe('#98a37f');
+    expect(CAMPUS_PALETTE.groundLight).toBe('#b3bb9d');
+    const ctx = recorder();
+    drawCampusBase(ctx);
+    const ops = JSON.stringify(ctx.__ops);
+    expect(ops).toContain('#98a37f');
+    expect(ops).not.toContain('#a8c47a');
+    expect(ops).not.toContain('#c6d99a');
+  });
+
   // 装飾の花・低木は fad0a09 で意図的に削除済み。花のテストは不要になった。
 })
 
