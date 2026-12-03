@@ -17,10 +17,28 @@ describe('campus grid', () => {
     const allowed = new Set(['.', ':', ';', '#', '~', '=', ' ', ...CAMPUS_BUILDING_CHARS.map((b) => b.ch)])
     for (const row of CAMPUS_GRID) for (const ch of row) expect(allowed.has(ch)).toBe(true)
   })
-  it('has 26 building characters, each with its own id', () => {
-    expect(CAMPUS_BUILDING_CHARS).toHaveLength(26)
-    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.ch)).size).toBe(26)
-    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.id)).size).toBe(26)
+  it('has 27 building characters, each with its own id', () => {
+    expect(CAMPUS_BUILDING_CHARS).toHaveLength(27)
+    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.ch)).size).toBe(27)
+    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.id)).size).toBe(27)
+  })
+  it('keeps the outer ring empty so the player cannot leave the map', () => {
+    for (let c = 0; c < CAMPUS_COLS; c += 1) {
+      expect(CAMPUS_GRID[0][c]).toBe(' ')
+      expect(CAMPUS_GRID[CAMPUS_ROWS - 1][c]).toBe(' ')
+    }
+    for (let r = 0; r < CAMPUS_ROWS; r += 1) {
+      expect(CAMPUS_GRID[r][0]).toBe(' ')
+      expect(CAMPUS_GRID[r][CAMPUS_COLS - 1]).toBe(' ')
+    }
+  })
+  it('adds Shonan Keiiku Hospital as a shaped building', () => {
+    const hospital = buildingsFromGrid().find((b) => b.id === 'hospital')
+    expect(hospital).toBeDefined()
+    expect(hospital!.cells).toBeGreaterThanOrEqual(100)
+    expect(hospital!.cells).toBeLessThan(
+      (hospital!.c1 - hospital!.c0 + 1) * (hospital!.r1 - hospital!.r0 + 1),
+    )
   })
 })
 
@@ -82,7 +100,7 @@ describe('ideal campus layout', () => {
       }
     }
   })
-  it('keeps nursing on a separate island', () => {
+  it('keeps the nursing campus away from the other buildings', () => {
     const nursing = buildingsFromGrid().find((b) => b.id === 'nursing')!
     const others = buildingsFromGrid().filter((b) => b.id !== 'nursing')
     const gap = Math.min(...others.map((b) =>

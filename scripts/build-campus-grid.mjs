@@ -6,12 +6,14 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPagePolygons } from './campus-plan/pdf-vector.mjs'
 import { pruneRoads } from './campus-plan/passages.mjs'
+import { ADDED_BUILDING_IDS, applyNeighborhood } from './campus-plan/neighborhood.mjs'
 import {
   ANCHORS,
   BUILDING_TABLE,
   COLS,
   ROWS,
   buildGrid,
+  buildingsPresent,
   findMarkers,
   islandPolygon,
   markerIds,
@@ -206,6 +208,7 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
 
   const planned = plannedBuildingCells(polys, geom, grid)
   for (const b of buildings) {
+    if (ADDED_BUILDING_IDS.includes(b.id)) continue
     const expected = planned.get(b.ch) ?? 0
     const actual = countOf.get(b.ch) ?? 0
     if (expected === 0) {
@@ -228,6 +231,40 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   check(cells.namiki && grid[cells.namiki.row][cells.namiki.col] === '=', '並木道が道路マスにない', failures)
   check(cells.kamoike && grid[cells.kamoike.row][cells.kamoike.col] === '~', '鴨池が池マスにない', failures)
   check(cells.spawn && grid[cells.spawn.row][cells.spawn.col] === '=', 'スポーンが道路マスにない', failures)
+
+  let borderOk = true
+  for (let c = 0; c < COLS; c += 1) {
+    if (rows[0][c] !== ' ' || rows[ROWS - 1][c] !== ' ') borderOk = false
+  }
+  for (let r = 0; r < ROWS; r += 1) {
+    if (rows[r][0] !== ' ' || rows[r][COLS - 1] !== ' ') borderOk = false
+  }
+  check(borderOk, '外周1マスが空白でない（マップの外に出られる）', failures)
+
+  let hospitalCells = 0
+  let hospitalPieces = 0
+  const seenHospital = rows.map((line) => line.split('').map(() => false))
+  for (let r = 0; r < ROWS; r += 1) for (let c = 0; c < COLS; c += 1) {
+    if (rows[r][c] !== '1' || seenHospital[r][c]) continue
+    hospitalPieces += 1
+    const stack = [[c, r]]
+    seenHospital[r][c] = true
+    while (stack.length) {
+      const [cc, rr] = stack.pop()
+      hospitalCells += 1
+      for (let dr = -1; dr <= 1; dr += 1) for (let dc = -1; dc <= 1; dc += 1) {
+        if (!dc && !dr) continue
+        const nc = cc + dc
+        const nr = rr + dr
+        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue
+        if (seenHospital[nr][nc] || rows[nr][nc] !== '1') continue
+        seenHospital[nr][nc] = true
+        stack.push([nc, nr])
+      }
+    }
+  }
+  check(hospitalPieces === 1, `湘南慶育病院の連結成分が ${hospitalPieces} 個（1 のはず）`, failures)
+  check(hospitalCells >= 100, `湘南慶育病院が ${hospitalCells} マス（100 以上のはず）`, failures)
 
   return failures.concat([
     `__summary ${JSON.stringify({
@@ -278,11 +315,15 @@ function main() {
   const markers = findMarkers(polys)
   const ids = markerIds(markers)
   const grid = buildGrid({ polys, mediaBox, markers, markerIds: ids, islandPolygon, anchors: ANCHORS })
+  const neighborhood = applyNeighborhood(grid.rows)
+  grid.rows = neighborhood.rows
+  console.log(`陸地 ${neighborhood.addedLand} マスを追加、湘南慶育病院 ${neighborhood.hospitalCells} マスを配置した`)
   const geom = gridGeometry(polys)
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
   const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars })
   grid.rows = pruned.rows
   console.log(`歩けない道路 ${pruned.pruned} マスを芝に戻した`)
+  grid.buildings = buildingsPresent(grid.rows)
 
   const failures = validate({ ...grid, markers, ids, geom, polys })
   const summaryLine = failures.find((f) => f.startsWith('__summary '))

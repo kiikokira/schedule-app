@@ -39,6 +39,7 @@ export const BUILDING_TABLE = [
   { id: 'seminar', ch: 'R', name: 'セミナーハウス' },
   { id: 'archery', ch: 'X', name: '弓道場' },
   { id: 'security', ch: 'V', name: '警備室' },
+  { id: 'hospital', ch: '1', name: '湘南慶育病院' },
 ];
 
 export const ANCHORS = {
@@ -322,6 +323,13 @@ function assignBuildings(polys, markers, ids, anchors) {
 const BUILDING_CHARS = new Set(BUILDING_TABLE.map((b) => b.ch));
 const isBuildingChar = (ch) => BUILDING_CHARS.has(ch);
 
+// グリッドに実際に現れた建物だけを、BUILDING_TABLE の順で返す。
+export function buildingsPresent(rows) {
+  const present = new Set();
+  for (const row of rows) for (const ch of row) if (isBuildingChar(ch)) present.add(ch);
+  return BUILDING_TABLE.filter((b) => present.has(b.ch)).map(({ ch, id, name }) => ({ ch, id, name }));
+}
+
 function components(g) {
   const seen = new Uint8Array(g.length);
   const comps = [];
@@ -522,14 +530,12 @@ export function buildGrid({ polys, markers, markerIds: ids, islandPolygon: islan
   connectRoads(g);
   widenRoads(g);
 
-  const present = new Set(g.filter(isBuildingChar));
-  const buildings = BUILDING_TABLE.filter((b) => present.has(b.ch)).map((b) => ({ ch: b.ch, id: b.id, name: b.name }));
-
   const rowsOf = () => {
     const rows = [];
     for (let r = 0; r < ROWS; r++) rows.push(g.slice(r * COLS, (r + 1) * COLS).join(''));
     return rows;
   };
+  const buildings = buildingsPresent(rowsOf());
 
   const isRoad = (ch) => ch === '=';
   const pondShapes = polys.filter((p) => keyOf(p.rgb) === '90,200,255' && polyArea(p.subs) >= MIN_AREA);
