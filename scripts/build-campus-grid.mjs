@@ -5,7 +5,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPagePolygons } from './campus-plan/pdf-vector.mjs'
-import { carvePassages } from './campus-plan/passages.mjs'
+import { pruneRoads } from './campus-plan/passages.mjs'
 import {
   ANCHORS,
   BUILDING_TABLE,
@@ -163,16 +163,6 @@ function plannedBuildingCells(polys, geom, grid) {
   return new Map([...buildingArea].map(([ch, area]) => [ch, area / cellArea]))
 }
 
-// 通路を開けるときに下回ってはいけないマス数（validate の面積比 0.8 以上、小さい建物は ±1.5 マス）。
-function minimumBuildingCells(planned) {
-  return new Map([...planned].map(([ch, expected]) => {
-    const lower = expected < SMALL_BUILDING_CELLS
-      ? Math.min(RATIO_MIN * expected, expected - SMALL_BUILDING_ABS)
-      : RATIO_MIN * expected
-    return [ch, Math.ceil(lower - 1e-9)]
-  }))
-}
-
 function check(condition, message, failures) {
   if (!condition) failures.push(message)
 }
@@ -290,13 +280,9 @@ function main() {
   const grid = buildGrid({ polys, mediaBox, markers, markerIds: ids, islandPolygon, anchors: ANCHORS })
   const geom = gridGeometry(polys)
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
-  const minCells = minimumBuildingCells(plannedBuildingCells(polys, geom, grid.rows.map((line) => line.split(''))))
-  const passages = carvePassages(grid.rows, { spawn: grid.cells.spawn, buildingChars, minCells })
-  grid.rows = passages.rows
-  for (const [ch, n] of passages.carved) {
-    const b = BUILDING_TABLE.find((x) => x.ch === ch)
-    console.log(`通路: ${b.name}（${ch}）を ${n} マス道路にした`)
-  }
+  const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars })
+  grid.rows = pruned.rows
+  console.log(`歩けない道路 ${pruned.pruned} マスを芝に戻した`)
 
   const failures = validate({ ...grid, markers, ids, geom, polys })
   const summaryLine = failures.find((f) => f.startsWith('__summary '))
