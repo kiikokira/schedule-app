@@ -80,7 +80,6 @@ const CELL_OF_FILL = {
 };
 const MIN_AREA = 2;
 const MARKER_MAX_DIST = 70;
-const CLUSTER_GAP = 2;
 const ARCHERY_SEED_MAX_DIST = 20;
 const MIN_BUILDING_CELLS = 3;
 const MIN_ROAD_CELLS = 3;
@@ -235,38 +234,6 @@ export function markerIds(markers) {
 
 const charOfId = (id) => BUILDING_TABLE.find((b) => b.id === id).ch;
 
-const bboxGap = (a, b) => Math.hypot(
-  Math.max(0, a[0] - b[2], b[0] - a[2]),
-  Math.max(0, a[1] - b[3], b[1] - a[3]),
-);
-
-// 1 棟は道路で区切られた接する図形の集まりなので、外接矩形の間隔が CLUSTER_GAP 以下の図形を連結成分にまとめる
-function clusterPieces(polys, indices) {
-  const boxes = new Map(indices.map((i) => [i, polyBBox(polys[i].subs)]));
-  const parent = new Map(indices.map((i) => [i, i]));
-  const find = (i) => {
-    while (parent.get(i) !== i) {
-      parent.set(i, parent.get(parent.get(i)));
-      i = parent.get(i);
-    }
-    return i;
-  };
-  for (let a = 0; a < indices.length; a++) {
-    for (let b = a + 1; b < indices.length; b++) {
-      const i = indices[a];
-      const j = indices[b];
-      if (bboxGap(boxes.get(i), boxes.get(j)) <= CLUSTER_GAP) parent.set(find(i), find(j));
-    }
-  }
-  const groups = new Map();
-  for (const i of indices) {
-    const root = find(i);
-    if (!groups.has(root)) groups.set(root, []);
-    groups.get(root).push(i);
-  }
-  return [...groups.values()];
-}
-
 function assignBuildings(polys, markers, ids, anchors) {
   const assigned = new Map();
   const candidates = [];
@@ -297,24 +264,18 @@ function assignBuildings(polys, markers, ids, anchors) {
     assigned.set(best, charOfId(id));
   }
 
-  for (const group of clusterPieces(polys, candidates.filter((i) => !assigned.has(i)))) {
-    // 接して並ぶ別々の建物は一つの塊になるため、マーカーを二つ以上含む塊は図形ごとに判定する
-    const box = boundsOf(group.map((i) => polys[i].subs));
-    const markersInside = markers.filter((m) => m.cx >= box[0] && m.cx <= box[2] && m.cy >= box[1] && m.cy <= box[3]).length;
-    const units = markersInside > 1 ? group.map((i) => [i]) : [group];
-    for (const unit of units) {
-      let best = -1;
-      let bestDist = Infinity;
-      markers.forEach((m, k) => {
-        for (const i of unit) {
-          // 番号マーカーは建物の外に置かれることがあるため、距離は重心ではなく建物の辺までで測る
-          const d = distToEdges(polys[i].subs, m.cx, m.cy);
-          if (d < bestDist) { best = k; bestDist = d; }
-        }
-      });
-      if (best >= 0 && bestDist <= MARKER_MAX_DIST) {
-        for (const i of unit) assigned.set(i, charOfId(ids[best]));
-      }
+  // 近接する別棟を一つの塊にまとめない。図形ごとに一番近いマーカーへ割付ける。
+  // 同じ建物の複数図形は同じマーカーが一番近くなるため、自然に同じ文字になる。
+  for (const i of candidates.filter((i) => !assigned.has(i))) {
+    let best = -1;
+    let bestDist = Infinity;
+    markers.forEach((m, k) => {
+      // 番号マーカーは建物の外に置かれることがあるため、距離は重心ではなく建物の辺までで測る
+      const d = distToEdges(polys[i].subs, m.cx, m.cy);
+      if (d < bestDist) { best = k; bestDist = d; }
+    });
+    if (best >= 0 && bestDist <= MARKER_MAX_DIST) {
+      assigned.set(i, charOfId(ids[best]));
     }
   }
   return assigned;
@@ -361,6 +322,8 @@ function components(g) {
 }
 
 function settleBuildings(g) {
+  // 異字が 8 近傍で接しても建物を残す。密集部で小さい側を `=` に変えると欠けができるため、
+  // 3 マス未満の小片だけを道路に戻す。
   let changed = true;
   while (changed) {
     changed = false;
@@ -369,28 +332,6 @@ function settleBuildings(g) {
         for (const i of comp.cells) g[i] = '=';
         changed = true;
       }
-    }
-    const counts = new Map();
-    for (const ch of g) if (isBuildingChar(ch)) counts.set(ch, (counts.get(ch) || 0) + 1);
-    const victims = new Set();
-    for (let i = 0; i < g.length; i++) {
-      const a = g[i];
-      if (!isBuildingChar(a)) continue;
-      const r = Math.floor(i / COLS);
-      const c = i % COLS;
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-        const rr = r + dr;
-        const cc = c + dc;
-        if (rr < 0 || cc < 0 || rr >= ROWS || cc >= COLS) continue;
-        const j = rr * COLS + cc;
-        const b = g[j];
-        if (!isBuildingChar(b) || b === a) continue;
-        victims.add(counts.get(a) <= counts.get(b) ? i : j);
-      }
-    }
-    if (victims.size) {
-      for (const i of victims) g[i] = '=';
-      changed = true;
     }
   }
 }
@@ -477,14 +418,20 @@ function connectRoads(g) {
   }
 }
 
-// 道路は 1〜2 マス幅のままだと人が通れないため、元の道路に 8 近傍で接する芝・グラウンドを 1 回だけ道路にする。建物・池・外・森は対象外。
+// 道路は 1〜2 マス幅のままだと人が通れないため、元の道路に 8 近傍で接する芝・グラウンドを 1 回だけ道路にする。
+// 建物に接するマスは対象外にする。建物の翼や隙間の `.`/`:` を道路化すると建物が欠けるため。
+// 建物・池・外・森は対象外のまま。
 function widenRoads(g) {
   const grow = [];
   for (let i = 0; i < g.length; i++) {
     if (g[i] !== '=') continue;
     forEachNeighbour8(i, (j) => { if (g[j] === '.' || g[j] === ':') grow.push(j); });
   }
-  for (const j of grow) g[j] = '=';
+  for (const j of new Set(grow)) {
+    let nearBuilding = false;
+    forEachNeighbour8(j, (k) => { if (isBuildingChar(g[k])) nearBuilding = true; });
+    if (!nearBuilding) g[j] = '=';
+  }
 }
 
 function nearestCell(map, g, point, pred) {

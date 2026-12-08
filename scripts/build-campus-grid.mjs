@@ -145,6 +145,106 @@ function nearestCellOf(rows, col, row, radius, ch) {
   return found
 }
 
+// 建物の文字ごとの 8 近傍の連結成分数。campus-plan.mjs の components と同じ数え方。
+// 異字接触で建物が削られると同字の成分が増えるため、Task 1 の回帰として上限を守る。
+function buildingComponentCount(grid, ch) {
+  const seen = new Set()
+  let count = 0
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const key = `${c},${r}`
+    if (seen.has(key) || grid[r][c] !== ch) continue
+    count += 1
+    const stack = [[c, r]]
+    seen.add(key)
+    while (stack.length) {
+      const [x, y] = stack.pop()
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dc && !dr) continue
+        const xx = x + dc
+        const yy = y + dr
+        if (xx < 0 || yy < 0 || xx >= COLS || yy >= ROWS) continue
+        const k = `${xx},${yy}`
+        if (seen.has(k) || grid[yy][xx] !== ch) continue
+        seen.add(k)
+        stack.push([xx, yy])
+      }
+    }
+  }
+  return count
+}
+
+// 下流 sfcCampusGridQuery.ts の findEntrance と同じ定義で、建物の入口到達可能を調べる。
+// 建物の 8 近傍 24 マス以内に、スポーンから 4 近傍で歩いて行けるマス（3x3 が空いた中心）があること。
+const ENTRANCE_SEARCH_RADIUS = 24
+
+function entranceFailures(grid, spawn, buildings) {
+  const blocked = (ch) => ch === '#' || ch === '~' || ch === ' ' || BUILDING_CH.has(ch)
+  const clearanceAt = (c, r) => {
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const nc = c + dc
+      const nr = r + dr
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) return false
+      if (blocked(grid[nr][nc])) return false
+    }
+    return true
+  }
+  let start = -1
+  let bestD = Infinity
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (!clearanceAt(c, r)) continue
+    const d = Math.hypot(c - spawn.col, r - spawn.row)
+    if (d < bestD) { bestD = d; start = r * COLS + c }
+  }
+  if (start < 0) return ['歩けるマスが一つもない']
+  const reach = new Uint8Array(COLS * ROWS)
+  const queue = [start]
+  reach[start] = 1
+  for (let h = 0; h < queue.length; h++) {
+    const i = queue[h]
+    const c = i % COLS
+    const r = Math.floor(i / COLS)
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc
+      const nr = r + dr
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue
+      const j = nr * COLS + nc
+      if (reach[j] || !clearanceAt(nc, nr)) continue
+      reach[j] = 1
+      queue.push(j)
+    }
+  }
+  const dist = new Int32Array(COLS * ROWS).fill(-1)
+  const frontier = []
+  for (let i = 0; i < reach.length; i++) {
+    if (reach[i]) { dist[i] = 0; frontier.push(i) }
+  }
+  for (let h = 0; h < frontier.length; h++) {
+    const i = frontier[h]
+    if (dist[i] >= ENTRANCE_SEARCH_RADIUS) continue
+    const c = i % COLS
+    const r = Math.floor(i / COLS)
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dc && !dr) continue
+      const nc = c + dc
+      const nr = r + dr
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue
+      const j = nr * COLS + nc
+      if (dist[j] >= 0) continue
+      dist[j] = dist[i] + 1
+      frontier.push(j)
+    }
+  }
+  const failures = []
+  for (const b of buildings) {
+    let ok = false
+    for (let r = 0; r < ROWS && !ok; r++) for (let c = 0; c < COLS; c++) {
+      if (grid[r][c] === b.ch && dist[r * COLS + c] >= 0) { ok = true; break }
+    }
+    if (!ok) failures.push(`建物 ${b.id}（${b.ch}）の近く ${ENTRANCE_SEARCH_RADIUS} マス以内にスポーンから歩けるマスがない`)
+  }
+  return failures
+}
+
 // 建物の文字ごとの計画面積（マス数）。図形の多数決で文字を決める。
 function plannedBuildingCells(polys, geom, grid) {
   const buildingArea = new Map()
@@ -187,6 +287,14 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   const grid = rows.map((line) => line.split(''))
   const roads = connectedRoadCount(grid)
   check(roads === 1, `道路の連結成分が ${roads} 個（1 のはず）`, failures)
+
+  // Task 1 の回帰: 中央密集の異字接触・近接割付で建物が削られると同字の成分が増える。
+  // 値は修正後の実測（C:3 E:3 I:2 J:3 R:3）を上限にする。改善は妨げない。
+  const idOfCh = Object.fromEntries(BUILDING_TABLE.map((b) => [b.ch, b.id]))
+  for (const [ch, limit] of Object.entries({ C: 3, E: 3, I: 2, J: 3, R: 3 })) {
+    const pieces = buildingComponentCount(grid, ch)
+    check(pieces <= limit, `建物 ${idOfCh[ch]}（${ch}）の分裂数が ${pieces}（${limit} 以下のはず）`, failures)
+  }
 
   const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]))
   markers.forEach((m, k) => {
@@ -231,6 +339,11 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   check(cells.namiki && grid[cells.namiki.row][cells.namiki.col] === '=', '並木道が道路マスにない', failures)
   check(cells.kamoike && grid[cells.kamoike.row][cells.kamoike.col] === '~', '鴨池が池マスにない', failures)
   check(cells.spawn && grid[cells.spawn.row][cells.spawn.col] === '=', 'スポーンが道路マスにない', failures)
+
+  // Task 1 の回帰: 全建物の入口到達可能。下流 findEntrance と同じ定義で調べる。
+  if (cells.spawn) {
+    for (const failure of entranceFailures(grid, cells.spawn, buildings)) failures.push(failure)
+  }
 
   let borderOk = true
   for (let c = 0; c < COLS; c += 1) {

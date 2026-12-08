@@ -144,7 +144,7 @@ describe('buildGrid', () => {
     expect(at(rows, 50, 50)).toBe('=');
   });
 
-  it('接している建物片は一つの建物として、一番近いマーカーの id になる', () => {
+  it('接している建物片も図形ごとに一番近いマーカーの id になる', () => {
     const { rows } = build([
       LAND,
       rect(BUILDING, 40, 40, 60, 60),
@@ -155,7 +155,7 @@ describe('buildGrid', () => {
       markerIds: ['alpha', 'omega'],
     });
     expect(at(rows, 50, 50)).toBe('A');
-    expect(at(rows, 70, 50)).toBe('A');
+    expect(at(rows, 70, 50)).toBe('W');
     expect(at(rows, 210, 110)).toBe('=');
   });
 
@@ -181,6 +181,31 @@ describe('buildGrid', () => {
     });
     expect(at(rows, 100.5, 100.5)).toBe('=');
     expect(rows.join('')).not.toContain('A');
+  });
+
+  it('keeps two diagonally touching different buildings instead of turning one into a road', () => {
+    const polys = [LAND, rect(BUILDING, 10, 10, 20, 20), rect(BUILDING, 20, 20, 30, 30), rect(ROAD, 0, 0, 292, 2)];
+    const grid = build(polys, {
+      markers: [{ index: 0, cx: 12, cy: 12 }, { index: 1, cx: 28, cy: 28 }],
+      markerIds: ['epsilon', 'kappa'],
+    });
+    const flat = grid.rows.join('');
+    expect(flat.includes('E') || flat.includes('K')).toBe(true);
+    const count = (ch) => [...flat].filter((c) => c === ch).length;
+    expect(count('E')).toBe(100);
+    expect(count('K')).toBe(100);
+  });
+
+  it('assigns each close figure to its nearest marker instead of merging them', () => {
+    const polys = [LAND, rect(BUILDING, 10, 10, 20, 20), rect(BUILDING, 21, 10, 31, 20), rect(ROAD, 0, 0, 292, 2)];
+    const grid = build(polys, {
+      markers: [{ index: 0, cx: 5, cy: 15 }, { index: 1, cx: 36, cy: 15 }],
+      markerIds: ['epsilon', 'kappa'],
+    });
+    expect(grid.rows.length).toBe(210);
+    const flat = grid.rows.join('');
+    expect(flat.includes('E')).toBe(true);
+    expect(flat.includes('K')).toBe(true);
   });
 
   it('異なる建物の文字は 8 近傍で接しない', () => {
