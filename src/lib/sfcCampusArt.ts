@@ -567,66 +567,13 @@ function drawTrees(ctx: Ctx, rng: Rng): void {
   ctx.restore()
 }
 
-// 並木道の看板の周囲で、道から1マス空けた草地のマス（ベンチや街灯の候補）。
-function roadsideGrass(): Array<{ col: number; row: number }> {
-  const out: Array<{ col: number; row: number }> = []
-  const cc = CAMPUS_NAMIKI_CELL.col
-  const cr = CAMPUS_NAMIKI_CELL.row
-  for (let row = cr - 14; row <= cr + 14; row += 1) {
-    for (let col = cc - 14; col <= cc + 14; col += 1) {
-      if (cellAt(col, row) !== '.') continue
-      let nearBuilding = false
-      for (let dr = -1; dr <= 1 && !nearBuilding; dr += 1) {
-        for (let dc = -1; dc <= 1 && !nearBuilding; dc += 1) {
-          if (isBuildingChar(cellAt(col + dc, row + dr))) nearBuilding = true
-        }
-      }
-      if (nearBuilding) continue
-      const beside = DIR4.some(([dc, dr]) => isRoadCell(cellAt(col + 2 * dc, row + 2 * dr)) && cellAt(col + dc, row + dr) === '.')
-      if (beside) out.push({ col, row })
-    }
-  }
-  return out
-}
-
-// 7. 装飾: 花・低木・ベンチ・街灯・落ち葉。すべてグリッドで判定し、道・建物・池の上には置かない。
+// 7. 装飾: 落ち葉。すべてグリッドで判定し、道・建物・池の上には置かない。
+// 花・低木・ベンチ・街灯はPDFにないため描かない。
 function drawProps(ctx: Ctx, rng: Rng): void {
   ctx.save()
   const width = CAMPUS_LAYOUT.width
   const height = CAMPUS_LAYOUT.height
   // (装飾の花・低木は削除)
-  const roadside = roadsideGrass()
-  for (let i = 0; i < 8 && roadside.length > 0; i += 1) {
-    const cell = roadside[Math.floor(((i + 0.5) / 8) * roadside.length)]
-    const x = cell.col * CAMPUS_CELL + CAMPUS_CELL / 2
-    const y = cell.row * CAMPUS_CELL + CAMPUS_CELL / 2
-    ctx.globalAlpha = 1
-    ctx.fillStyle = CAMPUS_PALETTE.shadow
-    ctx.fillRect(x - 9, y - 2, 18, 2)
-    ctx.fillStyle = CAMPUS_PALETTE.trunk
-    ctx.fillRect(x - 9, y - 4, 18, 5)
-    ctx.fillRect(x - 8, y - 10, 16, 5)
-    ctx.fillStyle = CAMPUS_PALETTE.stoneDark
-    ctx.fillRect(x - 7, y + 2, 3, 3)
-    ctx.fillRect(x + 4, y + 2, 3, 3)
-  }
-  for (let i = 0; i < 10 && roadside.length > 0; i += 1) {
-    const cell = roadside[Math.floor(((i + 0.5) / 10) * roadside.length)]
-    const x = cell.col * CAMPUS_CELL + CAMPUS_CELL / 2
-    const y = cell.row * CAMPUS_CELL + CAMPUS_CELL / 2
-    ctx.globalAlpha = 0.25
-    ctx.fillStyle = '#f3d27a'
-    ctx.beginPath()
-    ctx.arc(x, y - 17, 4, 0, TAU)
-    ctx.fill()
-    ctx.globalAlpha = 1
-    ctx.fillStyle = CAMPUS_PALETTE.stoneDark
-    ctx.fillRect(x - 2, y - 2, 4, 8)
-    ctx.fillStyle = CAMPUS_PALETTE.trunk
-    ctx.fillRect(x - 1, y - 16, 2, 14)
-    ctx.fillStyle = CAMPUS_PALETTE.flowerYellow
-    ctx.fillRect(x - 2, y - 18, 4, 3)
-  }
   let leaves = 0
   for (let attempt = 0; attempt < 240 * 20 && leaves < 240; attempt += 1) {
     const x = Math.floor(rng() * width)

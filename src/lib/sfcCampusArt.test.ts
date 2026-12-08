@@ -74,6 +74,13 @@ describe('drawCampusBase', () => {
   });
 
   // 装飾の花・低木は fad0a09 で意図的に削除済み。花のテストは不要になった。
+
+  it('does not draw roadside benches or lamps', () => {
+    const ctx = recorder()
+    drawCampusBase(ctx)
+    const benches = ctx.__ops.filter((op) => op[0] === 'fillRect' && op[4] === 18 && op[5] === 5)
+    expect(benches.length).toBe(0)
+  })
 })
 
 describe('placeTrees', () => {
