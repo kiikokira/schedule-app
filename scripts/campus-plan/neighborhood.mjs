@@ -1,6 +1,6 @@
 // キャンパス東〜南東の陸地・湘南慶育病院・私道をグリッドに加える純粋関数。
 // 座標はすべて 300×210 のマス座標。外周1マスは多角形の外なので変わらない。
-import { COLS, ROWS } from './campus-plan.mjs';
+import { BUILDING_TABLE, COLS, ROWS } from './campus-plan.mjs';
 
 export const HOSPITAL = { ch: '1', id: 'hospital', name: '湘南慶育病院' };
 export const ADDED_BUILDING_IDS = ['hospital'];
@@ -44,6 +44,8 @@ const hospitalPolygon = HOSPITAL_POLYGON.map(([x, y]) => [
   HOSPITAL_BOX.row + y * HOSPITAL_BOX.h,
 ]);
 
+const BUILDING_CHARS = new Set(BUILDING_TABLE.map((b) => b.ch));
+
 const paintPolygon = (grid, polygon, applies, ch) => {
   let painted = 0;
   for (let r = 0; r < ROWS; r += 1) {
@@ -63,10 +65,11 @@ export function applyNeighborhood(rows) {
 
   const addedLand = paintPolygon(grid, LAND_EXTENSION, (ch) => ch === ' ', '.');
   paintPolygon(grid, HOSPITAL_CLEARING, (ch) => ch === '.', ':');
+  // 建物維持を最優先し、病院の多角形が既存の建物に重なっても建物を残す。
   const hospitalCells = paintPolygon(
     grid,
     hospitalPolygon,
-    (ch) => ch !== ' ' && ch !== '=' && ch !== '~',
+    (ch) => ch !== ' ' && ch !== '=' && ch !== '~' && !BUILDING_CHARS.has(ch),
     HOSPITAL.ch,
   );
 

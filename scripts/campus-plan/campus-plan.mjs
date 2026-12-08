@@ -418,6 +418,20 @@ function connectRoads(g) {
   }
 }
 
+// テニス `:` と Z/J/R の間に 1 マスの `.`/`=` 緩衝を確保する。建物は削らない。
+// `:` 側の付け替えで緩衝を作る。buildGrid の最後に 1 回だけ走らせ、建物配置・道路整形の後に緩衝が潰れないようにする。
+const TENNIS_BUFFER_BUILDINGS = new Set(['Z', 'J', 'R']);
+function ensureTennisBuffer(g) {
+  const edge = [];
+  for (let i = 0; i < g.length; i++) {
+    if (g[i] !== ':') continue;
+    let near = false;
+    forEachNeighbour8(i, (j) => { if (TENNIS_BUFFER_BUILDINGS.has(g[j])) near = true; });
+    if (near) edge.push(i);
+  }
+  for (const i of edge) g[i] = '.';
+}
+
 // 道路は 1〜2 マス幅のままだと人が通れないため、元の道路に 8 近傍で接する芝・グラウンドを 1 回だけ道路にする。
 // 建物に接するマスは対象外にする。建物の翼や隙間の `.`/`:` を道路化すると建物が欠けるため。
 // 建物・池・外・森は対象外のまま。
@@ -476,6 +490,7 @@ export function buildGrid({ polys, markers, markerIds: ids, islandPolygon: islan
   settleBuildings(g);
   connectRoads(g);
   widenRoads(g);
+  ensureTennisBuffer(g);
 
   const rowsOf = () => {
     const rows = [];

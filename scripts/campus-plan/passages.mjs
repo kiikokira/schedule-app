@@ -104,9 +104,11 @@ export function reachableMask(rows, buildingChars, spawn) {
 // 歩けない道路を芝（.）に戻す。
 // 1. 歩けるがスポーンから行けない道路を芝にする。
 // 2. スポーンに最も近い道路を起点に、8 近傍の道路の連結成分を作り、成分外の道路を芝にする。
-export function pruneRoads(rows, { spawn, buildingChars }) {
+// keepRoad(c, r) が真のマス（病院私道など）はどちらの段階でも刈らない。
+export function pruneRoads(rows, { spawn, buildingChars, keepRoad }) {
   const grid = gridOf(rows, buildingChars);
   const { cols, height, g, inside } = grid;
+  const keep = keepRoad ?? (() => false);
   if (nearestRoadOf(grid, spawn) < 0) throw new Error('道路の起点になるマスがない');
 
   const w = walkableOf(grid);
@@ -114,6 +116,9 @@ export function pruneRoads(rows, { spawn, buildingChars }) {
   let pruned = 0;
   for (let i = 0; i < g.length; i++) {
     if (!w[i] || reach[i] || g[i] !== '=') continue;
+    const c = i % cols;
+    const r = Math.floor(i / cols);
+    if (keep(c, r)) continue;
     g[i] = '.';
     pruned++;
   }
@@ -136,6 +141,9 @@ export function pruneRoads(rows, { spawn, buildingChars }) {
   }
   for (let i = 0; i < g.length; i++) {
     if (g[i] !== '=' || component[i]) continue;
+    const c = i % cols;
+    const r = Math.floor(i / cols);
+    if (keep(c, r)) continue;
     g[i] = '.';
     pruned++;
   }

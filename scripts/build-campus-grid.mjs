@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPagePolygons } from './campus-plan/pdf-vector.mjs'
 import { pruneRoads } from './campus-plan/passages.mjs'
-import { ADDED_BUILDING_IDS, applyNeighborhood } from './campus-plan/neighborhood.mjs'
+import { ADDED_BUILDING_IDS, HOSPITAL_DRIVEWAY, applyNeighborhood } from './campus-plan/neighborhood.mjs'
 import {
   ANCHORS,
   BUILDING_TABLE,
@@ -296,6 +296,31 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
     check(pieces <= limit, `建物 ${idOfCh[ch]}（${ch}）の分裂数が ${pieces}（${limit} 以下のはず）`, failures)
   }
 
+  // Task 2 の回帰: テニス `:` と Z/J/R の間に 1 マスの緩衝。建物拡張で潰れていないこと。
+  let tennisTouch = 0
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const ch = grid[r][c]
+    if (ch !== 'Z' && ch !== 'J' && ch !== 'R') continue
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dc && !dr) continue
+      const nc = c + dc
+      const nr = r + dr
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue
+      if (grid[nr][nc] === ':') { tennisTouch += 1; break }
+    }
+  }
+  check(tennisTouch === 0, `テニスと Z/J/R が ${tennisTouch} マス接している（1 マス緩衝のはず）`, failures)
+
+  // Task 2 の回帰: 病院私道（列 231〜233・行 166〜191）は刈られず道路のまま。
+  let drivewayRoad = 0
+  for (let r = HOSPITAL_DRIVEWAY.row0; r <= HOSPITAL_DRIVEWAY.row1; r++) {
+    for (let c = HOSPITAL_DRIVEWAY.col0; c <= HOSPITAL_DRIVEWAY.col1; c++) {
+      if (grid[r][c] === '=') drivewayRoad += 1
+    }
+  }
+  const drivewayCells = (HOSPITAL_DRIVEWAY.col1 - HOSPITAL_DRIVEWAY.col0 + 1) * (HOSPITAL_DRIVEWAY.row1 - HOSPITAL_DRIVEWAY.row0 + 1)
+  check(drivewayRoad === drivewayCells, `病院私道が ${drivewayRoad} マス（${drivewayCells} のはず）`, failures)
+
   const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]))
   markers.forEach((m, k) => {
     const id = ids[k]
@@ -433,7 +458,8 @@ function main() {
   console.log(`陸地 ${neighborhood.addedLand} マスを追加、湘南慶育病院 ${neighborhood.hospitalCells} マスを配置した`)
   const geom = gridGeometry(polys)
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
-  const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars })
+  const isDriveway = (c, r) => c >= HOSPITAL_DRIVEWAY.col0 && c <= HOSPITAL_DRIVEWAY.col1 && r >= HOSPITAL_DRIVEWAY.row0 && r <= HOSPITAL_DRIVEWAY.row1
+  const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars, keepRoad: isDriveway })
   grid.rows = pruned.rows
   console.log(`歩けない道路 ${pruned.pruned} マスを芝に戻した`)
   grid.buildings = buildingsPresent(grid.rows)

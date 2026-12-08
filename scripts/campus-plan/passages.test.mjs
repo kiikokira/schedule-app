@@ -70,4 +70,37 @@ describe('pruneRoads', () => {
     const rows = Array.from({ length: 6 }, () => '......');
     expect(() => pruneRoads(rows, { spawn: { col: 1, row: 1 }, buildingChars: BUILDINGS })).toThrow();
   });
+
+  it('keeps the northeast hospital driveway walkable from spawn', () => {
+    const rows = ['===', '===', '==='];
+    expect(walkableMask(rows, new Set()).length).toBe(9);
+    // 3 マス幅の私道だけが離れている synthetic な島。保護なしでは刈られ、keepRoad で残る。
+    const land = [
+      '..........',
+      '..===.....',
+      '..===.....',
+      '..===.....',
+      '..........',
+      '..........',
+      '.......==.',
+      '.......==.',
+    ];
+    const spawn = { col: 7, row: 6 };
+    const keepRoad = (c, r) => c >= 2 && c <= 4 && r >= 1 && r <= 3;
+    const unprotected = pruneRoads(land, { spawn, buildingChars: BUILDINGS });
+    expect(unprotected.rows[2][3]).toBe('.');
+    const kept = pruneRoads(land, { spawn, buildingChars: BUILDINGS, keepRoad });
+    expect(kept.rows[1].slice(2, 5)).toBe('===');
+    expect(kept.rows[2].slice(2, 5)).toBe('===');
+    expect(kept.rows[3].slice(2, 5)).toBe('===');
+    const mask = walkableMask(kept.rows, BUILDINGS);
+    const reach = reachableMask(kept.rows, BUILDINGS, spawn);
+    for (let r = 1; r <= 3; r += 1) {
+      for (let c = 2; c <= 4; c += 1) {
+        const i = r * 10 + c;
+        expect(mask[i]).toBe(1);
+        expect(reach[i]).toBe(1);
+      }
+    }
+  });
 });
