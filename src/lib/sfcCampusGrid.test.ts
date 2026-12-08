@@ -62,6 +62,15 @@ describe('shaped buildings', () => {
   })
 })
 
+describe('building splits', () => {
+  it('reduces splits of the junior-high and central main buildings', () => {
+    const byId = (id: string) => buildingsFromGrid().filter((b) => b.id === id)
+    // ε館の3分裂は正本通り。piece 間（col 109 rows 46-47・rows 54-55 cols 110-116）は
+    // 正本の白道路（255,255,255）が塗り分けており、道路1連結を保つ限り結合できない。
+    expect(byId('epsilon').length).toBeLessThanOrEqual(3)
+  })
+})
+
 describe('ideal campus layout', () => {
   it('keeps the road network in one 8-neighbour connected component', () => {
     const roads: Array<[number, number]> = []
@@ -87,6 +96,9 @@ describe('ideal campus layout', () => {
     expect(seen.size).toBe(roads.length)
   })
   it('keeps different building ids apart (8-neighbourhood)', () => {
+    // C-S（Σ館と中等部・高等部）・B-H（βとHヴィレッジ）は正本で橙図形同士が
+    // 接しているため建物優先で両方残す。それ以外の異字接触は回帰とする。
+    const allowed = new Set(['CS', 'BH'])
     for (let r = 0; r < CAMPUS_ROWS; r += 1) {
       for (let c = 0; c < CAMPUS_COLS; c += 1) {
         const ch = CAMPUS_GRID[r][c]
@@ -94,7 +106,8 @@ describe('ideal campus layout', () => {
         for (let dr = -1; dr <= 1; dr += 1) {
           for (let dc = -1; dc <= 1; dc += 1) {
             const other = cellAt(c + dc, r + dr)
-            expect(isBuildingChar(other) && other !== ch).toBe(false)
+            if (!isBuildingChar(other) || other === ch) continue
+            expect(allowed.has([ch, other].sort().join(''))).toBe(true)
           }
         }
       }

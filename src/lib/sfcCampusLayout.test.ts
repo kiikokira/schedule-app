@@ -34,6 +34,8 @@ describe('CAMPUS_LAYOUT', () => {
       expect(b.y + b.h).toBeLessThanOrEqual(CAMPUS_LAYOUT.height)
     }
     // 建物は非矩形のことがあるので、外接矩形ではなく実際のマスで隣接を見る。
+    // C-S・B-H は正本で橙図形同士が接しているため許す（sfcCampusGrid.test.ts と同じ）。
+    const allowed = new Set(['CS', 'BH'])
     for (const b of CAMPUS_LAYOUT.buildings) {
       for (const span of b.rows) {
         for (let c = span.col0; c <= span.col1; c += 1) {
@@ -42,7 +44,8 @@ describe('CAMPUS_LAYOUT', () => {
           for (let dr = -1; dr <= 1; dr += 1) {
             for (let dc = -1; dc <= 1; dc += 1) {
               const ch = cellAt(c + dc, span.row + dr)
-              expect(isBuildingChar(ch) && ch !== self).toBe(false)
+              if (!isBuildingChar(ch) || ch === self) continue
+              expect(allowed.has([self, ch].sort().join(''))).toBe(true)
             }
           }
         }
