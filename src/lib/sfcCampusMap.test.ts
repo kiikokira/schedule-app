@@ -47,6 +47,10 @@ describe('SFC campus map', () => {
     const h = HOTSPOTS.find((s) => s.id === 'innovation')!
     expect(isRoadCell(cellAtPoint(h.x, h.y))).toBe(true)
   })
+  it('keeps the dormitory hotspot reachable at its new site', () => {
+    const hotspot = HOTSPOTS.find((h) => h.id === 'dormitory')!
+    expect(Math.hypot(hotspot.x - 58 * 8, hotspot.y - 84 * 8)).toBeGreaterThan(50 * 8)
+  })
   it('gives the dormitory hotspot no location in its text', () => {
     const h = HOTSPOTS.find((s) => s.id === 'dormitory')!
     expect(h.text).toBe('国際学生寮。留学生と日本人学生が暮らす寮。')
