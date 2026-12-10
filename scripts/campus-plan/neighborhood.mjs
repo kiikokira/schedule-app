@@ -32,7 +32,7 @@ export const HOSPITAL_DRIVEWAY = { col0: 231, col1: 233, row0: 166, row1: 191 };
 
 // 移設後の寮。公式案内図（北門脇「湘南藤沢国際学生寮」）と衛星写真を根拠に、
 // 北門の東・病院私道の西・病院広場の南の芝生に置く。cols 220-230 rows 175-184。
-export const DORM_RECT = { col0: 220, col1: 230, row0: 175, row1: 184 };
+export const DORM_RECT = { col0: 220, col1: 230, row0: 175, row1: 184 }; // col1: 230 は病院私道（col0: 231）に直接接する。両側とも広げないこと。
 
 // 多角形の頂点配列をそのまま受け取るレイキャスト（偶数奇数規則）。
 const inside = (polygon, x, y) => {

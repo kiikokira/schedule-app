@@ -45,7 +45,7 @@ describe('campus grid', () => {
     CAMPUS_GRID.forEach((line, r) => {
       for (let c = 0; c < line.length; c += 1) if (line[c] === 'Q') cells.push([c, r])
     })
-    expect(cells.length).toBeGreaterThan(0)
+    expect(cells.length).toBe(110)
     for (const [c, r] of cells) {
       expect(c).toBeGreaterThanOrEqual(190)
       expect(c).toBeLessThanOrEqual(230)

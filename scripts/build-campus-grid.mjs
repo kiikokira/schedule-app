@@ -459,6 +459,9 @@ function main() {
   const neighborhood = applyNeighborhood(grid.rows)
   grid.rows = neighborhood.rows
   console.log(`陸地 ${neighborhood.addedLand} マスを追加、湘南慶育病院 ${neighborhood.hospitalCells} マス・寮 ${neighborhood.dormCells} マスを配置した`)
+  if (neighborhood.dormCells !== 110) {
+    throw new Error(`寮が ${neighborhood.dormCells} マス（110 のはず：DORM_RECT 全面が芝のはず）`)
+  }
   const geom = gridGeometry(polys)
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
   const isDriveway = (c, r) => c >= HOSPITAL_DRIVEWAY.col0 && c <= HOSPITAL_DRIVEWAY.col1 && r >= HOSPITAL_DRIVEWAY.row0 && r <= HOSPITAL_DRIVEWAY.row1

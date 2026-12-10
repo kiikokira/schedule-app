@@ -47,7 +47,7 @@ describe('SFC campus map', () => {
     const h = HOTSPOTS.find((s) => s.id === 'innovation')!
     expect(isRoadCell(cellAtPoint(h.x, h.y))).toBe(true)
   })
-  it('keeps the dormitory hotspot reachable at its new site', () => {
+  it('moved the dormitory hotspot away from its old site', () => {
     const hotspot = HOTSPOTS.find((h) => h.id === 'dormitory')!
     expect(Math.hypot(hotspot.x - 58 * 8, hotspot.y - 84 * 8)).toBeGreaterThan(50 * 8)
   })
