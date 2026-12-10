@@ -112,4 +112,37 @@ describe('applyNeighborhood', () => {
     expect(out[157][229]).toBe('A');
     expect(hospitalCells).toBe(133);
   });
+
+  it('relocates the dormitory away from the junior-high ground', () => {
+    const rows = sea();
+    put(rows, 58, 80, 'Q');
+    put(rows, 60, 90, 'Q');
+    const { rows: out } = applyNeighborhood(rows);
+    const oldSite = out.slice(65, 101).map((line) => line.slice(45, 71)).join('');
+    expect(oldSite).not.toContain('Q');
+    expect(out[80][58]).toBe('.');
+  });
+
+  it('puts the relocated dormitory on grass by the North Gate', () => {
+    const { rows: out, dormCells } = applyNeighborhood(sea());
+    expect(dormCells).toBeGreaterThan(0);
+    expect(dormCells).toBe(110);
+    for (let r = 175; r <= 184; r += 1) {
+      for (let c = 220; c <= 230; c += 1) {
+        expect(out[r][c]).toBe('Q');
+      }
+    }
+  });
+
+  it('never paints the relocated dormitory over roads, water, or buildings', () => {
+    const rows = sea();
+    put(rows, 225, 180, '=');
+    put(rows, 226, 180, '1');
+    put(rows, 227, 180, 'A');
+    const { rows: out, dormCells } = applyNeighborhood(rows);
+    expect(out[180][225]).toBe('=');
+    expect(out[180][226]).toBe('1');
+    expect(out[180][227]).toBe('A');
+    expect(dormCells).toBe(107);
+  });
 });

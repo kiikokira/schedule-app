@@ -324,6 +324,9 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]))
   markers.forEach((m, k) => {
     const id = ids[k]
+    // 寮の番号マーカーは PDF の誤った旧位置（中高グラウンド東）を指すため除外。
+    // 寮は公式案内図と衛星写真を根拠に北門へ移設した。
+    if (id === 'dormitory') return
     const c = geom.colOf(m.cx)
     const r = geom.rowOf(m.cy)
     check(
@@ -455,7 +458,7 @@ function main() {
   const grid = buildGrid({ polys, mediaBox, markers, markerIds: ids, islandPolygon, anchors: ANCHORS })
   const neighborhood = applyNeighborhood(grid.rows)
   grid.rows = neighborhood.rows
-  console.log(`陸地 ${neighborhood.addedLand} マスを追加、湘南慶育病院 ${neighborhood.hospitalCells} マスを配置した`)
+  console.log(`陸地 ${neighborhood.addedLand} マスを追加、湘南慶育病院 ${neighborhood.hospitalCells} マス・寮 ${neighborhood.dormCells} マスを配置した`)
   const geom = gridGeometry(polys)
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
   const isDriveway = (c, r) => c >= HOSPITAL_DRIVEWAY.col0 && c <= HOSPITAL_DRIVEWAY.col1 && r >= HOSPITAL_DRIVEWAY.row0 && r <= HOSPITAL_DRIVEWAY.row1

@@ -40,6 +40,19 @@ describe('campus grid', () => {
       (hospital!.c1 - hospital!.c0 + 1) * (hospital!.r1 - hospital!.r0 + 1),
     )
   })
+  it('puts the dormitory by the North Gate inside its zone', () => {
+    const cells: Array<[number, number]> = []
+    CAMPUS_GRID.forEach((line, r) => {
+      for (let c = 0; c < line.length; c += 1) if (line[c] === 'Q') cells.push([c, r])
+    })
+    expect(cells.length).toBeGreaterThan(0)
+    for (const [c, r] of cells) {
+      expect(c).toBeGreaterThanOrEqual(190)
+      expect(c).toBeLessThanOrEqual(230)
+      expect(r).toBeGreaterThanOrEqual(160)
+      expect(r).toBeLessThanOrEqual(190)
+    }
+  })
 })
 
 describe('shaped buildings', () => {

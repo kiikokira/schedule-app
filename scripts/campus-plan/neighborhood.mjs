@@ -3,7 +3,9 @@
 import { BUILDING_TABLE, COLS, ROWS } from './campus-plan.mjs';
 
 export const HOSPITAL = { ch: '1', id: 'hospital', name: '湘南慶育病院' };
-export const ADDED_BUILDING_IDS = ['hospital'];
+// 寮は北門へ移設したため PDF 由来ではなくなり、面積比チェックの対象外。
+// PDF の橙図形と番号マーカーは誤った旧位置（中高グラウンド東）を指す。
+export const ADDED_BUILDING_IDS = ['hospital', 'dormitory'];
 
 // 16点の陸地。図面の空白（海）を埋めて看護医療学部の丘とつなげる。
 export const LAND_EXTENSION = [
@@ -27,6 +29,10 @@ export const HOSPITAL_POLYGON = [
 export const HOSPITAL_BOX = { col: 220, row: 150, w: 19, h: 15 };
 
 export const HOSPITAL_DRIVEWAY = { col0: 231, col1: 233, row0: 166, row1: 191 };
+
+// 移設後の寮。公式案内図（北門脇「湘南藤沢国際学生寮」）と衛星写真を根拠に、
+// 北門の東・病院私道の西・病院広場の南の芝生に置く。cols 220-230 rows 175-184。
+export const DORM_RECT = { col0: 220, col1: 230, row0: 175, row1: 184 };
 
 // 多角形の頂点配列をそのまま受け取るレイキャスト（偶数奇数規則）。
 const inside = (polygon, x, y) => {
@@ -63,6 +69,11 @@ const paintPolygon = (grid, polygon, applies, ch) => {
 export function applyNeighborhood(rows) {
   const grid = rows.join('').split('');
 
+  // 寮移設の消去: PDF 由来の Q（中高グラウンド東の誤位置）をすべて芝に戻す。
+  for (let i = 0; i < grid.length; i += 1) {
+    if (grid[i] === 'Q') grid[i] = '.';
+  }
+
   const addedLand = paintPolygon(grid, LAND_EXTENSION, (ch) => ch === ' ', '.');
   paintPolygon(grid, HOSPITAL_CLEARING, (ch) => ch === '.', ':');
   // 建物維持を最優先し、病院の多角形が既存の建物に重なっても建物を残す。
@@ -79,7 +90,18 @@ export function applyNeighborhood(rows) {
     }
   }
 
+  // 寮移設の描画: 芝生だけを Q にする。道路・池・病院・他建物・広場は残す。
+  let dormCells = 0;
+  for (let r = DORM_RECT.row0; r <= DORM_RECT.row1; r += 1) {
+    for (let c = DORM_RECT.col0; c <= DORM_RECT.col1; c += 1) {
+      const i = r * COLS + c;
+      if (grid[i] !== '.') continue;
+      grid[i] = 'Q';
+      dormCells += 1;
+    }
+  }
+
   const out = [];
   for (let r = 0; r < ROWS; r += 1) out.push(grid.slice(r * COLS, (r + 1) * COLS).join(''));
-  return { rows: out, addedLand, hospitalCells };
+  return { rows: out, addedLand, hospitalCells, dormCells };
 }
