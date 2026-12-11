@@ -1,4 +1,6 @@
-// SFCキャンパス図（PDFのベクター図形）を 300×210 のマス目に分類する純粋関数群。
+// SFCキャンパス図を 300×210 のマス目に分類する純粋関数群。
+// 地形（陸地・道路・池・グラウンド）はPDFのベクター図形から分類する。
+// 建物は BUILDING_POLYGONS（Googleマップ＋公式案内図JPGからの転記）からのみ描く。
 // ファイルは読まない。入力は readPagePolygons の polys と、その mediaBox 以外の値だけ。
 
 export const COLS = 300;
@@ -42,6 +44,38 @@ export const BUILDING_TABLE = [
   { id: 'hospital', ch: '1', name: '湘南慶育病院' },
 ];
 
+// 建物フットプリントの正規化ポリゴン表。Googleマップ＋公式案内図JPGからの転記。
+// points は box 内の正規化座標（HOSPITAL_POLYGON方式）。Task 2が検証・再生成で使う。
+export const BUILDING_POLYGONS = {
+  'alpha': { box: { col: 121, row: 90, w: 14, h: 11 }, points: [[0.0714,0],[0.4286,0],[0.8571,0.0909],[1,0.1818],[1,0.5455],[0.9286,0.6364],[0.8571,0.7273],[0.8571,1],[0.5714,1],[0.5,0.9091],[0.3571,0.8182],[0,0.6364],[0,0.2727],[0.0714,0.1818]] },
+  'omega': { box: { col: 100, row: 86, w: 14, h: 9 }, points: [[0.1429,0],[0.7143,0],[1,0.3333],[1,0.6667],[0.9286,0.7778],[0.9286,0.8889],[0.7857,0.8889],[0.7857,1],[0.2143,1],[0.2143,0.8889],[0,0.6667],[0,0.3333]] },
+  'mu': { box: { col: 110, row: 72, w: 13, h: 10 }, points: [[0.1538,0],[0.3077,0],[0.6154,0.1],[0.9231,0.2],[1,0.3],[1,0.5],[0.9231,0.6],[0.7692,0.8],[0.7692,1],[0.3846,1],[0.3846,0.9],[0,0.8],[0.0769,0.5],[0.0769,0.3],[0.1538,0.2]] },
+  'kappa': { box: { col: 100, row: 53, w: 6, h: 8 }, points: [[0.1667,0],[0.8333,0],[1,0.25],[1,0.375],[0.8333,0.375],[0.8333,1],[0.1667,1],[0.1667,0.875],[0,0.875],[0,0.25]] },
+  'epsilon': { box: { col: 101, row: 45, w: 17, h: 15 }, points: [[0,0],[1,0],[1,0.4667],[0.9412,0.4667],[0.9412,1],[0.5294,1],[0.5294,0.4667],[0.1765,0.4667],[0.1765,0.4],[0,0.4]] },
+  'iota': { box: { col: 121, row: 51, w: 18, h: 14 }, points: [[0.1111,0],[1,0],[1,0.5],[0.3333,0.5],[0.3333,1],[0,1],[0,0.5714],[0.1111,0.5714]] },
+  'omicron': { box: { col: 131, row: 60, w: 7, h: 8 }, points: [[0,0],[1,0],[1,1],[0,1]] },
+  'tau': { box: { col: 144, row: 33, w: 12, h: 10 }, points: [[0.1667,0],[0.8333,0],[1,0.2],[1,0.6],[0.8333,0.8],[0.75,0.9],[0.75,1],[0.4167,1],[0.4167,0.9],[0.25,0.7],[0,0.7],[0,0.5],[0.0833,0.2]] },
+  'psi': { box: { col: 171, row: 25, w: 4, h: 12 }, points: [[0.5,0],[1,0],[0.5,1],[0,1]] },
+  'phi': { box: { col: 168, row: 40, w: 4, h: 12 }, points: [[0.5,0],[1,0],[0.5,1],[0,1]] },
+  'gamma': { box: { col: 177, row: 62, w: 13, h: 17 }, points: [[0.2308,0],[0.5385,0],[0.8462,0.0588],[1,0.1176],[1,0.6471],[0.7692,0.7647],[0.6154,0.8824],[0.6154,1],[0.3077,1],[0.3077,0.9412],[0.0769,0.8235],[0,0.7059],[0,0.2353],[0.0769,0.1176]] },
+  'lambda': { box: { col: 142, row: 58, w: 8, h: 17 }, points: [[0.25,0],[1,0],[1,0.4118],[0.875,0.4118],[0.875,1],[0,1],[0,0.6471],[0.25,0.6471],[0.25,0.4118]] },
+  'theta': { box: { col: 125, row: 75, w: 22, h: 17 }, points: [[0.0455,0],[0.2727,0],[0.2727,0.1176],[1,0.1176],[1,0.4706],[0.9545,0.4706],[0.9545,0.8824],[0.9091,0.8824],[0.9091,1],[0.6818,1],[0.6818,0.8824],[0.5909,0.8824],[0.5909,0.5882],[0.1818,0.5882],[0.1818,0.5294],[0,0.5294],[0,0.4706],[0,0.1176],[0.0455,0.1176]] },
+  'delta': { box: { col: 104, row: 28, w: 30, h: 7 }, points: [[0.0667,0],[0.2,0],[0.2,0.1429],[0.5,0.1429],[0.5,0.2857],[1,0.2857],[1,1],[0.7333,1],[0.7333,0.7143],[0,0.7143],[0,0.4286],[0.0667,0.4286]] },
+  'sigma-cafeteria': { box: { col: 49, row: 22, w: 47, h: 31 }, points: [[0,0],[0.4043,0],[0.4043,0.6774],[1,0.6774],[1,0.9032],[0.8085,0.9032],[0.8085,1],[0.7021,1],[0.7021,0.8387],[0.2128,0.8387],[0.2128,0.6452],[0,0.6452]] },
+  'lounge': { box: { col: 99, row: 78, w: 5, h: 6 }, points: [[0,0],[1,0],[1,1],[0,1]] },
+  'nursing': { box: { col: 256, row: 165, w: 32, h: 22 }, points: [[0.4375,0],[0.5938,0],[0.9688,0.1364],[1,0.2273],[1,0.5],[0.9063,0.5909],[0.9063,0.7273],[0.7188,0.7273],[0.7188,1],[0.5,1],[0.5,0.9545],[0.4688,0.8182],[0.3438,0.8182],[0.3438,0.7273],[0,0.7273],[0,0.5],[0.2188,0.5],[0.2188,0.3636],[0.3125,0.3636],[0.3125,0.1364],[0.4375,0.1364]] },
+  'beta': { box: { col: 161, row: 100, w: 26, h: 30 }, points: [[0.5,0],[1,0],[1,0.2],[0.8462,0.2],[0.8462,0.2333],[0.8462,0.8],[0.7692,0.8],[0.7692,1],[0,1],[0,0.8],[0.5769,0.8],[0.5769,0.2333],[0.5,0.2333]] },
+  'h-village': { box: { col: 161, row: 85, w: 31, h: 19 }, points: [[0,0],[0.1613,0],[0.1613,0.0526],[0.2258,0.0526],[0.2258,0.1053],[0.4194,0.1053],[0.4194,0.1579],[0.5484,0.1579],[0.5484,0.2105],[1,0.2105],[1,0.5263],[0.4839,0.5263],[0.4839,0.7368],[0.4516,0.7368],[0.4516,0.8421],[0.4194,0.8421],[0.4194,1],[0.3226,1],[0.3226,0.8421],[0.2581,0.8421],[0.2581,0.7368],[0.1935,0.7368],[0.1935,0.5789],[0,0.5789],[0,0.2105]] },
+  'junior-high': { box: { col: 17, row: 12, w: 53, h: 42 }, points: [[0.7547,0],[0.7925,0],[0.7925,0.0238],[0.8868,0.0238],[0.8868,0.0476],[1,0.0476],[1,0.2381],[0.5849,0.2381],[0.5849,0.3095],[0.8491,0.3095],[0.8491,0.381],[0.3962,0.381],[0.3962,0.7143],[0.8491,0.7143],[0.8491,0.9286],[0.7547,0.9286],[0.7547,0.9524],[0.8491,0.9524],[0.8491,1],[0.4717,1],[0.4717,0.9524],[0.3774,0.9524],[0.3774,0.9286],[0.3396,0.9286],[0.3396,0.9048],[0.283,0.9048],[0.283,0.881],[0.2264,0.881],[0.2264,0.8571],[0.1698,0.8571],[0.1698,0.8333],[0,0.8333],[0,0.5476],[0.0943,0.5476],[0.0943,0.4524],[0.2264,0.4524],[0.2264,0.381],[0.3208,0.381],[0.3208,0.3095],[0.2642,0.3095],[0.2642,0.2857],[0.3019,0.2857],[0.3019,0.2619],[0.3208,0.2619],[0.3208,0.2381],[0.3585,0.2381],[0.3585,0.2143],[0.3962,0.2143],[0.3962,0.1905],[0.434,0.1905],[0.434,0.1667],[0.4717,0.1667],[0.4717,0.1429],[0.5094,0.1429],[0.5094,0.119],[0.5472,0.119],[0.5472,0.0952],[0.5849,0.0952],[0.5849,0.0714],[0.6226,0.0714],[0.6226,0.0476],[0.6415,0.0476],[0.6415,0.0238],[0.7547,0.0238]] },
+  'dormitory': { box: { col: 220, row: 175, w: 11, h: 10 }, points: [[0,0],[1,0],[1,1],[0,1]] },
+  'zeta': { box: { col: 58, row: 114, w: 9, h: 9 }, points: [[0.4444,0],[0.8889,0],[1,0.3333],[1,0.5556],[0.6667,0.7778],[0.3333,0.8889],[0.3333,1],[0.2222,1],[0.2222,0.8889],[0,0.5556],[0,0.3333],[0.2222,0.1111],[0.4444,0.1111]] },
+  'nu': { box: { col: 76, row: 115, w: 11, h: 4 }, points: [[0,0],[1,0],[1,1],[0,1]] },
+  'seminar': { box: { col: 83, row: 119, w: 9, h: 14 }, points: [[0.5556,0],[0.8889,0],[0.8889,0.2857],[0.7778,0.2857],[0.7778,0.6429],[0.6667,0.6429],[0.6667,1],[0,1],[0,0.6429],[0.5556,0.6429]] },
+  'archery': { box: { col: 7, row: 55, w: 3, h: 3 }, points: [[0,0],[1,0],[1,1],[0,1]] },
+  'security': { box: { col: 151, row: 160, w: 4, h: 4 }, points: [[0.25,0],[0.5,0],[0.75,0.25],[0.75,0.5],[0.5,0.75],[0.5,1],[0.25,1],[0.25,0.75],[0,0.75],[0,0.5],[0.25,0.5],[0.25,0.25]] },
+  'hospital': { box: { col: 220, row: 150, w: 19, h: 15 }, points: [[0.6969,1],[1,0.0914],[0.803,0],[0.7526,0.1896],[0.2424,0.4118],[0.1111,0.3464],[0,0.6209]] },
+};
+
 export const ANCHORS = {
   南門: [149, 534],
   北門: [667, 150],
@@ -79,8 +113,6 @@ const CELL_OF_FILL = {
   '165,218,239': '=',
 };
 const MIN_AREA = 2;
-const MARKER_MAX_DIST = 70;
-const ARCHERY_SEED_MAX_DIST = 20;
 const MIN_BUILDING_CELLS = 3;
 const MIN_ROAD_CELLS = 3;
 const AREA_KINDS = {
@@ -146,20 +178,6 @@ const polyCentroid = (subs) => {
     return [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
   }
   return [cx / total, cy / total];
-};
-
-const distToEdges = (subs, x, y) => {
-  let best = Infinity;
-  for (const s of subs) for (let i = 0; i < s.length; i++) {
-    const [ax, ay] = s[i];
-    const [bx, by] = s[(i + 1) % s.length];
-    const dx = bx - ax;
-    const dy = by - ay;
-    const len2 = dx * dx + dy * dy;
-    const t = len2 ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
-    best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
-  }
-  return best;
 };
 
 const pointInSubs = (subs, x, y) => {
@@ -234,51 +252,55 @@ export function markerIds(markers) {
 
 const charOfId = (id) => BUILDING_TABLE.find((b) => b.id === id).ch;
 
-function assignBuildings(polys, markers, ids, anchors) {
-  const assigned = new Map();
-  const candidates = [];
-  polys.forEach((p, i) => {
-    if (BUILDING_FILLS.includes(keyOf(p.rgb)) && polyArea(p.subs) >= MIN_AREA) candidates.push(i);
-  });
+// 表ポリゴン用のレイキャスト（偶数奇数規則）。pointInSubs と同じ定義。
+const pointInTablePolygon = (poly, x, y) => {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
 
-  for (const [name, id] of [['弓道場', 'archery'], ['警備室', 'security']]) {
-    const seed = anchors[name];
-    if (!seed) continue;
-    let best = -1;
-    let bestArea = Infinity;
-    for (const i of candidates) {
-      if (pointInSubs(polys[i].subs, seed[0], seed[1])) {
-        const a = polyArea(polys[i].subs);
-        if (a < bestArea) { best = i; bestArea = a; }
+// テニスコート（コミット済みグリッド実測の核心 cols 66-89 rows 127-143 に
+// テニス緩衝1マス分の余白を加えた範囲）。ここの `:` は建物にしない。
+const isTennisCourt = (c, r) => c >= 64 && c <= 91 && r >= 125 && r <= 145;
+
+// 病院私道（列 231〜233・行 166〜191）は neighborhood.mjs が後から道路にする。
+// campus-plan 段階では芝生のため、表の建物がかからないよう明示的に除外する。
+const isHospitalDriveway = (c, r) => c >= 231 && c <= 233 && r >= 166 && r <= 191;
+
+// 建物を BUILDING_POLYGONS の表からのみ描く。Task 2が検証・再生成で使う。
+// 地形（芝・グラウンド・舗装）の上には描くが、以下は上書きしない。
+// 池・陸地外・既存建物・病院私道・テニスコート。建物描画は最後に行う
+// （buildGrid では地形の後・道路整形の前に呼び、道路網は建物を避けて繋がる）。
+export function paintBuildingsFromPolygons(grid) {
+  for (const { id } of BUILDING_TABLE) {
+    const entry = BUILDING_POLYGONS[id];
+    if (!entry) continue;
+    const ch = charOfId(id);
+    const poly = entry.points.map(([nx, ny]) => [
+      entry.box.col + nx * entry.box.w,
+      entry.box.row + ny * entry.box.h,
+    ]);
+    const c0 = Math.max(0, Math.floor(entry.box.col));
+    const c1 = Math.min(COLS - 1, Math.ceil(entry.box.col + entry.box.w));
+    const r0 = Math.max(0, Math.floor(entry.box.row));
+    const r1 = Math.min(ROWS - 1, Math.ceil(entry.box.row + entry.box.h));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const i = r * COLS + c;
+        const cur = grid[i];
+        if (cur !== '.' && cur !== ':' && cur !== '=') continue;
+        if (isHospitalDriveway(c, r)) continue;
+        if (cur === ':' && isTennisCourt(c, r)) continue;
+        if (!pointInTablePolygon(poly, c + 0.5, r + 0.5)) continue;
+        grid[i] = ch;
       }
     }
-    if (best < 0) {
-      let bestDist = ARCHERY_SEED_MAX_DIST;
-      for (const i of candidates) {
-        const [gx, gy] = polyCentroid(polys[i].subs);
-        const d = Math.hypot(gx - seed[0], gy - seed[1]);
-        if (d <= bestDist) { best = i; bestDist = d; }
-      }
-    }
-    if (best < 0) throw new Error(`${name}の建物の図形が見つかりません`);
-    assigned.set(best, charOfId(id));
   }
-
-  // 近接する別棟を一つの塊にまとめない。図形ごとに一番近いマーカーへ割付ける。
-  // 同じ建物の複数図形は同じマーカーが一番近くなるため、自然に同じ文字になる。
-  for (const i of candidates.filter((i) => !assigned.has(i))) {
-    let best = -1;
-    let bestDist = Infinity;
-    markers.forEach((m, k) => {
-      // 番号マーカーは建物の外に置かれることがあるため、距離は重心ではなく建物の辺までで測る
-      const d = distToEdges(polys[i].subs, m.cx, m.cy);
-      if (d < bestDist) { best = k; bestDist = d; }
-    });
-    if (best >= 0 && bestDist <= MARKER_MAX_DIST) {
-      assigned.set(i, charOfId(ids[best]));
-    }
-  }
-  return assigned;
+  return grid;
 }
 
 const BUILDING_CHARS = new Set(BUILDING_TABLE.map((b) => b.ch));
@@ -469,17 +491,14 @@ export function buildGrid({ polys, markers, markerIds: ids, islandPolygon: islan
   const land = new Uint8Array(COLS * ROWS);
   for (const subs of landShapes) for (const i of map.cellsIn(subs)) land[i] = 1;
 
-  const buildingOf = assignBuildings(polys, markers, ids, anchors);
   const paint = new Array(COLS * ROWS).fill(null);
-  const isBuildingIndex = (index) => BUILDING_FILLS.includes(keyOf(polys[index].rgb));
-  const paintOrder = [...polys.keys()].sort((a, b) => Number(isBuildingIndex(a)) - Number(isBuildingIndex(b)));
-  for (const index of paintOrder) {
-    const p = polys[index];
+  for (const p of polys) {
     const k = keyOf(p.rgb);
-    const isBuilding = isBuildingIndex(index);
-    if (!isBuilding && !(k in CELL_OF_FILL)) continue;
+    // 建物色の図形は地形に描かない。建物は BUILDING_POLYGONS の表からのみ描く。
+    if (BUILDING_FILLS.includes(k)) continue;
+    if (!(k in CELL_OF_FILL)) continue;
     if (polyArea(p.subs) < MIN_AREA) continue;
-    const ch = isBuilding ? (buildingOf.get(index) ?? '=') : CELL_OF_FILL[k];
+    const ch = CELL_OF_FILL[k];
     for (const i of map.cellsIn(p.subs)) paint[i] = ch;
   }
 
@@ -487,6 +506,7 @@ export function buildGrid({ polys, markers, markerIds: ids, islandPolygon: islan
   for (let i = 0; i < g.length; i++) {
     g[i] = land[i] ? (paint[i] ?? '.') : ' ';
   }
+  paintBuildingsFromPolygons(g);
   settleBuildings(g);
   connectRoads(g);
   widenRoads(g);

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUILDING_POLYGONS,
+  BUILDING_TABLE,
+  COLS,
   MARKER_IDS,
+  ROWS,
   buildGrid,
   findMarkers,
   markerIds,
+  paintBuildingsFromPolygons,
 } from './campus-plan.mjs';
 
 const rect = (rgb, x0, y0, x1, y1) => ({
@@ -29,6 +34,102 @@ const BUILDING = [250, 190, 70];
 const LAND = rect(GREEN, 0, 0, 292, 202);
 
 const at = (rows, x, y) => rows[Math.floor(202 - y + 4)][Math.floor(x + 4)];
+
+// ポリゴン表テスト用の地形グリッド。建物なしの芝に、保護対象（道路・池・
+// テニスコート・私道）を置く。配置は BUILDING_POLYGONS のどの枠にも触れない。
+const blankTerrainGrid = () => {
+  const g = new Array(COLS * ROWS).fill('.');
+  const set = (c, r, ch) => { g[r * COLS + c] = ch; };
+  for (let c = 0; c < COLS; c++) set(c, 205, '=');
+  for (let r = 105; r <= 114; r++) for (let c = 205; c <= 214; c++) set(c, r, '~');
+  for (let r = 130; r <= 139; r++) for (let c = 40; c <= 49; c++) set(c, r, ':');
+  for (let r = 166; r <= 191; r++) for (let c = 231; c <= 233; c++) set(c, r, '=');
+  return g;
+};
+
+const BUILDING_CHARS = new Set(BUILDING_TABLE.map((b) => b.ch));
+
+const allBuildingCellsFrom = (grid) => {
+  const out = [];
+  for (let i = 0; i < grid.length; i++) if (BUILDING_CHARS.has(grid[i])) out.push(i);
+  return out.sort((a, b) => a - b);
+};
+
+// 実装とは独立したレイキャストで、表の各ポリゴンが地形に描くはずのマスを再計算する。
+// 規則は実装と同じ（芝・グラウンド・舗装に描き、池・陸地外・私道・テニスコートは描かない）。
+const polygonPaintedCells = (terrain) => {
+  const out = new Set();
+  const isDriveway = (c, r) => c >= 231 && c <= 233 && r >= 166 && r <= 191;
+  const isTennis = (c, r) => c >= 64 && c <= 91 && r >= 125 && r <= 145;
+  for (const [id, entry] of Object.entries(BUILDING_POLYGONS)) {
+    if (!BUILDING_CHARS.has(BUILDING_TABLE.find((b) => b.id === id).ch)) {
+      throw new Error(`unknown building id: ${id}`);
+    }
+    const poly = entry.points.map(([nx, ny]) => [
+      entry.box.col + nx * entry.box.w,
+      entry.box.row + ny * entry.box.h,
+    ]);
+    for (let r = entry.box.row; r < entry.box.row + entry.box.h; r++) {
+      for (let c = entry.box.col; c < entry.box.col + entry.box.w; c++) {
+        const t = terrain[r * COLS + c];
+        if (t !== '.' && t !== ':' && t !== '=') continue;
+        if (isDriveway(c, r)) continue;
+        if (t === ':' && isTennis(c, r)) continue;
+        if (pointInPolygon(poly, c + 0.5, r + 0.5)) out.add(r * COLS + c);
+      }
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+};
+
+const pointInPolygon = (poly, x, y) => {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+
+const paintedNuCells = () => {
+  const grid = paintBuildingsFromPolygons(blankTerrainGrid());
+  const out = [];
+  for (let i = 0; i < grid.length; i++) if (grid[i] === 'J') out.push(i);
+  return out;
+};
+
+const minDimension = (cells) => {
+  let c0 = Infinity;
+  let c1 = -Infinity;
+  let r0 = Infinity;
+  let r1 = -Infinity;
+  for (const i of cells) {
+    const c = i % COLS;
+    const r = Math.floor(i / COLS);
+    c0 = Math.min(c0, c);
+    c1 = Math.max(c1, c);
+    r0 = Math.min(r0, r);
+    r1 = Math.max(r1, r);
+  }
+  return Math.min(c1 - c0 + 1, r1 - r0 + 1);
+};
+
+const paintedCellsOfRows = (grid, ch) => {
+  const out = [];
+  for (let i = 0; i < grid.length; i++) if (grid[i] === ch) out.push(i);
+  return out;
+};
+
+const paintedCellsOf = (rows, ch) => {
+  const out = [];
+  for (let r = 0; r < rows.length; r++) {
+    for (let c = 0; c < rows[r].length; c++) {
+      if (rows[r][c] === ch) out.push(r * COLS + c);
+    }
+  }
+  return out;
+};
 
 const build = (polys, extra = {}) => buildGrid({
   polys,
@@ -110,129 +211,66 @@ describe('buildGrid', () => {
     expect(at(rows, 100.5, 100.5)).toBe('=');
   });
 
-  it('建物の文字はマーカーの id に対応する（近い方のマーカー）', () => {
-    const { rows, buildings } = build([
-      LAND,
-      rect(BUILDING, 40, 40, 60, 60),
-      rect(BUILDING, 200, 150, 220, 170),
-    ], {
-      markers: [{ index: 0, cx: 62, cy: 62 }, { index: 1, cx: 218, cy: 152 }],
-      markerIds: ['alpha', 'omega'],
-    });
-    expect(at(rows, 50, 50)).toBe('A');
-    expect(at(rows, 210, 160)).toBe('W');
-    expect(buildings).toEqual(expect.arrayContaining([
-      { ch: 'A', id: 'alpha', name: 'Α本館' },
-      { ch: 'W', id: 'omega', name: 'Ω大講義室棟' },
-    ]));
-  });
+  it('paints buildings only from the polygon table', () => {
+    const terrain = blankTerrainGrid()
+    const grid = paintBuildingsFromPolygons(terrain.slice())
+    expect(allBuildingCellsFrom(grid)).toEqual(polygonPaintedCells(terrain))
+  })
 
-  it('建物の重心が遠くても、マーカーに一番近い辺が 70 単位以内なら建物になる', () => {
-    const long = rect(BUILDING, 40, 20, 140, 40);
-    const { rows } = build([LAND, long], {
-      markers: [{ index: 0, cx: 35, cy: 45 }],
-      markerIds: ['alpha'],
-    });
-    expect(at(rows, 100, 30)).toBe('A');
-  });
+  it('enlarges sub-floor buildings to the legibility minimum in place', () => {
+    const LEGIBILITY_MIN = 3 // cells; spec allows 3-4, implementer fixes the value here
+    expect(minDimension(paintedNuCells())).toBeGreaterThanOrEqual(LEGIBILITY_MIN)
+  })
 
-  it('マーカーから 70 単位より遠い建物は道路になる', () => {
-    const { rows } = build([LAND, rect(BUILDING, 40, 40, 60, 60)], {
-      markers: [{ index: 0, cx: 200, cy: 150 }],
-      markerIds: ['alpha'],
-    });
-    expect(at(rows, 50, 50)).toBe('=');
-  });
+  it('paints over pavement and grounds but never ponds, driveways, or tennis courts', () => {
+    const terrain = blankTerrainGrid();
+    // 表の枠にわざと重ねる：alpha 枠を横切る舗装、junior-high 枠内の池、
+    // テニス保護域内のコート。舗装・グラウンドは描いてよい。
+    for (let c = 115; c <= 140; c++) terrain[95 * COLS + c] = '=';
+    for (let r = 30; r <= 33; r++) for (let c = 25; c <= 30; c++) terrain[r * COLS + c] = '~';
+    for (let r = 135; r <= 139; r++) for (let c = 60; c <= 70; c++) terrain[r * COLS + c] = ':';
+    // R の枠内（テニス保護域）にあるコートも描かない
+    for (let r = 128; r <= 130; r++) for (let c = 84; c <= 86; c++) terrain[r * COLS + c] = ':';
+    for (let c = 99; c <= 103; c++) terrain[80 * COLS + c] = ':';
+    const grid = paintBuildingsFromPolygons(terrain.slice());
+    // 舗装は建物になる（セル中心が多角形内側の範囲）
+    for (let c = 121; c <= 134; c++) expect(grid[95 * COLS + c]).toBe('A');
+    for (let r = 30; r <= 33; r++) for (let c = 25; c <= 30; c++) expect(grid[r * COLS + c]).toBe('~');
+    for (let r = 135; r <= 139; r++) for (let c = 60; c <= 70; c++) expect(grid[r * COLS + c]).toBe(':');
+    for (let r = 128; r <= 130; r++) for (let c = 84; c <= 86; c++) expect(grid[r * COLS + c]).toBe(':');
+    for (let c = 231; c <= 233; c++) expect(grid[180 * COLS + c]).toBe('=');
+    // 保護域の外の舗装・グラウンドは建物になる
+    expect(grid[80 * COLS + 101]).toBe('U');
+  })
 
-  it('接している建物片も図形ごとに一番近いマーカーの id になる', () => {
-    const { rows } = build([
-      LAND,
-      rect(BUILDING, 40, 40, 60, 60),
-      rect(BUILDING, 60, 40, 80, 60),
-      rect(BUILDING, 200, 100, 220, 120),
-    ], {
-      markers: [{ index: 0, cx: 42, cy: 42 }, { index: 1, cx: 90, cy: 50 }],
-      markerIds: ['alpha', 'omega'],
-    });
-    expect(at(rows, 50, 50)).toBe('A');
-    expect(at(rows, 70, 50)).toBe('W');
-    expect(at(rows, 210, 110)).toBe('=');
-  });
+  it('ignores PDF building fills (no marker assignment)', () => {
+    const base = [LAND, rect(ROAD, 150, 0, 151, 202)]
+    const extra = { markers: [{ index: 0, cx: 50, cy: 50 }], markerIds: ['alpha'] }
+    const without = build([...base], extra).rows
+    const withBuilding = build([...base, rect(BUILDING, 40, 40, 60, 60)], extra).rows
+    expect(withBuilding).toEqual(without)
+  })
 
-  it('建物の輪郭の中にある道路色の図形は建物の文字になる', () => {
-    const { rows } = build([
-      LAND,
-      rect(BUILDING, 40, 40, 60, 60),
-      rect(ROAD, 45, 45, 50, 50),
-    ], {
-      markers: [{ index: 0, cx: 42, cy: 42 }],
-      markerIds: ['alpha'],
-    });
-    expect(at(rows, 47.5, 47.5)).toBe('A');
-  });
-
-  it('3 マス未満の建物片は道路になる', () => {
-    const { rows } = build([
-      LAND,
-      rect(BUILDING, 100, 100, 102, 101),
-    ], {
-      markers: [{ index: 0, cx: 101, cy: 102 }],
-      markerIds: ['alpha'],
-    });
-    expect(at(rows, 100.5, 100.5)).toBe('=');
-    expect(rows.join('')).not.toContain('A');
-  });
-
-  it('keeps two diagonally touching different buildings instead of turning one into a road', () => {
-    const polys = [LAND, rect(BUILDING, 10, 10, 20, 20), rect(BUILDING, 20, 20, 30, 30), rect(ROAD, 0, 0, 292, 2)];
-    const grid = build(polys, {
-      markers: [{ index: 0, cx: 12, cy: 12 }, { index: 1, cx: 28, cy: 28 }],
-      markerIds: ['epsilon', 'kappa'],
-    });
-    const flat = grid.rows.join('');
-    expect(flat.includes('E') || flat.includes('K')).toBe(true);
-    const count = (ch) => [...flat].filter((c) => c === ch).length;
-    expect(count('E')).toBe(100);
-    expect(count('K')).toBe(100);
-  });
-
-  it('assigns each close figure to its nearest marker instead of merging them', () => {
-    const polys = [LAND, rect(BUILDING, 10, 10, 20, 20), rect(BUILDING, 21, 10, 31, 20), rect(ROAD, 0, 0, 292, 2)];
-    const grid = build(polys, {
-      markers: [{ index: 0, cx: 5, cy: 15 }, { index: 1, cx: 36, cy: 15 }],
-      markerIds: ['epsilon', 'kappa'],
-    });
-    expect(grid.rows.length).toBe(210);
-    const flat = grid.rows.join('');
-    expect(flat.includes('E')).toBe(true);
-    expect(flat.includes('K')).toBe(true);
-  });
-
-  it('異なる建物の文字は 8 近傍で接しない', () => {
-    const { rows } = build([
-      LAND,
-      rect(BUILDING, 40, 40, 60, 60),
-      rect(BUILDING, 63, 40, 80, 60),
-    ], {
-      markers: [{ index: 0, cx: 42, cy: 42 }, { index: 1, cx: 78, cy: 42 }],
-      markerIds: ['alpha', 'omega'],
-    });
-    const isB = (ch) => /[AW]/.test(ch);
-    let touching = 0;
-    for (let r = 0; r < rows.length; r++) {
-      for (let c = 0; c < rows[r].length; c++) {
-        const a = rows[r][c];
-        if (!isB(a)) continue;
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-          const b = rows[r + dr]?.[c + dc];
-          if (b && isB(b) && b !== a) touching++;
-        }
-      }
+  it('paints every table building through buildGrid without any PDF building input', () => {
+    const { rows, buildings } = build([LAND])
+    const flat = rows.join('')
+    for (const { ch, id } of BUILDING_TABLE) {
+      expect(flat).toContain(ch)
+      expect(paintedCellsOf(rows, ch).length).toBeGreaterThan(0)
     }
-    expect(touching).toBe(0);
-    expect(rows.join('')).toContain('A');
-    expect(rows.join('')).toContain('W');
-  });
+    expect(new Set(buildings.map((b) => b.id))).toEqual(new Set(BUILDING_TABLE.map((b) => b.id)))
+    expect(Object.keys(BUILDING_POLYGONS).sort()).toEqual(BUILDING_TABLE.map((b) => b.id).sort())
+  })
+
+  it('paints every table building at least the legibility minimum', () => {
+    const LEGIBILITY_MIN = 3
+    const grid = paintBuildingsFromPolygons(blankTerrainGrid())
+    for (const { ch, id } of BUILDING_TABLE) {
+      const cells = paintedCellsOfRows(grid, ch)
+      expect(cells.length).toBeGreaterThan(0)
+      expect(minDimension(cells)).toBeGreaterThanOrEqual(LEGIBILITY_MIN)
+    }
+  })
 
   it('切り離された道路は、芝の上を通って主な道路につなぐ', () => {
     const { rows } = build([
@@ -267,18 +305,13 @@ describe('buildGrid', () => {
     expect(rows[100].slice(152, 157)).toBe('.===.');
   });
 
-  it('道路を広げても池と建物の文字は変わらない', () => {
+  it('道路を広げても池の文字は変わらない', () => {
     const { rows } = build([
       LAND,
       rect(ROAD, 150, 0, 151, 202),
       rect(POND, 151, 20, 165, 40),
-      rect(BUILDING, 151, 90, 165, 110),
-    ], {
-      markers: [{ index: 0, cx: 160, cy: 100 }],
-      markerIds: ['alpha'],
-    });
+    ]);
     expect(rows[100][154]).toBe('=');
-    expect(rows[100][155]).toBe('A');
     expect(rows[175][155]).toBe('~');
   });
 
