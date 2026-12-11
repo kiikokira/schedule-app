@@ -95,6 +95,11 @@ export function parseTiledScene(json: unknown): TiledSceneData {
     if (!isRecord(layer)) continue
     if (str(layer.type) === 'tilelayer') {
       const data = layer.data
+      // base64/compressed 形式（Tiledの既定エクスポート）は未対応。
+      // パイプライン側は無圧縮配列で生成すること。エディタで開く場合はCSV形式で保存し直す。
+      if (typeof data === 'string') {
+        throw new Error(`tiled: tilelayer ${str(layer.name)} is base64/compressed; re-export with CSV (array) encoding`)
+      }
       if (!Array.isArray(data)) throw new Error(`tiled: tilelayer ${str(layer.name)} data must be an array`)
       if (data.length !== cols * rows) throw new Error(`tiled: tilelayer ${str(layer.name)} size mismatch`)
       continue

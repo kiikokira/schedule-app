@@ -3,6 +3,11 @@
 // qgis_process/GDALでGeoJSON化した後の入力を想定する。
 // 使い方: node scripts/gsi-tiled/geojson-to-tiled.mjs --in <clip_6677.geojson> --out <sfc_tiled.json> --report <diff.json>
 // テストは scripts/gsi-tiled/geojson-to-tiled.test.mjs を参照。
+//
+// 座標の約束（Tiled仕様との整合用）：
+// - 入力GeoJSON座標は [easting, northing]（m、RFC 7946順）。GDAL/QGISのGeoJSON出力で要確認。
+// - ラスタライズ後の row 0 は北端（TiledのY-down・既存グリッドと同一）。origin は南西の最小角。
+// - 1セル = cell(m) = cell(px)。すなわち 1m = 1px。
 
 export const CELL_DEFAULT = 8
 export const COLS_DEFAULT = 300
@@ -45,22 +50,40 @@ function distToSegment(px, py, ax, ay, bx, by) {
  * feature.properties.kind: 'ground' | 'road' | 'water' | 'building' | 'spawn' | 'quest' | 'label'
  * origin: { x, y } = グリッド(0,0)に対応するm座標（最小角）
  */
-export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, rows = ROWS_DEFAULT, origin = { x: 0, y: 0 }, roadHalfWidth = 2 } = {}) {
+export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, rows = ROWS_DEFAULT, origin = { x: 0, y: 0 }, roadHalfWidth = 2, stats = undefined } = {}) {
   const grid = new Int8Array(cols * rows).fill(GID.ground)
-  const order = { ground: 0, road: 1, water: 2, building: 3 }
   const put = (c, r, gid) => {
     if (c < 0 || r < 0 || c >= cols || r >= rows) return
     const i = r * cols + c
     if (orderOf(gid) >= orderOf(grid[i])) grid[i] = gid
   }
   const orderOf = (gid) => (gid === GID.building ? 3 : gid === GID.water ? 2 : gid === GID.road ? 1 : 0)
+  const skipped = stats && Array.isArray(stats.skipped) ? stats.skipped : null
+  const skip = (index, reason) => {
+    if (skipped) skipped.push({ index, reason })
+  }
 
-  const cellCenter = (c, r) => ({ x: origin.x + (c + 0.5) * cell, y: origin.y + (r + 0.5) * cell })
+  const cellCenter = (c, r) => ({ x: origin.x + (c + 0.5) * cell, y: origin.y + (rows - 1 - r + 0.5) * cell })
+  // m範囲→列範囲（東向きはTiledと同方向）
+  const colRange = (minX, maxX) => [
+    Math.max(0, Math.floor((minX - origin.x) / cell)),
+    Math.min(cols - 1, Math.floor((maxX - origin.x) / cell)),
+  ]
+  // m範囲→行範囲（北がrow 0。TiledのY-down・既存グリッドと同一）
+  const rowRange = (minY, maxY) => [
+    Math.max(0, rows - 1 - Math.floor((maxY - origin.y) / cell)),
+    Math.min(rows - 1, rows - 1 - Math.floor((minY - origin.y) / cell)),
+  ]
 
-  for (const f of features) {
+  for (let fi = 0; fi < features.length; fi += 1) {
+    const f = features[fi]
     const kind = f?.properties?.kind
     const g = f?.geometry
-    if (!g) continue
+    if (!g) {
+      skip(fi, 'no-geometry')
+      continue
+    }
+    if (kind === 'ground' || kind === undefined) continue // 既定fillのため処理不要
     if (kind === 'building' && (g.type === 'Polygon' || g.type === 'MultiPolygon')) {
       const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
       for (const poly of polys) {
@@ -75,10 +98,8 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
           if (x > maxX) maxX = x
           if (y > maxY) maxY = y
         }
-        const c0 = Math.max(0, Math.floor((minX - origin.x) / cell))
-        const c1 = Math.min(cols - 1, Math.floor((maxX - origin.x) / cell))
-        const r0 = Math.max(0, Math.floor((minY - origin.y) / cell))
-        const r1 = Math.min(rows - 1, Math.floor((maxY - origin.y) / cell))
+        const [c0, c1] = colRange(minX, maxX)
+        const [r0, r1] = rowRange(minY, maxY)
         for (let r = r0; r <= r1; r++) {
           for (let c = c0; c <= c1; c++) {
             const p = cellCenter(c, r)
@@ -99,10 +120,8 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
           if (x > maxX) maxX = x
           if (y > maxY) maxY = y
         }
-        const c0 = Math.max(0, Math.floor((minX - origin.x) / cell))
-        const c1 = Math.min(cols - 1, Math.floor((maxX - origin.x) / cell))
-        const r0 = Math.max(0, Math.floor((minY - origin.y) / cell))
-        const r1 = Math.min(rows - 1, Math.floor((maxY - origin.y) / cell))
+        const [c0, c1] = colRange(minX, maxX)
+        const [r0, r1] = rowRange(minY, maxY)
         for (let r = r0; r <= r1; r++) {
           for (let c = c0; c <= c1; c++) {
             const p = cellCenter(c, r)
@@ -125,10 +144,8 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
             if (y > maxY) maxY = y
           }
           const pad = roadHalfWidth + cell
-          const c0 = Math.max(0, Math.floor((minX - pad - origin.x) / cell))
-          const c1 = Math.min(cols - 1, Math.floor((maxX + pad - origin.x) / cell))
-          const r0 = Math.max(0, Math.floor((minY - pad - origin.y) / cell))
-          const r1 = Math.min(rows - 1, Math.floor((maxY + pad - origin.y) / cell))
+          const [c0, c1] = colRange(minX - pad, maxX + pad)
+          const [r0, r1] = rowRange(minY - pad, maxY + pad)
           for (let r = r0; r <= r1; r++) {
             for (let c = c0; c <= c1; c++) {
               const p = cellCenter(c, r)
@@ -154,10 +171,8 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
             if (x > maxX) maxX = x
             if (y > maxY) maxY = y
           }
-          const c0 = Math.max(0, Math.floor((minX - origin.x) / cell))
-          const c1 = Math.min(cols - 1, Math.floor((maxX - origin.x) / cell))
-          const r0 = Math.max(0, Math.floor((minY - origin.y) / cell))
-          const r1 = Math.min(rows - 1, Math.floor((maxY - origin.y) / cell))
+          const [c0, c1] = colRange(minX, maxX)
+          const [r0, r1] = rowRange(minY, maxY)
           for (let r = r0; r <= r1; r++) {
             for (let c = c0; c <= c1; c++) {
               const p = cellCenter(c, r)
@@ -166,6 +181,10 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
           }
         }
       }
+    } else if ((kind === 'spawn' || kind === 'quest' || kind === 'label') && g.type === 'Point') {
+      continue // ラスタには塗らず、objectgroup側で扱う
+    } else {
+      skip(fi, `unsupported-kind-geometry:${String(kind)}/${String(g.type)}`)
     }
   }
   return grid
@@ -177,7 +196,10 @@ export function toTiledJson(grid, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, ro
   const spawnQuest = []
   const labels = []
   let id = 1
-  const toPx = (mx, my) => ({ x: (mx - origin.x) / cell, y: (my - origin.y) / cell })
+  // m → px。Xは東向きのまま、Yは北が上になるよう反転（TiledのY-downと一致）。
+  // 1セル = cell(m) = cell(px) のため 1m = 1px。
+  const toX = (mx) => mx - origin.x
+  const toY = (my) => rows * cell - (my - origin.y)
 
   for (const f of features) {
     const kind = f?.properties?.kind
@@ -196,27 +218,24 @@ export function toTiledJson(grid, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, ro
           if (x > maxX) maxX = x
           if (y > maxY) maxY = y
         }
-        const a = toPx(minX, minY)
-        const b = toPx(maxX, maxY)
         collision.push({
           id: id++,
           name: String(f.properties?.name ?? kind),
-          x: a.x * cell,
-          y: a.y * cell,
-          width: Math.max(cell, (b.x - a.x) * cell),
-          height: Math.max(cell, (b.y - a.y) * cell),
+          x: toX(minX),
+          y: toY(maxY),
+          width: Math.max(cell, maxX - minX),
+          height: Math.max(cell, maxY - minY),
           rotation: 0,
           visible: true,
         })
       }
     } else if ((kind === 'spawn' || kind === 'quest') && g.type === 'Point') {
-      const p = toPx(g.coordinates[0], g.coordinates[1])
       spawnQuest.push({
         id: id++,
         name: String(f.properties?.name ?? kind),
         point: true,
-        x: p.x * cell,
-        y: p.y * cell,
+        x: toX(g.coordinates[0]),
+        y: toY(g.coordinates[1]),
         width: 0,
         height: 0,
         rotation: 0,
@@ -227,13 +246,12 @@ export function toTiledJson(grid, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, ro
         ],
       })
     } else if (kind === 'label' && g.type === 'Point') {
-      const p = toPx(g.coordinates[0], g.coordinates[1])
       labels.push({
         id: id++,
         name: String(f.properties?.text ?? ''),
         point: true,
-        x: p.x * cell,
-        y: p.y * cell,
+        x: toX(g.coordinates[0]),
+        y: toY(g.coordinates[1]),
         width: 0,
         height: 0,
         rotation: 0,

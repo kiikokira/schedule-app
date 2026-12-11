@@ -59,4 +59,31 @@ describe('parseTiledScene', () => {
       parseTiledScene({ type: 'map', orientation: 'orthogonal', width: 2, height: 2, tilewidth: 8, tileheight: 8, layers: [{ name: 'ground', type: 'tilelayer', data: [1] }] }),
     ).toThrow()
   })
+
+  it('spawnは最初の1件を採用する', () => {
+    const scene = parseTiledScene({
+      ...fixture(),
+      layers: fixture().layers.map((l) =>
+        l.name === 'spawn_quest'
+          ? {
+              ...l,
+              objects: [
+                { id: 1, name: 's1', point: true, x: 1, y: 2, properties: [{ name: 'kind', value: 'spawn' }] },
+                { id: 2, name: 's2', point: true, x: 3, y: 4, properties: [{ name: 'kind', value: 'spawn' }] },
+              ],
+            }
+          : l,
+      ),
+    })
+    expect(scene.spawn).toEqual({ x: 1, y: 2 })
+  })
+
+  it('base64形式のtilelayerはCSV再出力を促して止める', () => {
+    expect(() =>
+      parseTiledScene({
+        ...fixture(),
+        layers: [{ id: 1, name: 'ground', type: 'tilelayer', width: 4, height: 3, data: 'H4sIAAA==' }],
+      }),
+    ).toThrow(/CSV/)
+  })
 })

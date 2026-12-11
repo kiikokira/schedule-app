@@ -3,49 +3,61 @@
 // 外部依存なし。取得後のファイル名・作成日・srsName・地物数を記録する。
 // GML未取得の状態では実行しない（本スクリプトは取得後の検証用）。
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 function arg(name) {
   const i = process.argv.indexOf(name)
   return i >= 0 ? process.argv[i + 1] : undefined
 }
 
-function collectSrsNames(text) {
+export function collectSrsNames(text) {
   const out = new Map()
-  for (const m of text.matchAll(/srsName="([^"]+)"/g)) {
-    out.set(m[1], (out.get(m[1]) ?? 0) + 1)
+  // GMLの属性値は通常ダブルクォートだが、単一クォートのファイルに備えて両対応する。
+  for (const m of text.matchAll(/srsName=(?:"([^"]+)"|'([^']+)')/g)) {
+    const name = m[1] ?? m[2]
+    out.set(name, (out.get(name) ?? 0) + 1)
   }
   return [...out.entries()].map(([name, count]) => ({ name, count }))
 }
 
-function countTag(text, tag) {
-  const re = new RegExp(`<${tag}[\\s>]`, 'g')
+export function countTag(text, tag) {
+  // `<gml:Curve>` だけでなく自己終了 `<gml:Curve/>` も数える。
+  const re = new RegExp(`<${tag}(?=[\\s>/])`, 'g')
   let n = 0
   while (re.exec(text)) n += 1
   return n
 }
 
-function bboxFromPosLists(text, maxLists = 20000) {
+export function bboxFromPosLists(text, maxLists = 20000) {
   // posListは「緯度 経度」または「X Y(m)」の並び。範囲だけを概算する。
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
+  // 軸順・単位の解釈は srsName と仕様書で確定すること（ここでは A/B の中立名で返す）。
+  let minA = Infinity
+  let minB = Infinity
+  let maxA = -Infinity
+  let maxB = -Infinity
   let lists = 0
-  for (const m of text.matchAll(/<gml:posList>([^<]+)<\/gml:posList>/g)) {
+  let oddTails = 0
+  let emptyLists = 0
+  for (const m of text.matchAll(/<gml:posList>([^<]*)<\/gml:posList>/g)) {
     lists += 1
     if (lists > maxLists) break
-    const nums = m[1].trim().split(/\s+/).map(Number).filter(Number.isFinite)
+    const nums = m[1].trim().split(/\s+/).filter((s) => s.length > 0).map(Number).filter(Number.isFinite)
+    if (nums.length === 0) {
+      emptyLists += 1
+      continue
+    }
+    if (nums.length % 2 === 1) oddTails += 1
     for (let i = 0; i + 1 < nums.length; i += 2) {
       const a = nums[i]
       const b = nums[i + 1]
-      if (a < minX) minX = a
-      if (a > maxX) maxX = a
-      if (b < minY) minY = b
-      if (b > maxY) maxY = b
+      if (a < minA) minA = a
+      if (a > maxA) maxA = a
+      if (b < minB) minB = b
+      if (b > maxB) maxB = b
     }
   }
-  if (!Number.isFinite(minX)) return null
-  return { minA: minX, minB: minY, maxA: maxX, maxB: maxY, lists }
+  if (!Number.isFinite(minA)) return null
+  return { minA, minB, maxA, maxB, lists, oddTails, emptyLists }
 }
 
 function main() {
@@ -77,4 +89,5 @@ function main() {
   console.log(`report: ${output}`)
 }
 
-main()
+const isMain = process.argv[1] === fileURLToPath(import.meta.url)
+if (isMain) main()
