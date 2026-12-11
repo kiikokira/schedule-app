@@ -11,6 +11,9 @@ import type { Interactable, Scene, SceneId } from './sfcScene'
 
 export const GSI_SCENE_ID = 'gsi-campus' as SceneId
 
+/** GSIベクトルタイルのデータ版（取得時点の提供データ vintage）。キャッシュ破棄用。 */
+export const GSI_DATA_VERSION = '20261001'
+
 function toBlockers(parsed: ReturnType<typeof parseTiledScene>): Blocker[] {
   return parsed.blockers.map((b) => ({ kind: 'rect' as const, x: b.x, y: b.y, w: b.w, h: b.h }))
 }
@@ -59,7 +62,7 @@ export function buildGsiScene(json: unknown): Scene {
 
 /** 生成済みTiled JSONをfetchで遅延読み込みしてScene化する（legacyバンドルに含めない）。 */
 export async function loadGsiScene(): Promise<Scene> {
-  const res = await fetch(`${import.meta.env.BASE_URL}maps/sfc_gsi_tiled.json`)
+  const res = await fetch(`${import.meta.env.BASE_URL}maps/sfc_gsi_tiled.json?v=${GSI_DATA_VERSION}`)
   if (!res.ok) throw new Error(`tiled map fetch failed: ${res.status}`)
   return buildGsiScene((await res.json()) as unknown)
 }

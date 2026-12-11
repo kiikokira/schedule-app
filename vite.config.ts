@@ -12,6 +12,19 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
+        // GSIマップJSONは初回取得後にキャッシュし、データ版(?v=)更新で置換する。
+        // 既定のprecacheには含めない（初回DL量を増やさない）。
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }: { url: URL }) => url.pathname.includes('/maps/') && url.pathname.endsWith('.json'),
+            handler: 'CacheFirst' as const,
+            options: {
+              cacheName: 'gsi-maps',
+              expiration: { maxEntries: 5, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
       },
       manifest: {
         name: '参考書スケジュール管理',

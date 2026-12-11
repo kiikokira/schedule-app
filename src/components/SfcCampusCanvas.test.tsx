@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import SfcCampusCanvas from './SfcCampusCanvas'
+import SfcCampusCanvas, { shouldRenderFrame } from './SfcCampusCanvas'
 import { getScene } from '../lib/sfcScene'
 
 function fakeCtx() {
@@ -57,5 +57,21 @@ describe('SfcCampusCanvas', () => {
     expect(padRef.current.dx).toBeGreaterThan(0.5)
     canvas.dispatchEvent(pointer('pointercancel', 50))
     expect(padRef.current).toEqual({ dx: 0, dy: 0 })
+  })
+})
+
+describe('shouldRenderFrame', () => {
+  it('既定(0以下)は常に描画する', () => {
+    expect(shouldRenderFrame(1000, 900, false, 0)).toBe(true)
+    expect(shouldRenderFrame(1000, 900, false, -1)).toBe(true)
+  })
+
+  it('移動中は常に描画する', () => {
+    expect(shouldRenderFrame(1000, 999, true, 500)).toBe(true)
+  })
+
+  it('静止中は間隔が空いたときだけ描画する', () => {
+    expect(shouldRenderFrame(1000, 900, false, 500)).toBe(false)
+    expect(shouldRenderFrame(1400, 900, false, 500)).toBe(true)
   })
 })

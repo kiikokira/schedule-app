@@ -1,14 +1,17 @@
 // GSIベクトルタイル由来マップのRPG画面（?sfcmap=tiled 時のみ使用）。
 // 既存 SfcCampusRpg・SfcCampusCanvas・SfcCampusFullMap・移動エンジンを再利用し、
 // シーン差し替えだけでGSIマップを探索できる。legacy既定には一切触れない。
+// iPhone片手操作が前提：左下D-pad・右下Eボタン・省電力間引き描画・セーブ対応。
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import SfcCampusCanvas from './SfcCampusCanvas'
+import SfcDpad from './SfcDpad'
 import type { CampusQuestSlot } from '../lib/sfcCampusQuests'
 import { questPanelState, questSummary, visibleSlots } from '../lib/sfcCampusQuests'
-import type { PadState } from '../lib/sfcCampusMovement'
+import { isWalkable, type PadState } from '../lib/sfcCampusMovement'
 import { gsiVectorTileCreditLine } from '../lib/sfcAttribution'
 import { loadGsiScene } from '../lib/sfcGsiScene'
+import { clearGsiSave, loadGsiSave, saveGsiSave } from '../lib/sfcGsiSave'
 import type { Interactable, Scene } from '../lib/sfcScene'
 import SfcCampusFullMap from './SfcCampusFullMap'
 
@@ -28,6 +31,7 @@ type Props = {
 const NAVY = '#1e2a5a'
 const GOLD = '#eab308'
 const WHITE = '#ffffff'
+const SAVE_THROTTLE_MS = 2000
 
 const BUTTON_BASE: CSSProperties = {
   minHeight: 44,
@@ -39,7 +43,7 @@ const BUTTON_BASE: CSSProperties = {
   fontWeight: 800,
   fontSize: 14,
   cursor: 'pointer',
-  touchAction: 'none',
+  touchAction: 'manipulation',
 }
 
 export default function SfcGsiRpg({
@@ -56,12 +60,17 @@ export default function SfcGsiRpg({
 }: Props) {
   const padRef = useRef<PadState>({ dx: 0, dy: 0 })
   const [scene, setScene] = useState<Scene | null>(null)
+  const [startAt, setStartAt] = useState<{ x: number; y: number } | undefined>(undefined)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [nearby, setNearby] = useState<Interactable | null>(null)
   const [panel, setPanel] = useState<'quest' | 'info' | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
   const [area, setArea] = useState('SFC周辺')
   const [player, setPlayer] = useState({ x: 0, y: 0 })
+  const [visited, setVisited] = useState<string[]>([])
+  const playerRef = useRef(player)
+  const visitedRef = useRef<string[]>([])
+  const lastSaveRef = useRef(0)
 
   const hudRef = useRef<HTMLDivElement | null>(null)
   const [hudHeight, setHudHeight] = useState(96)
@@ -84,9 +93,21 @@ export default function SfcGsiRpg({
     loadGsiScene()
       .then((s) => {
         if (cancelled) return
+        // 前回位置の復元（歩行可能な場合のみ。legacyセーブとは別キー）。
+        const saved = loadGsiSave()
+        let start = { x: s.spawn.x, y: s.spawn.y }
+        let seen: string[] = []
+        if (saved) {
+          if (isWalkable({ x: saved.x, y: saved.y }, s.walk)) start = { x: saved.x, y: saved.y }
+          if (Array.isArray(saved.visitedIds)) seen = saved.visitedIds
+        }
         setScene(s)
-        setArea(s.areaAt(s.spawn.x, s.spawn.y))
-        setPlayer({ x: s.spawn.x, y: s.spawn.y })
+        setStartAt(start)
+        setPlayer(start)
+        playerRef.current = start
+        setVisited(seen)
+        visitedRef.current = seen
+        setArea(s.areaAt(start.x, start.y))
       })
       .catch((e: unknown) => {
         if (cancelled) return
@@ -97,13 +118,34 @@ export default function SfcGsiRpg({
     }
   }, [])
 
+  const persist = (x: number, y: number, force = false): void => {
+    const now = Date.now()
+    if (!force && now - lastSaveRef.current < SAVE_THROTTLE_MS) return
+    lastSaveRef.current = now
+    saveGsiSave({ x, y, visitedIds: visitedRef.current, updatedAt: now })
+  }
+
+  const markVisited = (item: Interactable): void => {
+    if (visitedRef.current.includes(item.id)) return
+    visitedRef.current = [...visitedRef.current, item.id]
+    setVisited(visitedRef.current)
+    persist(playerRef.current.x, playerRef.current.y, true)
+  }
+
+  const openInfo = (item: Interactable): void => {
+    markVisited(item)
+    setPanel('info')
+  }
+
   const state = questPanelState(slots, slotsDone)
   const slotsView = visibleSlots(slots)
+  const paused = panel !== null || mapOpen
 
   return (
     <div data-testid="sfc-gsi-rpg" style={{ maxWidth: 720, margin: '0 auto', padding: 8, color: WHITE }}>
       <div
         data-testid="sfc-gsi-map-card"
+        onContextMenu={(e) => e.preventDefault()}
         style={{
           position: 'relative',
           height: 'min(70vh, 640px)',
@@ -114,21 +156,29 @@ export default function SfcGsiRpg({
           background: '#0b1f16',
           touchAction: 'none',
           overscrollBehavior: 'contain',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
         }}
       >
         <div style={{ position: 'absolute', inset: 0 }}>
           {scene ? (
             <SfcCampusCanvas
               scene={scene}
+              startAt={startAt}
               padRef={padRef}
-              paused={panel !== null || mapOpen}
+              paused={paused}
               hudHeight={hudHeight}
+              idleRenderIntervalMs={500}
               onNearbyChange={setNearby}
               onAction={() => {
-                if (nearby) setPanel('info')
+                if (nearby) openInfo(nearby)
               }}
               onAreaChange={setArea}
-              onPlayerMove={(x, y) => setPlayer({ x, y })}
+              onPlayerMove={(x, y) => {
+                setPlayer({ x, y })
+                playerRef.current = { x, y }
+                persist(x, y)
+              }}
               onCancel={() => {
                 setPanel(null)
                 setMapOpen(false)
@@ -242,10 +292,11 @@ export default function SfcGsiRpg({
           aria-label="調べる"
           disabled={nearby === null}
           onClick={() => {
-            if (nearby) setPanel('info')
+            if (nearby) openInfo(nearby)
           }}
           style={{
             ...BUTTON_BASE,
+            touchAction: 'none',
             position: 'absolute',
             right: 12,
             bottom: 'max(12px, env(safe-area-inset-bottom))',
@@ -261,6 +312,8 @@ export default function SfcGsiRpg({
         >
           E
         </button>
+
+        <SfcDpad padRef={padRef} disabled={!scene || paused} />
 
         {panel ? (
           <>
@@ -336,6 +389,11 @@ export default function SfcGsiRpg({
               ) : (
                 <div>
                   <strong style={{ fontSize: 16, color: NAVY }}>{nearby?.title}</strong>
+                  {nearby && visited.includes(nearby.id) ? (
+                    <span data-testid="sfc-gsi-visited" style={{ marginLeft: 8, fontSize: 12, fontWeight: 900, color: '#15803d' }}>
+                      ✅ 調査済み
+                    </span>
+                  ) : null}
                   <p style={{ margin: '8px 0', fontSize: 14 }}>GSIベクトルタイル由来の地点です（詳細は今後追加）。</p>
                 </div>
               )}
@@ -357,8 +415,24 @@ export default function SfcGsiRpg({
       </div>
 
       <p style={{ margin: '8px 4px', textAlign: 'center', color: NAVY, fontSize: 12, fontWeight: 700 }}>
-        マップをなぞって移動・近くでE（キーボードは矢印/WASD）
+        左下の方向キーかマップなぞりで移動・近くでE（キーボードは矢印/WASD）
       </p>
+      <button
+        type="button"
+        data-testid="sfc-gsi-reset-save"
+        onClick={() => {
+          clearGsiSave()
+          if (scene) {
+            setStartAt({ x: scene.spawn.x, y: scene.spawn.y })
+            setPlayer({ x: scene.spawn.x, y: scene.spawn.y })
+            setVisited([])
+            visitedRef.current = []
+          }
+        }}
+        style={{ ...BUTTON_BASE, width: '100%', background: 'transparent', color: NAVY, borderColor: NAVY, fontSize: 12 }}
+      >
+        位置をリセット（スポーンに戻る）
+      </button>
     </div>
   )
 }

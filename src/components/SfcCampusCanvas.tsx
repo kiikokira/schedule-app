@@ -28,6 +28,11 @@ type Props = {
   hudHeight?: number
   /** デバッグ用の開始位置。省略するとシーンのスポーンを使う。 */
   startAt?: Point
+  /**
+   * 非移動時の描画間隔(ms)。0以下で毎フレーム描画（既定・従来通り）。
+   * 省電力用に正の値を渡すと、静止中はこの間隔で描画を間引く。
+   */
+  idleRenderIntervalMs?: number
   onNearbyChange?: (item: Interactable | null) => void
   onAction?: () => void
   onAreaChange?: (area: string) => void
@@ -114,12 +119,20 @@ function drawDebug(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.restore()
 }
 
+/** 省電力用の描画間引き判定（純粋関数）。移動中は常に描画する。 */
+export function shouldRenderFrame(nowMs: number, lastRenderMs: number, moving: boolean, idleIntervalMs: number): boolean {
+  if (idleIntervalMs <= 0) return true
+  if (moving) return true
+  return nowMs - lastRenderMs >= idleIntervalMs
+}
+
 export default function SfcCampusCanvas({
   scene,
   padRef,
   paused = false,
   hudHeight = 96,
   startAt,
+  idleRenderIntervalMs = 0,
   onNearbyChange,
   onAction,
   onAreaChange,
@@ -143,6 +156,7 @@ export default function SfcCampusCanvas({
   const sizeRef = useRef({ w: 0, h: 0 })
   const viewRef = useRef({ w: 0, h: 0 })
   const dprRef = useRef(1)
+  const lastRenderRef = useRef(0)
   const hudHeightRef = useRef(hudHeight)
   hudHeightRef.current = hudHeight
 
@@ -418,10 +432,14 @@ export default function SfcCampusCanvas({
 
       const dpr = dprRef.current
       const size = sizeRef.current
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, size.w, size.h)
-      ctx.save()
-      ctx.scale(scene.zoom, scene.zoom)
+      // 省電力：静止中は描画を間引く（既定0=従来通り毎フレーム）。
+      const draw = shouldRenderFrame(now, lastRenderRef.current, moving || dragRef.current !== null, idleRenderIntervalMs)
+      if (draw) {
+        lastRenderRef.current = now
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        ctx.clearRect(0, 0, size.w, size.h)
+        ctx.save()
+        ctx.scale(scene.zoom, scene.zoom)
       const topLeft = {
         x: camRef.current.x - view.w / 2,
         y: camRef.current.y - view.h / 2,
@@ -476,6 +494,7 @@ export default function SfcCampusCanvas({
         )
         ctx.fill()
         ctx.restore()
+      }
       }
 
       raf = requestAnimationFrame(frame)

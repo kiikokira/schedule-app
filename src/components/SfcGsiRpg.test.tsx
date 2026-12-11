@@ -5,7 +5,18 @@ import SfcCampusRpg from './SfcCampusRpg'
 
 // キャンバスの代わりに最小スタブを出す（既存テストと同方式）。
 vi.mock('./SfcCampusCanvas', () => ({
-  default: () => <div data-testid="sfc-campus-canvas" />,
+  default: ({
+    onNearbyChange,
+    onAction,
+  }: {
+    onNearbyChange: (item: { id: string; title: string } | null) => void
+    onAction: () => void
+  }) => (
+    <div data-testid="sfc-campus-canvas">
+      <button data-testid="mock-pick-info" onClick={() => onNearbyChange({ id: 'gsi-1', title: '鴨池' })} />
+      <button data-testid="mock-action" onClick={onAction} />
+    </div>
+  ),
 }))
 
 vi.mock('../lib/sfcGsiScene', async (importOriginal) => {
@@ -60,6 +71,25 @@ describe('SfcGsiRpg', () => {
     await waitFor(() => expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('sfc-gsi-quest-button'))
     expect(screen.getByTestId('sfc-gsi-quest-panel')).toBeInTheDocument()
+  })
+
+  it('D-padを表示する', async () => {
+    render(<SfcGsiRpg {...base} />)
+    await waitFor(() => expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument())
+    expect(screen.getByTestId('sfc-dpad')).toBeInTheDocument()
+    expect(screen.getByTestId('sfc-dpad-up')).toBeInTheDocument()
+  })
+
+  it('調査で訪問済みになり保存される', async () => {
+    window.localStorage.clear()
+    render(<SfcGsiRpg {...base} />)
+    await waitFor(() => expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('mock-pick-info'))
+    fireEvent.click(screen.getByTestId('mock-action'))
+    expect(screen.getByTestId('sfc-gsi-info-panel')).toBeInTheDocument()
+    expect(screen.getByTestId('sfc-gsi-visited')).toBeInTheDocument()
+    const saved = window.localStorage.getItem('sfc-gsi-save-v1')
+    expect(saved).toContain('gsi-1')
   })
 })
 
