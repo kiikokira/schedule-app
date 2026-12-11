@@ -44,6 +44,19 @@ describe('SfcDpad', () => {
     expect(padRef.current).toEqual({ dx: 0, dy: 0 })
   })
 
+  it('pointercancelとblurで入力が解除される', () => {
+    const { padRef } = renderDpad()
+    const up = screen.getByTestId('sfc-dpad-up')
+    fireEvent.pointerDown(up)
+    expect(padRef.current.dy).toBeLessThan(0)
+    fireEvent.pointerCancel(up)
+    expect(padRef.current).toEqual({ dx: 0, dy: 0 })
+    fireEvent.pointerDown(up)
+    expect(padRef.current.dy).toBeLessThan(0)
+    window.dispatchEvent(new Event('blur'))
+    expect(padRef.current).toEqual({ dx: 0, dy: 0 })
+  })
+
   it('アンマウント時にpadをクリアする', () => {
     const { padRef, unmount } = renderDpad()
     fireEvent.pointerDown(screen.getByTestId('sfc-dpad-left'))

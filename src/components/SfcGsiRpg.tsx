@@ -118,6 +118,15 @@ export default function SfcGsiRpg({
     }
   }, [])
 
+  // タブを閉じる・切り替える直前に位置を確実に保存する（throttle待ちの分を流す）。
+  useEffect(() => {
+    const flush = (): void => {
+      persist(playerRef.current.x, playerRef.current.y, true)
+    }
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [])
+
   const persist = (x: number, y: number, force = false): void => {
     const now = Date.now()
     if (!force && now - lastSaveRef.current < SAVE_THROTTLE_MS) return
