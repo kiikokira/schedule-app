@@ -55,6 +55,69 @@ describe('campus grid', () => {
   })
 })
 
+describe('google expectations', () => {
+  // 公式案内図JPG＋コミット済みグリッドのランドマークからの独立読み取り。
+  // 各プローブは建物内部と確信できる1マス（描画ポリゴンの転記値ではない）。
+  const GOOGLE_EXPECTATIONS: Array<{ id: string; probeCell: [number, number] }> = [
+    { id: 'alpha', probeCell: [128, 95] },
+    { id: 'omega', probeCell: [107, 90] },
+    { id: 'mu', probeCell: [116, 77] },
+    { id: 'kappa', probeCell: [103, 57] },
+    { id: 'epsilon', probeCell: [110, 50] },
+    { id: 'iota', probeCell: [129, 56] },
+    { id: 'omicron', probeCell: [134, 64] },
+    { id: 'tau', probeCell: [150, 37] },
+    { id: 'psi', probeCell: [172, 30] },
+    { id: 'phi', probeCell: [170, 46] },
+    { id: 'gamma', probeCell: [183, 69] },
+    { id: 'lambda', probeCell: [146, 66] },
+    { id: 'theta', probeCell: [137, 82] },
+    { id: 'delta', probeCell: [119, 31] },
+    { id: 'sigma-cafeteria', probeCell: [66, 37] },
+    { id: 'lounge', probeCell: [101, 80] },
+    { id: 'nursing', probeCell: [274, 175] },
+    { id: 'beta', probeCell: [176, 116] },
+    { id: 'h-village', probeCell: [174, 92] },
+    { id: 'junior-high', probeCell: [43, 25] },
+    { id: 'dormitory', probeCell: [225, 180] },
+    { id: 'zeta', probeCell: [62, 117] },
+    { id: 'nu', probeCell: [81, 116] },
+    { id: 'seminar', probeCell: [88, 127] },
+    { id: 'archery', probeCell: [8, 56] },
+    { id: 'security', probeCell: [152, 161] },
+    { id: 'hospital', probeCell: [230, 157] },
+  ]
+  const cellsIn = (ch: string): Array<[number, number]> => {
+    const out: Array<[number, number]> = []
+    CAMPUS_GRID.forEach((line, r) => {
+      for (let c = 0; c < line.length; c += 1) if (line[c] === ch) out.push([c, r])
+    })
+    return out
+  }
+  const bboxOf = (id: string) => {
+    const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch
+    const cells = cellsIn(ch)
+    return {
+      c0: Math.min(...cells.map(([c]) => c)),
+      r0: Math.min(...cells.map(([, r]) => r)),
+      c1: Math.max(...cells.map(([c]) => c)),
+      r1: Math.max(...cells.map(([, r]) => r)),
+    }
+  }
+  it('matches the independently read Google expectations per building', () => {
+    for (const exp of GOOGLE_EXPECTATIONS) {
+      const box = bboxOf(exp.id)
+      const inside: Array<[number, number]> = []
+      for (let r = box.r0; r <= box.r1; r += 1) {
+        for (let c = box.c0; c <= box.c1; c += 1) inside.push([c, r])
+      }
+      expect(inside).toContainEqual(exp.probeCell)
+      const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === exp.id)!.ch
+      expect(cellAt(exp.probeCell[0], exp.probeCell[1])).toBe(ch)
+    }
+  })
+})
+
 describe('shaped buildings', () => {
   it('keeps every row span filled with building cells', () => {
     for (const b of buildingsFromGrid()) {

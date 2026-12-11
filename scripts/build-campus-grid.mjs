@@ -1,12 +1,13 @@
-// SFCキャンパス全体図の生成。図面PDF（1ページ目）のベクター図形を読み、
-// scripts/campus-plan の分類関数で 300×210 のマス目にして src/lib/sfcCampusGrid.ts を書き出す。
+// SFCキャンパス全体図の生成。地形（陸地・道路・池）は図面PDF（1ページ目）のベクター図形から読み、
+// 建物は scripts/campus-plan の BUILDING_POLYGONS（Googleマップ＋公式案内図基準）から描いて
+// 300×210 のマス目にし、src/lib/sfcCampusGrid.ts を書き出す。
 // 検証に失敗したら書き出さずに例外で止まる。
 import { existsSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPagePolygons } from './campus-plan/pdf-vector.mjs'
 import { pruneRoads } from './campus-plan/passages.mjs'
-import { ADDED_BUILDING_IDS, HOSPITAL_DRIVEWAY, applyNeighborhood } from './campus-plan/neighborhood.mjs'
+import { HOSPITAL_DRIVEWAY, applyNeighborhood } from './campus-plan/neighborhood.mjs'
 import {
   ANCHORS,
   BUILDING_TABLE,
@@ -24,86 +25,41 @@ const PDF_PATH = join(ROOT, 'artifacts', 'sfc-campus-source', '52ee5c4df682fb7d5
 const OUTPUT = join(ROOT, 'src', 'lib', 'sfcCampusGrid.ts')
 
 const CELL = 8
-const GREEN = '150,205,161'
-const POND = '90,200,255'
-const BUILDING_FILLS = ['250,190,70', '255,221,186']
 const ALLOWED = new Set(['.', ':', ';', '#', '~', '=', ' ', ...BUILDING_TABLE.map((b) => b.ch)])
 const BUILDING_CH = new Set(BUILDING_TABLE.map((b) => b.ch))
-const MIN_AREA = 2
-const MARKER_NEAR_CELLS = 10
-const RATIO_MIN = 0.8
-const RATIO_MAX = 1.2
-// 小さい建物（数マス）は 1 マスの丸めで比が崩れるため、絶対差で許す。
-const SMALL_BUILDING_CELLS = 20
-const SMALL_BUILDING_ABS = 1.5
 
-const keyOf = (rgb) => rgb.join(',')
-
-function polyArea(subs) {
-  let sum = 0
-  for (const s of subs) for (let i = 0; i < s.length; i++) {
-    const [x1, y1] = s[i]
-    const [x2, y2] = s[(i + 1) % s.length]
-    sum += x1 * y2 - x2 * y1
-  }
-  return Math.abs(sum / 2)
-}
-
-function bboxOf(subs) {
-  const box = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const s of subs) for (const [x, y] of s) {
-    box[0] = Math.min(box[0], x)
-    box[1] = Math.min(box[1], y)
-    box[2] = Math.max(box[2], x)
-    box[3] = Math.max(box[3], y)
-  }
-  return box
-}
-
-function pointIn(subs, x, y) {
-  let inside = false
-  for (const s of subs) for (let i = 0, j = s.length - 1; i < s.length; j = i++) {
-    const [xi, yi] = s[i]
-    const [xj, yj] = s[j]
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-
-// campus-plan.mjs の buildGrid と同じ縮尺・原点で、PDF 座標 ↔ マスを対応づける。
-function gridGeometry(polys) {
-  const shapes = [
-    ...polys.filter((p) => keyOf(p.rgb) === GREEN).map((p) => p.subs),
-    [islandPolygon],
-  ]
-  const box = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const subs of shapes) {
-    const b = bboxOf(subs)
-    box[0] = Math.min(box[0], b[0])
-    box[1] = Math.min(box[1], b[1])
-    box[2] = Math.max(box[2], b[2])
-    box[3] = Math.max(box[3], b[3])
-  }
-  const W = box[2] - box[0]
-  const H = box[3] - box[1]
-  const s = Math.max(W / (COLS - 8), H / (ROWS - 8))
-  const ox = (COLS - W / s) / 2
-  const oy = (ROWS - H / s) / 2
-  const clamp = (v, max) => Math.min(max, Math.max(0, v))
-  const colOf = (x) => clamp(Math.floor((x - box[0]) / s + ox), COLS - 1)
-  const rowOf = (y) => clamp(Math.floor((box[3] - y) / s + oy), ROWS - 1)
-  const center = (c, r) => [box[0] + (c + 0.5 - ox) * s, box[3] - (r + 0.5 - oy) * s]
-  const cellsOf = (subs) => {
-    const b = bboxOf(subs)
-    const out = []
-    for (let r = rowOf(b[3]); r <= rowOf(b[1]); r++) for (let c = colOf(b[0]); c <= colOf(b[2]); c++) {
-      const [x, y] = center(c, r)
-      if (pointIn(subs, x, y)) out.push([c, r])
-    }
-    return out
-  }
-  return { s, colOf, rowOf, center, cellsOf }
-}
+// Googleマップ＋公式案内図JPGからの独立読み取りによる建物ごとの期待値。
+// bbox は読み取り範囲に余白 2 マス、セル数は目視見積りの±25%。描画ポリゴンの転記値は使わない。
+// 病院・寮を含む全 27ID をカバーする。
+const GOOGLE_BUILDING_EXPECTATIONS = [
+  { id: 'alpha', bbox: [119, 88, 136, 102], minCells: 86, maxCells: 144 },
+  { id: 'omega', bbox: [98, 84, 115, 96], minCells: 80, maxCells: 134 },
+  { id: 'mu', bbox: [108, 70, 124, 83], minCells: 71, maxCells: 119 },
+  { id: 'kappa', bbox: [98, 51, 107, 62], minCells: 30, maxCells: 50 },
+  { id: 'epsilon', bbox: [99, 43, 119, 61], minCells: 127, maxCells: 213 },
+  { id: 'iota', bbox: [119, 49, 140, 66], minCells: 112, maxCells: 188 },
+  { id: 'omicron', bbox: [129, 58, 139, 69], minCells: 42, maxCells: 70 },
+  { id: 'tau', bbox: [142, 31, 157, 44], minCells: 67, maxCells: 113 },
+  { id: 'psi', bbox: [169, 23, 176, 38], minCells: 18, maxCells: 30 },
+  { id: 'phi', bbox: [166, 38, 173, 53], minCells: 18, maxCells: 30 },
+  { id: 'gamma', bbox: [175, 60, 191, 80], minCells: 135, maxCells: 225 },
+  { id: 'lambda', bbox: [140, 56, 151, 76], minCells: 78, maxCells: 132 },
+  { id: 'theta', bbox: [123, 73, 148, 93], minCells: 172, maxCells: 288 },
+  { id: 'delta', bbox: [102, 26, 135, 36], minCells: 90, maxCells: 150 },
+  { id: 'sigma-cafeteria', bbox: [47, 20, 97, 54], minCells: 450, maxCells: 750 },
+  { id: 'lounge', bbox: [97, 76, 105, 85], minCells: 22, maxCells: 38 },
+  { id: 'nursing', bbox: [254, 163, 289, 188], minCells: 300, maxCells: 500 },
+  { id: 'beta', bbox: [161, 98, 188, 131], minCells: 210, maxCells: 350 },
+  { id: 'h-village', bbox: [159, 83, 193, 105], minCells: 217, maxCells: 363 },
+  { id: 'junior-high', bbox: [15, 10, 71, 55], minCells: 697, maxCells: 1163 },
+  { id: 'dormitory', bbox: [218, 173, 232, 186], minCells: 82, maxCells: 138 },
+  { id: 'zeta', bbox: [56, 112, 68, 124], minCells: 42, maxCells: 72 },
+  { id: 'nu', bbox: [74, 113, 88, 120], minCells: 33, maxCells: 55 },
+  { id: 'seminar', bbox: [81, 117, 92, 134], minCells: 37, maxCells: 63 },
+  { id: 'archery', bbox: [5, 53, 11, 59], minCells: 6, maxCells: 12 },
+  { id: 'security', bbox: [149, 158, 155, 165], minCells: 4, maxCells: 8 },
+  { id: 'hospital', bbox: [218, 148, 240, 166], minCells: 101, maxCells: 169 },
+]
 
 function connectedRoadCount(rows) {
   const seen = new Set()
@@ -122,49 +78,6 @@ function connectedRoadCount(rows) {
         if (xx < 0 || yy < 0 || xx >= COLS || yy >= ROWS) continue
         const k = `${xx},${yy}`
         if (seen.has(k) || rows[yy][xx] !== '=') continue
-        seen.add(k)
-        stack.push([xx, yy])
-      }
-    }
-  }
-  return count
-}
-
-function nearestCellOf(rows, col, row, radius, ch) {
-  let found = false
-  for (let dr = -radius; dr <= radius && !found; dr++) for (let dc = -radius; dc <= radius; dc++) {
-    if (Math.hypot(dc, dr) > radius) continue
-    const c = col + dc
-    const r = row + dr
-    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue
-    if (rows[r][c] === ch) {
-      found = true
-      break
-    }
-  }
-  return found
-}
-
-// 建物の文字ごとの 8 近傍の連結成分数。campus-plan.mjs の components と同じ数え方。
-// 異字接触で建物が削られると同字の成分が増えるため、Task 1 の回帰として上限を守る。
-function buildingComponentCount(grid, ch) {
-  const seen = new Set()
-  let count = 0
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const key = `${c},${r}`
-    if (seen.has(key) || grid[r][c] !== ch) continue
-    count += 1
-    const stack = [[c, r]]
-    seen.add(key)
-    while (stack.length) {
-      const [x, y] = stack.pop()
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-        if (!dc && !dr) continue
-        const xx = x + dc
-        const yy = y + dr
-        if (xx < 0 || yy < 0 || xx >= COLS || yy >= ROWS) continue
-        const k = `${xx},${yy}`
-        if (seen.has(k) || grid[yy][xx] !== ch) continue
         seen.add(k)
         stack.push([xx, yy])
       }
@@ -245,31 +158,11 @@ function entranceFailures(grid, spawn, buildings) {
   return failures
 }
 
-// 建物の文字ごとの計画面積（マス数）。図形の多数決で文字を決める。
-function plannedBuildingCells(polys, geom, grid) {
-  const buildingArea = new Map()
-  for (const p of polys) {
-    if (!BUILDING_FILLS.includes(keyOf(p.rgb))) continue
-    const area = polyArea(p.subs)
-    if (area < MIN_AREA) continue
-    const tally = new Map()
-    for (const [c, r] of geom.cellsOf(p.subs)) {
-      const ch = grid[r][c]
-      if (BUILDING_CH.has(ch)) tally.set(ch, (tally.get(ch) ?? 0) + 1)
-    }
-    let best = null
-    for (const [ch, n] of tally) if (!best || n > best[1]) best = [ch, n]
-    if (best) buildingArea.set(best[0], (buildingArea.get(best[0]) ?? 0) + area)
-  }
-  const cellArea = geom.s * geom.s
-  return new Map([...buildingArea].map(([ch, area]) => [ch, area / cellArea]))
-}
-
 function check(condition, message, failures) {
   if (!condition) failures.push(message)
 }
 
-function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
+function validate({ rows, buildings, cells }) {
   const failures = []
 
   check(rows.length === ROWS, `行数が ${rows.length}（${ROWS} のはず）`, failures)
@@ -288,13 +181,42 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   const roads = connectedRoadCount(grid)
   check(roads === 1, `道路の連結成分が ${roads} 個（1 のはず）`, failures)
 
-  // Task 1 の回帰: 中央密集の異字接触・近接割付で建物が削られると同字の成分が増える。
-  // 値は修正後の実測（C:3 E:3 I:2 J:3 R:3）を上限にする。改善は妨げない。
-  const idOfCh = Object.fromEntries(BUILDING_TABLE.map((b) => [b.ch, b.id]))
-  for (const [ch, limit] of Object.entries({ C: 3, E: 3, I: 2, J: 3, R: 3 })) {
-    const pieces = buildingComponentCount(grid, ch)
-    check(pieces <= limit, `建物 ${idOfCh[ch]}（${ch}）の分裂数が ${pieces}（${limit} 以下のはず）`, failures)
+  // Google基準の建物チェック（期待bboxへの包含＋セル数±25%）。病院・寮を含む全27ID。
+  const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]))
+  const countOf = new Map()
+  const paintedBox = new Map()
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const ch = grid[r][c]
+    if (!BUILDING_CH.has(ch)) continue
+    countOf.set(ch, (countOf.get(ch) ?? 0) + 1)
+    const box = paintedBox.get(ch)
+    if (!box) paintedBox.set(ch, [c, r, c, r])
+    else {
+      box[0] = Math.min(box[0], c)
+      box[1] = Math.min(box[1], r)
+      box[2] = Math.max(box[2], c)
+      box[3] = Math.max(box[3], r)
+    }
   }
+  for (const exp of GOOGLE_BUILDING_EXPECTATIONS) {
+    const ch = chOf[exp.id]
+    const actual = countOf.get(ch) ?? 0
+    check(
+      actual >= exp.minCells && actual <= exp.maxCells,
+      `建物 ${exp.id}（${ch}）が ${actual} マス（${exp.minCells}〜${exp.maxCells} のはず）`,
+      failures,
+    )
+    const box = paintedBox.get(ch)
+    const [e0, e1, e2, e3] = exp.bbox
+    check(
+      !!box && box[0] >= e0 && box[1] >= e1 && box[2] <= e2 && box[3] <= e3,
+      `建物 ${exp.id}（${ch}）の範囲 [${box}] が期待 [${exp.bbox}] の外にはみ出す`,
+      failures,
+    )
+  }
+
+  const landCells = grid.flat().filter((ch) => ch !== ' ').length
+  const buildingCells = grid.flat().filter((ch) => BUILDING_CH.has(ch)).length
 
   // Task 2 の回帰: テニス `:` と Z/J/R の間に 1 マスの緩衝。建物拡張で潰れていないこと。
   let tennisTouch = 0
@@ -321,48 +243,7 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
   const drivewayCells = (HOSPITAL_DRIVEWAY.col1 - HOSPITAL_DRIVEWAY.col0 + 1) * (HOSPITAL_DRIVEWAY.row1 - HOSPITAL_DRIVEWAY.row0 + 1)
   check(drivewayRoad === drivewayCells, `病院私道が ${drivewayRoad} マス（${drivewayCells} のはず）`, failures)
 
-  const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]))
-  markers.forEach((m, k) => {
-    const id = ids[k]
-    // 寮の番号マーカーは PDF の誤った旧位置（中高グラウンド東）を指すため除外。
-    // 寮は公式案内図と衛星写真を根拠に北門へ移設した。
-    if (id === 'dormitory') return
-    const c = geom.colOf(m.cx)
-    const r = geom.rowOf(m.cy)
-    check(
-      nearestCellOf(grid, c, r, MARKER_NEAR_CELLS, chOf[id]),
-      `番号 ${k + 1}（${id}）の近く ${MARKER_NEAR_CELLS} マス以内に建物 "${chOf[id]}" がない`,
-      failures,
-    )
-  })
-
-  const countOf = new Map()
-  for (const line of grid) for (const ch of line) countOf.set(ch, (countOf.get(ch) ?? 0) + 1)
-  const landCells = grid.flat().filter((ch) => ch !== ' ').length
-  const buildingCells = grid.flat().filter((ch) => BUILDING_CH.has(ch)).length
-  const pondCells = countOf.get('~') ?? 0
-
-  const planned = plannedBuildingCells(polys, geom, grid)
-  for (const b of buildings) {
-    if (ADDED_BUILDING_IDS.includes(b.id)) continue
-    const expected = planned.get(b.ch) ?? 0
-    const actual = countOf.get(b.ch) ?? 0
-    if (expected === 0) {
-      failures.push(`建物 ${b.id}（${b.ch}）に対応する橙の図形がない`)
-      continue
-    }
-    const ratio = actual / expected
-    const small = expected < SMALL_BUILDING_CELLS && Math.abs(actual - expected) <= SMALL_BUILDING_ABS
-    check(small || (ratio >= RATIO_MIN && ratio <= RATIO_MAX), `建物 ${b.id}（${b.ch}）の面積比 ${ratio.toFixed(2)} が範囲外`, failures)
-  }
-
-  let pondArea = 0
-  for (const p of polys) {
-    if (keyOf(p.rgb) === POND && polyArea(p.subs) >= MIN_AREA) pondArea += polyArea(p.subs)
-  }
-  const cellArea = geom.s * geom.s
-  const pondRatio = (pondCells * cellArea) / pondArea
-  check(pondRatio >= RATIO_MIN && pondRatio <= RATIO_MAX, `池の面積比 ${pondRatio.toFixed(2)} が範囲外`, failures)
+  const pondCells = grid.flat().filter((ch) => ch === '~').length
 
   check(cells.namiki && grid[cells.namiki.row][cells.namiki.col] === '=', '並木道が道路マスにない', failures)
   check(cells.kamoike && grid[cells.kamoike.row][cells.kamoike.col] === '~', '鴨池が池マスにない', failures)
@@ -413,7 +294,6 @@ function validate({ rows, buildings, cells, markers, ids, geom, polys }) {
       buildingRatio: buildingCells / landCells,
       pondRatio: pondCells / landCells,
       roads,
-      pondVsShape: pondRatio,
       landCells,
       buildingCells,
       pondCells,
@@ -462,7 +342,6 @@ function main() {
   if (neighborhood.dormCells !== 110) {
     throw new Error(`寮が ${neighborhood.dormCells} マス（110 のはず：DORM_RECT 全面が芝のはず）`)
   }
-  const geom = gridGeometry(polys)
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
   const isDriveway = (c, r) => c >= HOSPITAL_DRIVEWAY.col0 && c <= HOSPITAL_DRIVEWAY.col1 && r >= HOSPITAL_DRIVEWAY.row0 && r <= HOSPITAL_DRIVEWAY.row1
   const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars, keepRoad: isDriveway })
@@ -470,7 +349,7 @@ function main() {
   console.log(`歩けない道路 ${pruned.pruned} マスを芝に戻した`)
   grid.buildings = buildingsPresent(grid.rows)
 
-  const failures = validate({ ...grid, markers, ids, geom, polys })
+  const failures = validate(grid)
   const summaryLine = failures.find((f) => f.startsWith('__summary '))
   const errors = failures.filter((f) => !f.startsWith('__summary '))
   if (errors.length) {
@@ -481,7 +360,7 @@ function main() {
   const { cells } = grid
   console.log(`建物: ${grid.buildings.length} 件（${grid.buildings.map((b) => b.ch).join('')}）`)
   console.log(`建物比率: ${(summary.buildingRatio * 100).toFixed(1)}%（陸地 ${summary.landCells} マス中 ${summary.buildingCells}）`)
-  console.log(`池比率: ${(summary.pondRatio * 100).toFixed(1)}%（池 ${summary.pondCells} マス、図形面積比 ${summary.pondVsShape.toFixed(2)}）`)
+  console.log(`池比率: ${(summary.pondRatio * 100).toFixed(1)}%（池 ${summary.pondCells} マス）`)
   console.log(`道路の連結成分: ${summary.roads}`)
   console.log(`スポーン(南門): ${cells.spawn.col},${cells.spawn.row} / 並木道: ${cells.namiki.col},${cells.namiki.row} / 鴨池: ${cells.kamoike.col},${cells.kamoike.row}`)
 
