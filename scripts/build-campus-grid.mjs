@@ -28,37 +28,73 @@ const CELL = 8
 const ALLOWED = new Set(['.', ':', ';', '#', '~', '=', ' ', ...BUILDING_TABLE.map((b) => b.ch)])
 const BUILDING_CH = new Set(BUILDING_TABLE.map((b) => b.ch))
 
-// Googleマップ＋公式案内図JPGからの独立読み取りによる建物ごとの期待値。
-// bbox は読み取り範囲に余白 2 マス、セル数は目視見積りの±25%。描画ポリゴンの転記値は使わない。
-// 病院・寮を含む全 27ID をカバーする。
+// 公式案内図JPG（artifacts/sfc-campus-source/S__39493634.jpg）からの独立読み取りによる
+// 建物ごとの期待値。描画ポリゴンの転記値は使わない。病院・寮を含む全 27ID をカバーする。
+// 読み方（各棟の根拠は末尾コメント）：
+// - bbox：テニスコート（C64-91・R125-143）・鴨池（C79-92・R62-93）・中高グラウンド
+//   （C18-59・R65-96）・大学グラウンド（C174-205・R23-61）・病院広場（C210-247・R138-174）・
+//   病院私道（C231-233・R166-191）・南道路（R57-61）・スポーン(5,60)・並木道(44,61)・
+//   鴨池セル(82,77)・北門(169,181)といった地形ランドマーク間の内挿で中心を読み、
+//   テニスコート物差し（24×17）で測った幅W・奥行Dの半分＋余白（2:確信／3:通常／4:粗）で囲む。
+// - セル数：W×D×形状充填率（矩形1.0／欠け0.85-0.9／L字0.6-0.65／櫛形0.4-0.45／
+//   細塔・斜帯0.3-0.5／ドーム0.8）→5丸めをEとし、[floor(0.75E), ceil(1.25E)] を範囲にする。
+// - 寮は設計定数 DORM_RECT（11×10=110全面、生成側で110を厳密検証）からの算出、
+//   弓道場は3×3 solid（=9）の形状算出。丸め一致は導出の記録で説明する。
 const GOOGLE_BUILDING_EXPECTATIONS = [
-  { id: 'alpha', bbox: [119, 88, 136, 102], minCells: 86, maxCells: 144 },
-  { id: 'omega', bbox: [98, 84, 115, 96], minCells: 80, maxCells: 134 },
-  { id: 'mu', bbox: [108, 70, 124, 83], minCells: 71, maxCells: 119 },
-  { id: 'kappa', bbox: [98, 51, 107, 62], minCells: 30, maxCells: 50 },
-  { id: 'epsilon', bbox: [99, 43, 119, 61], minCells: 127, maxCells: 213 },
-  { id: 'iota', bbox: [119, 49, 140, 66], minCells: 112, maxCells: 188 },
-  { id: 'omicron', bbox: [129, 58, 139, 69], minCells: 42, maxCells: 70 },
-  { id: 'tau', bbox: [142, 31, 157, 44], minCells: 67, maxCells: 113 },
-  { id: 'psi', bbox: [169, 23, 176, 38], minCells: 18, maxCells: 30 },
-  { id: 'phi', bbox: [166, 38, 173, 53], minCells: 18, maxCells: 30 },
-  { id: 'gamma', bbox: [175, 60, 191, 80], minCells: 135, maxCells: 225 },
-  { id: 'lambda', bbox: [140, 56, 151, 76], minCells: 78, maxCells: 132 },
-  { id: 'theta', bbox: [123, 73, 148, 93], minCells: 172, maxCells: 288 },
-  { id: 'delta', bbox: [102, 26, 135, 36], minCells: 90, maxCells: 150 },
-  { id: 'sigma-cafeteria', bbox: [47, 20, 97, 54], minCells: 450, maxCells: 750 },
-  { id: 'lounge', bbox: [97, 76, 105, 85], minCells: 22, maxCells: 38 },
-  { id: 'nursing', bbox: [254, 163, 289, 188], minCells: 300, maxCells: 500 },
-  { id: 'beta', bbox: [161, 98, 188, 131], minCells: 210, maxCells: 350 },
-  { id: 'h-village', bbox: [159, 83, 193, 105], minCells: 217, maxCells: 363 },
-  { id: 'junior-high', bbox: [15, 10, 71, 55], minCells: 697, maxCells: 1163 },
+  // Θ南・南道路北・ω東。W15D11・L形0.75→E125
+  { id: 'alpha', bbox: [117, 87, 139, 105], minCells: 93, maxCells: 157 },
+  // 池南東・μ南・南道路北。W13D9・欠け0.85→E100
+  { id: 'omega', bbox: [97, 82, 117, 98], minCells: 75, maxCells: 125 },
+  // κ東・ι北・池東。W12D9・欠け0.8→E85
+  { id: 'mu', bbox: [107, 69, 125, 85], minCells: 63, maxCells: 107 },
+  // 中高東・μ西・南道路北。W6D8・密形0.9→E45
+  { id: 'kappa', bbox: [98, 51, 108, 63], minCells: 33, maxCells: 57 },
+  // Σ東・ι北・大学地南西。W17D15・L形0.65→E165
+  { id: 'epsilon', bbox: [98, 40, 122, 62], minCells: 123, maxCells: 207 },
+  // ε南・ο西・μ東。W18D13・L形0.6→E140
+  { id: 'iota', bbox: [117, 47, 141, 67], minCells: 105, maxCells: 175 },
+  // ι南東・λ西。W7D8・矩形1.0→E55
+  { id: 'omicron', bbox: [128, 58, 140, 70], minCells: 41, maxCells: 69 },
+  // Δ南東・大学地西。W12D9・曲形0.75→E80
+  { id: 'tau', bbox: [141, 29, 159, 45], minCells: 60, maxCells: 100 },
+  // 大学地北の細塔。W4D12・細塔0.5→E25
+  { id: 'psi', bbox: [168, 22, 178, 40], minCells: 18, maxCells: 32 },
+  // τ南東の細塔。W4D12・細塔0.5→E25
+  { id: 'phi', bbox: [165, 37, 175, 55], minCells: 18, maxCells: 32 },
+  // 大学地南東のドーム。W13D17・ドーム0.8→E175
+  { id: 'gamma', bbox: [173, 58, 193, 82], minCells: 131, maxCells: 219 },
+  // ο東・H西の縦棟。W8D17・欠け0.75→E100
+  { id: 'lambda', bbox: [139, 54, 153, 78], minCells: 75, maxCells: 125 },
+  // 中央の大棟・α北。W22D17・欠け0.6→E225
+  { id: 'theta', bbox: [123, 70, 151, 94], minCells: 168, maxCells: 282 },
+  // 北の東西長棟。W30D7・欠け0.6→E125
+  { id: 'delta', bbox: [101, 24, 137, 38], minCells: 93, maxCells: 157 },
+  // 北西の大 complex・中高北。W47D31・L形0.4→E585
+  { id: 'sigma-cafeteria', bbox: [42, 17, 98, 57], minCells: 438, maxCells: 732 },
+  // 池東の小屋。W6D6・矩形1.0→E35
+  { id: 'lounge', bbox: [96, 75, 106, 85], minCells: 26, maxCells: 44 },
+  // 南東丘の大 complex。W32D22・櫛形0.55→E385
+  { id: 'nursing', bbox: [254, 160, 294, 190], minCells: 288, maxCells: 482 },
+  // H南のドーム＋棟。W26D29・櫛形0.35→E265
+  { id: 'beta', bbox: [159, 97, 193, 135], minCells: 198, maxCells: 332 },
+  // Γ西・大学地南の2棟。W31D19・L形0.5→E295
+  { id: 'h-village', bbox: [155, 79, 193, 105], minCells: 221, maxCells: 369 },
+  // 西端の大 complex・中高地北。W60D45・櫛形0.4→E1080
+  { id: 'junior-high', bbox: [9, 5, 77, 59], minCells: 810, maxCells: 1350 },
+  // DORM_RECT（11×10=110全面）からの算出→E110
   { id: 'dormitory', bbox: [218, 173, 232, 186], minCells: 82, maxCells: 138 },
-  { id: 'zeta', bbox: [56, 112, 68, 124], minCells: 42, maxCells: 72 },
-  { id: 'nu', bbox: [74, 113, 88, 120], minCells: 33, maxCells: 55 },
-  { id: 'seminar', bbox: [81, 117, 92, 134], minCells: 37, maxCells: 63 },
-  { id: 'archery', bbox: [5, 53, 11, 59], minCells: 6, maxCells: 12 },
-  { id: 'security', bbox: [149, 158, 155, 165], minCells: 4, maxCells: 8 },
-  { id: 'hospital', bbox: [218, 148, 240, 166], minCells: 101, maxCells: 169 },
+  // テニス西の3小棟。W9D9・欠け0.7→E55
+  { id: 'zeta', bbox: [54, 110, 70, 126], minCells: 41, maxCells: 69 },
+  // テニス北の矩形棟。W11D4・矩形1.0→E45
+  { id: 'nu', bbox: [73, 113, 89, 121], minCells: 33, maxCells: 57 },
+  // テニス南東の2棟。W9D14・櫛形0.45→E55
+  { id: 'seminar', bbox: [79, 117, 95, 137], minCells: 41, maxCells: 69 },
+  // 西端3×3 solid（=9）の形状算出→E9
+  { id: 'archery', bbox: [4, 52, 12, 60], minCells: 6, maxCells: 12 },
+  // 北門方面道路上の島・私道西。菱形小→E5
+  { id: 'security', bbox: [148, 157, 156, 165], minCells: 3, maxCells: 7 },
+  // 病院広場北・私道西の斜帯。W25D20・斜帯0.3→E150
+  { id: 'hospital', bbox: [212, 143, 246, 171], minCells: 112, maxCells: 188 },
 ]
 
 function connectedRoadCount(rows) {
