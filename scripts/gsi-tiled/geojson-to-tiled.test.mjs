@@ -131,6 +131,20 @@ describe('rasterize', () => {
     expect(grid[0 * 10 + 9]).toBe(GID.ground)
   })
 
+  it('水域ライン（河川）を幅つきで塗る', () => {
+    const grid = rasterize(
+      [
+        {
+          type: 'Feature',
+          properties: { kind: 'water' },
+          geometry: { type: 'LineString', coordinates: [[0, 20], [80, 20]] },
+        },
+      ],
+      { ...small, waterHalfWidth: 4 },
+    )
+    expect(grid[3 * 10 + 5]).toBe(GID.water)
+  })
+
   it('重複する建物は建物のまま（上書きで壊れない）', () => {
     const b = {
       type: 'Feature',

@@ -1,0 +1,514 @@
+{
+  "tiles": [
+    {
+      "z": 16,
+      "x": 58146,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58146/25869.pbf",
+      "file": "raw/16_58146_25869.pbf",
+      "bytes": 51218,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58146,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58146/25870.pbf",
+      "file": "raw/16_58146_25870.pbf",
+      "bytes": 45007,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58146,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58146/25871.pbf",
+      "file": "raw/16_58146_25871.pbf",
+      "bytes": 32042,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58146,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58146/25872.pbf",
+      "file": "raw/16_58146_25872.pbf",
+      "bytes": 23589,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58146,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58146/25873.pbf",
+      "file": "raw/16_58146_25873.pbf",
+      "bytes": 21744,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58146,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58146/25874.pbf",
+      "file": "raw/16_58146_25874.pbf",
+      "bytes": 19445,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58147,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58147/25869.pbf",
+      "file": "raw/16_58147_25869.pbf",
+      "bytes": 46706,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58147,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58147/25870.pbf",
+      "file": "raw/16_58147_25870.pbf",
+      "bytes": 34204,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58147,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58147/25871.pbf",
+      "file": "raw/16_58147_25871.pbf",
+      "bytes": 30415,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58147,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58147/25872.pbf",
+      "file": "raw/16_58147_25872.pbf",
+      "bytes": 32521,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58147,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58147/25873.pbf",
+      "file": "raw/16_58147_25873.pbf",
+      "bytes": 21290,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58147,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58147/25874.pbf",
+      "file": "raw/16_58147_25874.pbf",
+      "bytes": 21916,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58148,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58148/25869.pbf",
+      "file": "raw/16_58148_25869.pbf",
+      "bytes": 47938,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58148,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58148/25870.pbf",
+      "file": "raw/16_58148_25870.pbf",
+      "bytes": 27745,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58148,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58148/25871.pbf",
+      "file": "raw/16_58148_25871.pbf",
+      "bytes": 28309,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58148,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58148/25872.pbf",
+      "file": "raw/16_58148_25872.pbf",
+      "bytes": 19555,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58148,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58148/25873.pbf",
+      "file": "raw/16_58148_25873.pbf",
+      "bytes": 19260,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58148,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58148/25874.pbf",
+      "file": "raw/16_58148_25874.pbf",
+      "bytes": 23307,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58149,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58149/25869.pbf",
+      "file": "raw/16_58149_25869.pbf",
+      "bytes": 29089,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58149,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58149/25870.pbf",
+      "file": "raw/16_58149_25870.pbf",
+      "bytes": 15621,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58149,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58149/25871.pbf",
+      "file": "raw/16_58149_25871.pbf",
+      "bytes": 17337,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58149,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58149/25872.pbf",
+      "file": "raw/16_58149_25872.pbf",
+      "bytes": 22441,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58149,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58149/25873.pbf",
+      "file": "raw/16_58149_25873.pbf",
+      "bytes": 24842,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58149,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58149/25874.pbf",
+      "file": "raw/16_58149_25874.pbf",
+      "bytes": 27857,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58150,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58150/25869.pbf",
+      "file": "raw/16_58150_25869.pbf",
+      "bytes": 41323,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58150,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58150/25870.pbf",
+      "file": "raw/16_58150_25870.pbf",
+      "bytes": 16570,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58150,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58150/25871.pbf",
+      "file": "raw/16_58150_25871.pbf",
+      "bytes": 20431,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58150,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58150/25872.pbf",
+      "file": "raw/16_58150_25872.pbf",
+      "bytes": 22887,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58150,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58150/25873.pbf",
+      "file": "raw/16_58150_25873.pbf",
+      "bytes": 26857,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58150,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58150/25874.pbf",
+      "file": "raw/16_58150_25874.pbf",
+      "bytes": 26273,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58151,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58151/25869.pbf",
+      "file": "raw/16_58151_25869.pbf",
+      "bytes": 35988,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58151,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58151/25870.pbf",
+      "file": "raw/16_58151_25870.pbf",
+      "bytes": 31263,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58151,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58151/25871.pbf",
+      "file": "raw/16_58151_25871.pbf",
+      "bytes": 25427,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58151,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58151/25872.pbf",
+      "file": "raw/16_58151_25872.pbf",
+      "bytes": 32810,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58151,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58151/25873.pbf",
+      "file": "raw/16_58151_25873.pbf",
+      "bytes": 45095,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58151,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58151/25874.pbf",
+      "file": "raw/16_58151_25874.pbf",
+      "bytes": 45150,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58152,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58152/25869.pbf",
+      "file": "raw/16_58152_25869.pbf",
+      "bytes": 45856,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58152,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58152/25870.pbf",
+      "file": "raw/16_58152_25870.pbf",
+      "bytes": 57807,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58152,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58152/25871.pbf",
+      "file": "raw/16_58152_25871.pbf",
+      "bytes": 60264,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58152,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58152/25872.pbf",
+      "file": "raw/16_58152_25872.pbf",
+      "bytes": 42751,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58152,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58152/25873.pbf",
+      "file": "raw/16_58152_25873.pbf",
+      "bytes": 44626,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58152,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58152/25874.pbf",
+      "file": "raw/16_58152_25874.pbf",
+      "bytes": 69625,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58153,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58153/25869.pbf",
+      "file": "raw/16_58153_25869.pbf",
+      "bytes": 36181,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58153,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58153/25870.pbf",
+      "file": "raw/16_58153_25870.pbf",
+      "bytes": 32347,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58153,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58153/25871.pbf",
+      "file": "raw/16_58153_25871.pbf",
+      "bytes": 47057,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58153,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58153/25872.pbf",
+      "file": "raw/16_58153_25872.pbf",
+      "bytes": 39069,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58153,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58153/25873.pbf",
+      "file": "raw/16_58153_25873.pbf",
+      "bytes": 35125,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58153,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58153/25874.pbf",
+      "file": "raw/16_58153_25874.pbf",
+      "bytes": 55604,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58154,
+      "y": 25869,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58154/25869.pbf",
+      "file": "raw/16_58154_25869.pbf",
+      "bytes": 13103,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58154,
+      "y": 25870,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58154/25870.pbf",
+      "file": "raw/16_58154_25870.pbf",
+      "bytes": 19706,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58154,
+      "y": 25871,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58154/25871.pbf",
+      "file": "raw/16_58154_25871.pbf",
+      "bytes": 34566,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58154,
+      "y": 25872,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58154/25872.pbf",
+      "file": "raw/16_58154_25872.pbf",
+      "bytes": 49077,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58154,
+      "y": 25873,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58154/25873.pbf",
+      "file": "raw/16_58154_25873.pbf",
+      "bytes": 66987,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    },
+    {
+      "z": 16,
+      "x": 58154,
+      "y": 25874,
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/16/58154/25874.pbf",
+      "file": "raw/16_58154_25874.pbf",
+      "bytes": 59889,
+      "fetchedAt": "2026-12-11T10:13:59.268Z"
+    }
+  ],
+  "endpoint": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap",
+  "zoom": 16,
+  "bbox": [
+    139.41,
+    35.38,
+    139.45,
+    35.4
+  ],
+  "note": "国土地理院ベクトルタイル提供実験（experimental_bvmap）。基本測量成果ではない。コンテンツ利用規約に従い出典明示して利用する。",
+  "processing": {
+    "builtAt": "2026-12-11T10:29:33.599Z",
+    "steps": [
+      "merge per-layer GeoJSON (3857)",
+      "reproject to EPSG:6677",
+      "assign kind",
+      "rasterize 8m north-up",
+      "toTiledJson",
+      "diffAgainstLegacy"
+    ],
+    "outputs": [
+      "sfc_gsi_tiled.json",
+      "diff-report.json"
+    ]
+  }
+}

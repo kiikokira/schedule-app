@@ -7,6 +7,8 @@ export type AttributionInput = {
   approvalNo?: string
   /** GSI由来を使う場合true。Keio由来のみの場合は別文言を使う。 */
   usesGsi?: boolean
+  /** GSIベクトルタイル提供実験のデータを使う場合true（基本測量成果ではない） */
+  usesGsiVectorTiles?: boolean
   /** Keio由来を使う場合true（許諾確認後のみtrueにする）。 */
   usesKeio?: boolean
 }
@@ -14,6 +16,12 @@ export type AttributionInput = {
 export function gsiCreditLine(input: AttributionInput): string {
   if (!input.usesGsi) return ''
   return '基盤地図情報（国土地理院）を加工して作成'
+}
+
+/** ベクトルタイル提供実験データ用の出典文言。承認番号は不要（基本測量成果ではない）。 */
+export function gsiVectorTileCreditLine(input: AttributionInput): string {
+  if (!input.usesGsiVectorTiles) return ''
+  return '国土地理院ベクトルタイル提供実験を加工して作成'
 }
 
 export function approvalLine(input: AttributionInput): string {
@@ -29,5 +37,5 @@ export function keioCreditLine(input: AttributionInput): string {
 
 /** 地図表示中に常時表示すべき行の一覧（空行なし）。 */
 export function attributionLines(input: AttributionInput): string[] {
-  return [approvalLine(input), gsiCreditLine(input), keioCreditLine(input)].filter((s) => s.length > 0)
+  return [approvalLine(input), gsiCreditLine(input), gsiVectorTileCreditLine(input), keioCreditLine(input)].filter((s) => s.length > 0)
 }

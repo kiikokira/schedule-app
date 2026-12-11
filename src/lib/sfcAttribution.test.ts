@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approvalLine, attributionLines, gsiCreditLine, keioCreditLine } from './sfcAttribution'
+import { approvalLine, attributionLines, gsiCreditLine, gsiVectorTileCreditLine, keioCreditLine } from './sfcAttribution'
 
 describe('sfcAttribution', () => {
   it('GSI未使用なら空行のみ', () => {
@@ -19,5 +19,12 @@ describe('sfcAttribution', () => {
   it('Keioは許諾確認中の暫定文言', () => {
     expect(keioCreditLine({ usesKeio: true })).toContain('許諾条件確認中')
     expect(attributionLines({ usesGsi: true, approvalNo: 'X', usesKeio: true })).toHaveLength(3)
+  })
+
+  it('ベクトルタイル提供実験は承認番号なしで出典のみ', () => {
+    expect(gsiVectorTileCreditLine({ usesGsiVectorTiles: true })).toContain('ベクトルタイル提供実験')
+    expect(gsiVectorTileCreditLine({})).toBe('')
+    expect(approvalLine({ usesGsiVectorTiles: true })).toBe('')
+    expect(attributionLines({ usesGsiVectorTiles: true })).toEqual(['国土地理院ベクトルタイル提供実験を加工して作成'])
   })
 })

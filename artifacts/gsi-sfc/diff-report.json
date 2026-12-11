@@ -1,0 +1,153 @@
+{
+  "generatedAt": "2026-12-11T10:29:33.599Z",
+  "source": {
+    "endpoint": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap",
+    "zoom": 16,
+    "tileCount": 54,
+    "fetchBboxLonLat": [
+      139.4145,
+      35.3805,
+      139.4425,
+      35.3965
+    ],
+    "note": "国土地理院ベクトルタイル提供実験。基本測量成果ではない。コンテンツ利用規約に従い出典明示して利用。"
+  },
+  "crs": {
+    "source": "EPSG:3857（実ファイルのLayer SRSで確認。軸順 east,north）",
+    "target": "EPSG:6677（平面直角IX系。実ファイル確認後に確定する候補として採用）",
+    "transforms": "3857→6677をGDAL定義どおり1回のみ。JGD11/24間の水平変換なし。",
+    "axisOrder": "GeoJSONは[easting, northing]（RFC 7946）。ogrinfoのAXIS ORDER[1,2]で確認。"
+  },
+  "frame": {
+    "cell": 8,
+    "cols": 300,
+    "rows": 210,
+    "origin": {
+      "x": -38032,
+      "y": -68632
+    },
+    "minX": -38032,
+    "minY": -68632,
+    "maxX": -35632,
+    "maxY": -66952
+  },
+  "campusCenterLonLat": [
+    139.4279,
+    35.3883
+  ],
+  "campusCenter6677": {
+    "x": -36831.992980052935,
+    "y": -67787.90621072812
+  },
+  "missingLayers": [],
+  "census": {
+    "building/Polygon": 17344,
+    "building/MultiPolygon": 22,
+    "building/LineString": 18956,
+    "building/MultiLineString": 57,
+    "building/GeometryCollection": 23,
+    "waterarea/Polygon": 139,
+    "waterarea/MultiPolygon": 29,
+    "river/LineString": 264,
+    "river/MultiLineString": 340,
+    "road/MultiLineString": 10312,
+    "label/Point": 90
+  },
+  "kindCount": {
+    "building/Polygon": 17344,
+    "building/MultiPolygon": 22,
+    "building/LineString": 18956,
+    "building/MultiLineString": 57,
+    "building/GeometryCollection": 23,
+    "water/Polygon": 139,
+    "water/MultiPolygon": 29,
+    "water/LineString": 264,
+    "water/MultiLineString": 340,
+    "road/MultiLineString": 10312,
+    "label/Point": 90
+  },
+  "skipped": 13,
+  "skippedSample": [
+    {
+      "index": 11604,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 14926,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 15368,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 16190,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 17569,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 20776,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 21033,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 21046,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 22235,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 22722,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 34316,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 35253,
+      "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 35770,
+      "reason": "unsupported-kind-geometry:building/Point"
+    }
+  ],
+  "outOfFrame": {
+    "building": 27858,
+    "water": 492,
+    "road": 7263
+  },
+  "spawnCell": {
+    "c": 146,
+    "r": 208
+  },
+  "diff": {
+    "road": 8728,
+    "water": 269,
+    "building": 4477,
+    "ground": 19426,
+    "tiledRoad": 13070,
+    "tiledWater": 1522,
+    "tiledBuilding": 10154,
+    "tiledGround": 38254,
+    "mismatch": 18441,
+    "total": 63000
+  },
+  "roadComponents": 233,
+  "checks": {
+    "hasBuildings": true,
+    "hasWater": true,
+    "hasRoads": true,
+    "roadConnected": false,
+    "spawnOnRoad": true
+  }
+}

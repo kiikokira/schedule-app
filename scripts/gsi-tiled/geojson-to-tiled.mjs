@@ -50,7 +50,7 @@ function distToSegment(px, py, ax, ay, bx, by) {
  * feature.properties.kind: 'ground' | 'road' | 'water' | 'building' | 'spawn' | 'quest' | 'label'
  * origin: { x, y } = グリッド(0,0)に対応するm座標（最小角）
  */
-export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, rows = ROWS_DEFAULT, origin = { x: 0, y: 0 }, roadHalfWidth = 2, stats = undefined } = {}) {
+export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, rows = ROWS_DEFAULT, origin = { x: 0, y: 0 }, roadHalfWidth = 2, waterHalfWidth = 3, buildingLineHalfWidth = 2, stats = undefined } = {}) {
   const grid = new Int8Array(cols * rows).fill(GID.ground)
   const put = (c, r, gid) => {
     if (c < 0 || r < 0 || c >= cols || r >= rows) return
@@ -84,6 +84,15 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
       continue
     }
     if (kind === 'ground' || kind === undefined) continue // 既定fillのため処理不要
+    paint(fi, kind, g)
+  }
+
+  // kind×geometry別の塗り分け。GeometryCollectionは構成要素ごとに再帰する。
+  function paint(fi, kind, g) {
+    if (g.type === 'GeometryCollection') {
+      for (const part of g.geometries ?? []) paint(fi, kind, part)
+      return
+    }
     if (kind === 'building' && (g.type === 'Polygon' || g.type === 'MultiPolygon')) {
       const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
       for (const poly of polys) {
@@ -107,25 +116,55 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
           }
         }
       }
-    } else if (kind === 'water' && (g.type === 'Polygon' || g.type === 'MultiPolygon')) {
-      const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
-      for (const poly of polys) {
-        let minX = Infinity
-        let minY = Infinity
-        let maxX = -Infinity
-        let maxY = -Infinity
-        for (const ring of poly) for (const [x, y] of ring) {
-          if (x < minX) minX = x
-          if (y < minY) minY = y
-          if (x > maxX) maxX = x
-          if (y > maxY) maxY = y
+    } else if (kind === 'water' && (g.type === 'Polygon' || g.type === 'MultiPolygon' || g.type === 'LineString' || g.type === 'MultiLineString')) {
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : null
+      if (lines) {
+        for (const line of lines) {
+          let minX = Infinity
+          let minY = Infinity
+          let maxX = -Infinity
+          let maxY = -Infinity
+          for (const [x, y] of line) {
+            if (x < minX) minX = x
+            if (y < minY) minY = y
+            if (x > maxX) maxX = x
+            if (y > maxY) maxY = y
+          }
+          const pad = waterHalfWidth + cell
+          const [c0, c1] = colRange(minX - pad, maxX + pad)
+          const [r0, r1] = rowRange(minY - pad, maxY + pad)
+          for (let r = r0; r <= r1; r++) {
+            for (let c = c0; c <= c1; c++) {
+              const p = cellCenter(c, r)
+              for (let i = 0; i + 1 < line.length; i++) {
+                if (distToSegment(p.x, p.y, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]) <= waterHalfWidth) {
+                  put(c, r, GID.water)
+                  break
+                }
+              }
+            }
+          }
         }
-        const [c0, c1] = colRange(minX, maxX)
-        const [r0, r1] = rowRange(minY, maxY)
-        for (let r = r0; r <= r1; r++) {
-          for (let c = c0; c <= c1; c++) {
-            const p = cellCenter(c, r)
-            if (pointInPolygon(p.x, p.y, poly)) put(c, r, GID.water)
+      } else {
+        const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
+        for (const poly of polys) {
+          let minX = Infinity
+          let minY = Infinity
+          let maxX = -Infinity
+          let maxY = -Infinity
+          for (const ring of poly) for (const [x, y] of ring) {
+            if (x < minX) minX = x
+            if (y < minY) minY = y
+            if (x > maxX) maxX = x
+            if (y > maxY) maxY = y
+          }
+          const [c0, c1] = colRange(minX, maxX)
+          const [r0, r1] = rowRange(minY, maxY)
+          for (let r = r0; r <= r1; r++) {
+            for (let c = c0; c <= c1; c++) {
+              const p = cellCenter(c, r)
+              if (pointInPolygon(p.x, p.y, poly)) put(c, r, GID.water)
+            }
           }
         }
       }
@@ -182,7 +221,36 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
         }
       }
     } else if ((kind === 'spawn' || kind === 'quest' || kind === 'label') && g.type === 'Point') {
-      continue // ラスタには塗らず、objectgroup側で扱う
+      return // ラスタには塗らず、objectgroup側で扱う
+    } else if (kind === 'building' && (g.type === 'LineString' || g.type === 'MultiLineString')) {
+      // 建物外周線（面を持たない線地物）。面と重なる分は無害に上書きされる。
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.coordinates
+      for (const line of lines) {
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+        for (const [x, y] of line) {
+          if (x < minX) minX = x
+          if (y < minY) minY = y
+          if (x > maxX) maxX = x
+          if (y > maxY) maxY = y
+        }
+        const pad = buildingLineHalfWidth + cell
+        const [c0, c1] = colRange(minX - pad, maxX + pad)
+        const [r0, r1] = rowRange(minY - pad, maxY + pad)
+        for (let r = r0; r <= r1; r++) {
+          for (let c = c0; c <= c1; c++) {
+            const p = cellCenter(c, r)
+            for (let i = 0; i + 1 < line.length; i++) {
+              if (distToSegment(p.x, p.y, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]) <= buildingLineHalfWidth) {
+                put(c, r, GID.building)
+                break
+              }
+            }
+          }
+        }
+      }
     } else {
       skip(fi, `unsupported-kind-geometry:${String(kind)}/${String(g.type)}`)
     }
