@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { MAP_W, MAP_H, SPAWN, BLOCKERS, HOTSPOTS, LABELS, AREA_LABELS, findNearbyHotspot, nearestArea } from './sfcCampusMap'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
-import { CAMPUS_AREA_CELLS, CAMPUS_BUILDING_CHARS, CAMPUS_CELL, CAMPUS_GRID, CAMPUS_NAMIKI_CELL } from './sfcCampusGrid'
+import { CAMPUS_AREA_CELLS, CAMPUS_BUILDING_CHARS, CAMPUS_CELL, CAMPUS_COLS, CAMPUS_GRID, CAMPUS_NAMIKI_CELL, CAMPUS_ROWS } from './sfcCampusGrid'
 import { cellAt, cellAtPoint, isBlockedCell, isRoadCell } from './sfcCampusGridQuery'
 import { isWalkable, nearestWalkable, type WalkOptions } from './sfcCampusMovement'
 
@@ -91,5 +91,19 @@ describe('SFC campus map', () => {
   it('keeps the layout size in step with the map', () => {
     expect(MAP_W).toBe(CAMPUS_LAYOUT.width)
     expect(MAP_H).toBe(CAMPUS_LAYOUT.height)
+  })
+  it('keeps the outer ring blank so the invisible walls hold', () => {
+    for (let c = 0; c < CAMPUS_COLS; c += 1) {
+      expect(CAMPUS_GRID[0][c]).toBe(' ')
+      expect(CAMPUS_GRID[CAMPUS_ROWS - 1][c]).toBe(' ')
+      expect(isWalkable(cellCenter(c, 0), o)).toBe(false)
+      expect(isWalkable(cellCenter(c, CAMPUS_ROWS - 1), o)).toBe(false)
+    }
+    for (let r = 0; r < CAMPUS_ROWS; r += 1) {
+      expect(CAMPUS_GRID[r][0]).toBe(' ')
+      expect(CAMPUS_GRID[r][CAMPUS_COLS - 1]).toBe(' ')
+      expect(isWalkable(cellCenter(0, r), o)).toBe(false)
+      expect(isWalkable(cellCenter(CAMPUS_COLS - 1, r), o)).toBe(false)
+    }
   })
 })
