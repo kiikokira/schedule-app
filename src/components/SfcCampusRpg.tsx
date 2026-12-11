@@ -3,6 +3,7 @@
 // 屋外と図書館の屋内は Scene で切り替え、移動時は約1秒の暗転を挟む。
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import SfcCampusCanvas from './SfcCampusCanvas'
+import SfcGsiRpg from './SfcGsiRpg'
 import type { CampusQuestSlot } from '../lib/sfcCampusQuests'
 import { questPanelState, questSummary, visibleSlots } from '../lib/sfcCampusQuests'
 import type { PadState } from '../lib/sfcCampusMovement'
@@ -141,6 +142,25 @@ export default function SfcCampusRpg({
   }
 
   useEffect(() => clearTimers, [])
+
+  // `?sfcmap=tiled` のときだけGSI由来マップ画面に切り替える（既定はlegacyのまま）。
+  // フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない。
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sfcmap') === 'tiled') {
+    return (
+      <SfcGsiRpg
+        level={level}
+        title={title}
+        expInLevel={expInLevel}
+        todayPages={todayPages}
+        totalPages={totalPages}
+        slots={slots}
+        slotsDone={slotsDone}
+        bulletin={bulletin}
+        onOpenToday={onOpenToday}
+        onOpenBook={onOpenBook}
+      />
+    )
+  }
 
   const startTransition = (to: { scene: SceneId; x: number; y: number }, label: string): void => {
     if (fadeRef.current) return

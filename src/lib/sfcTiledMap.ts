@@ -15,6 +15,8 @@ export type TiledSceneData = {
   cell: number
   cols: number
   rows: number
+  /** tilelayer(GID配列)。描画・検証用に保持する（parse時にサイズ検証済み）。 */
+  tiles: readonly number[]
   blockers: TiledBlocker[]
   hotspots: TiledHotspot[]
   labels: TiledLabel[]
@@ -90,6 +92,7 @@ export function parseTiledScene(json: unknown): TiledSceneData {
   const hotspots: TiledHotspot[] = []
   const labels: TiledLabel[] = []
   let spawn: { x: number; y: number } | null = null
+  let tiles: readonly number[] = []
 
   for (const layer of layers) {
     if (!isRecord(layer)) continue
@@ -102,6 +105,8 @@ export function parseTiledScene(json: unknown): TiledSceneData {
       }
       if (!Array.isArray(data)) throw new Error(`tiled: tilelayer ${str(layer.name)} data must be an array`)
       if (data.length !== cols * rows) throw new Error(`tiled: tilelayer ${str(layer.name)} size mismatch`)
+      // 描画用のタイルデータは最初のtilelayerを採用する（現行パイプラインはground単層）。
+      if (tiles.length === 0) tiles = data as number[]
       continue
     }
     if (str(layer.type) !== 'objectgroup') continue
@@ -144,5 +149,5 @@ export function parseTiledScene(json: unknown): TiledSceneData {
     }
   }
 
-  return { mapW: cols * cell, mapH: rows * cell, cell, cols, rows, blockers, hotspots, labels, spawn }
+  return { mapW: cols * cell, mapH: rows * cell, cell, cols, rows, tiles, blockers, hotspots, labels, spawn }
 }

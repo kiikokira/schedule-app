@@ -10,6 +10,7 @@ import { GID, diffAgainstLegacy, rasterize, toTiledJson } from './geojson-to-til
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const GSI_DIR = join(ROOT, 'artifacts', 'gsi-sfc')
+const PUBLIC_MAPS_DIR = join(ROOT, 'public', 'maps')
 const RAW_DIR = join(GSI_DIR, 'raw')
 const WORK_DIR = join(GSI_DIR, 'work')
 const OGR2OGR = 'C:\\Program Files\\QGIS 3.44.16\\bin\\ogr2ogr.exe'
@@ -163,7 +164,7 @@ function main() {
     ...features.filter((f) => ['spawn', 'quest', 'label'].includes(f.properties?.kind)),
     ...spawnFeatures,
   ]
-  const tiled = toTiledJson(grid, { cell: CELL, cols: COLS, rows: ROWS, origin, features: tileFeatures })
+  const tiled = toTiledJson(grid, { cell: CELL, cols: COLS, rows: ROWS, origin, features: tileFeatures, stats })
   // collisionはグリッド行ランから生成（tilelayerと完全一致・既存blockerRectsと同方式）。
   // 地物bbox方式は使わない（L字欠けの過剰ブロックと隣接タイル重複を避けるため）。
   const runs = []
@@ -188,7 +189,8 @@ function main() {
   const collisionLayer = tiled.layers.find((l) => l.name === 'collision')
   collisionLayer.objects = runs.map((r, i) => ({ id: i + 1, name: `block-${i}`, ...r, rotation: 0, visible: true }))
   tiled.nextobjectid = runs.length + tiled.layers.find((l) => l.name === 'spawn_quest').objects.length + tiled.layers.find((l) => l.name === 'labels').objects.length + 1
-  const tiledPath = join(GSI_DIR, 'sfc_gsi_tiled.json')
+  mkdirSync(PUBLIC_MAPS_DIR, { recursive: true })
+  const tiledPath = join(PUBLIC_MAPS_DIR, 'sfc_gsi_tiled.json')
   writeFileSync(tiledPath, JSON.stringify(tiled))
 
   // 6) 既存グリッドとの構造比較（同一300×210・同一縮尺の前提）
@@ -273,8 +275,8 @@ function main() {
 
   manifest.processing = {
     builtAt: report.generatedAt,
-    steps: ['merge per-layer GeoJSON (3857)', 'reproject to EPSG:6677', 'assign kind', 'rasterize 8m north-up', 'toTiledJson', 'diffAgainstLegacy'],
-    outputs: ['sfc_gsi_tiled.json', 'diff-report.json'],
+    steps: ['merge per-layer GeoJSON (3857)', 'reproject to EPSG:6677', 'assign kind', 'rasterize 8m north-up', 'toTiledJson', 'diffAgainstLegacy', 'publish to public/maps'],
+    outputs: ['public/maps/sfc_gsi_tiled.json', 'diff-report.json'],
   }
   writeFileSync(join(GSI_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   console.log(JSON.stringify({ tiled: tiledPath, report: reportPath, diff, roadComponents, skipped: stats.skipped.length }, null, 2))

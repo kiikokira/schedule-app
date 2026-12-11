@@ -57,7 +57,9 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
     const i = r * cols + c
     if (orderOf(gid) >= orderOf(grid[i])) grid[i] = gid
   }
-  const orderOf = (gid) => (gid === GID.building ? 3 : gid === GID.water ? 2 : gid === GID.road ? 1 : 0)
+  // 優先度：建物 > 道路 > 水 > 地面。
+  // 道路と水域の重なりは橋・土手として道路を優先し、歩行網の分断を防ぐ。
+  const orderOf = (gid) => (gid === GID.building ? 3 : gid === GID.road ? 2 : gid === GID.water ? 1 : 0)
   const skipped = stats && Array.isArray(stats.skipped) ? stats.skipped : null
   const skip = (index, reason) => {
     if (skipped) skipped.push({ index, reason })
@@ -258,21 +260,26 @@ export function rasterize(features, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, 
   return grid
 }
 
-export function toTiledJson(grid, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, rows = ROWS_DEFAULT, features = [], origin = { x: 0, y: 0 } } = {}) {
+export function toTiledJson(grid, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, rows = ROWS_DEFAULT, features = [], origin = { x: 0, y: 0 }, stats = undefined } = {}) {
   const data = [...grid]
   const collision = []
   const spawnQuest = []
   const labels = []
   let id = 1
+  const skipped = stats && Array.isArray(stats.skipped) ? stats.skipped : null
   // m → px。Xは東向きのまま、Yは北が上になるよう反転（TiledのY-downと一致）。
   // 1セル = cell(m) = cell(px) のため 1m = 1px。
   const toX = (mx) => mx - origin.x
   const toY = (my) => rows * cell - (my - origin.y)
 
-  for (const f of features) {
+  for (let fi = 0; fi < features.length; fi += 1) {
+    const f = features[fi]
     const kind = f?.properties?.kind
     const g = f?.geometry
-    if (!g) continue
+    if (!g) {
+      if (skipped) skipped.push({ index: fi, reason: 'no-geometry' })
+      continue
+    }
     if ((kind === 'building' || kind === 'water') && (g.type === 'Polygon' || g.type === 'MultiPolygon')) {
       const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
       for (const poly of polys) {
@@ -314,12 +321,19 @@ export function toTiledJson(grid, { cell = CELL_DEFAULT, cols = COLS_DEFAULT, ro
         ],
       })
     } else if (kind === 'label' && g.type === 'Point') {
+      const lx = toX(g.coordinates[0])
+      const ly = toY(g.coordinates[1])
+      // 枠外ラベルは除外（描画・地名解決の対象外とし、数を記録する）
+      if (lx < 0 || ly < 0 || lx > cols * cell || ly > rows * cell) {
+        if (skipped) skipped.push({ index: fi, reason: 'out-of-frame-label' })
+        continue
+      }
       labels.push({
         id: id++,
         name: String(f.properties?.text ?? ''),
         point: true,
-        x: toX(g.coordinates[0]),
-        y: toY(g.coordinates[1]),
+        x: lx,
+        y: ly,
         width: 0,
         height: 0,
         rotation: 0,

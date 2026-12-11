@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { parseTiledScene } from '../../src/lib/sfcTiledMap.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const TILED = join(ROOT, 'artifacts', 'gsi-sfc', 'sfc_gsi_tiled.json')
+const TILED = join(ROOT, 'public', 'maps', 'sfc_gsi_tiled.json')
 const REPORT = join(ROOT, 'artifacts', 'gsi-sfc', 'diff-report.json')
 const hasOutputs = existsSync(TILED) && existsSync(REPORT)
 

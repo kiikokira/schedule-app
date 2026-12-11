@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T10:29:33.599Z",
+  "generatedAt": "2026-12-11T10:48:56.470Z",
   "source": {
     "endpoint": "https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap",
     "zoom": 16,
@@ -66,7 +66,7 @@
     "road/MultiLineString": 10312,
     "label/Point": 90
   },
-  "skipped": 13,
+  "skipped": 71,
   "skippedSample": [
     {
       "index": 11604,
@@ -119,6 +119,34 @@
     {
       "index": 35770,
       "reason": "unsupported-kind-geometry:building/Point"
+    },
+    {
+      "index": 37174,
+      "reason": "out-of-frame-label"
+    },
+    {
+      "index": 37175,
+      "reason": "out-of-frame-label"
+    },
+    {
+      "index": 37176,
+      "reason": "out-of-frame-label"
+    },
+    {
+      "index": 37177,
+      "reason": "out-of-frame-label"
+    },
+    {
+      "index": 37178,
+      "reason": "out-of-frame-label"
+    },
+    {
+      "index": 37179,
+      "reason": "out-of-frame-label"
+    },
+    {
+      "index": 37180,
+      "reason": "out-of-frame-label"
     }
   ],
   "outOfFrame": {
@@ -135,14 +163,14 @@
     "water": 269,
     "building": 4477,
     "ground": 19426,
-    "tiledRoad": 13070,
-    "tiledWater": 1522,
+    "tiledRoad": 13735,
+    "tiledWater": 857,
     "tiledBuilding": 10154,
     "tiledGround": 38254,
-    "mismatch": 18441,
+    "mismatch": 18376,
     "total": 63000
   },
-  "roadComponents": 233,
+  "roadComponents": 141,
   "checks": {
     "hasBuildings": true,
     "hasWater": true,

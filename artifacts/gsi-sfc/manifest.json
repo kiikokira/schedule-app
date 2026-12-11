@@ -497,17 +497,18 @@
   ],
   "note": "国土地理院ベクトルタイル提供実験（experimental_bvmap）。基本測量成果ではない。コンテンツ利用規約に従い出典明示して利用する。",
   "processing": {
-    "builtAt": "2026-12-11T10:29:33.599Z",
+    "builtAt": "2026-12-11T10:48:56.470Z",
     "steps": [
       "merge per-layer GeoJSON (3857)",
       "reproject to EPSG:6677",
       "assign kind",
       "rasterize 8m north-up",
       "toTiledJson",
-      "diffAgainstLegacy"
+      "diffAgainstLegacy",
+      "publish to public/maps"
     ],
     "outputs": [
-      "sfc_gsi_tiled.json",
+      "public/maps/sfc_gsi_tiled.json",
       "diff-report.json"
     ]
   }

@@ -189,6 +189,22 @@ describe('toTiledJson', () => {
     expect(json.layers[2].objects[0].y).toBe(28)
     expect(json.layers[1].objects[0]).toMatchObject({ x: 8, y: 24, width: 16, height: 16 })
   })
+
+  it('枠外ラベルは除外して記録する', () => {
+    const stats = { skipped: [] }
+    const grid = rasterize([], small)
+    const json = toTiledJson(grid, {
+      ...small,
+      stats,
+      features: [
+        { type: 'Feature', properties: { kind: 'label', text: '内' }, geometry: { type: 'Point', coordinates: [20, 20] } },
+        { type: 'Feature', properties: { kind: 'label', text: '外' }, geometry: { type: 'Point', coordinates: [500, 500] } },
+      ],
+    })
+    expect(json.layers[3].objects).toHaveLength(1)
+    expect(stats.skipped).toHaveLength(1)
+    expect(stats.skipped[0].reason).toBe('out-of-frame-label')
+  })
 })
 
 describe('diffAgainstLegacy', () => {
