@@ -223,6 +223,17 @@ describe('central 10 retranscription (T3)', () => {
       for (const [c, r] of absent ?? []) expect(cellAt(c, r)).not.toBe(ch);
     }
   });
+  // Fix round 1/5: T3コミット(fb7263c)のGRID差分は単一hunk・新ファイル行48-112
+  // ＝グリッド行42-100（内訳42-67/70-94/96-100）のみ。看護道北縁row191より南の
+  // 変更なし（git diff fbccdd1..fb7263cで検証済み）。Tasks 4-5用の南側不変ピン。
+  it('leaves rows south of the nursing road untouched by the central-10 work', () => {
+    const SOUTH_BAND_PROBES: Array<[number, number, string]> = [
+      [150, 191, '.'], [200, 191, '='], [250, 191, '='],
+      [150, 193, '.'], [257, 193, '='],
+      [100, 196, '.'], [200, 196, '='], [280, 196, ' '],
+    ];
+    for (const [c, r, ch] of SOUTH_BAND_PROBES) expect(cellAt(c, r)).toBe(ch);
+  });
 });
 
 describe('red-circled patch removal (T1)', () => {
