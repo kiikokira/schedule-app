@@ -240,6 +240,70 @@ describe('central 10 retranscription (T3)', () => {
   });
 });
 
+describe('northeast and west 8 retranscription (T4)', () => {
+  // 配置は52eeベクター投影（既存makeMap換算）。形状は52ee建物fill輪郭＋
+  // 案内図JPG全体確認。682aはテキスト抽出不可・寸法平面図なしのためJPG代替
+  // （fallback。T3と同一裁定。詳細はtask-4-reportに記録）。
+  // 中高は南縁-道路緩衝を保つ（南端row46・T1幾何を維持し52ee南伸部は切り捨て）。
+  // C別館（sigma帰属・JH主要部と辺共有）は中高側に含める。
+  // deltaの4fill・sigmaのA-D-B・中高の北-西-主クラスタは旧表 footprint上の
+  // 最短橋渡しで単一輪郭化する（T3の継目充填の前例に倣う）。
+  const T4_BOXES = {
+    tau: { col: 143, row: 32, w: 15, h: 12 },
+    psi: { col: 171, row: 24, w: 6, h: 14 },
+    phi: { col: 167, row: 39, w: 6, h: 14 },
+    gamma: { col: 177, row: 61, w: 14, h: 18 },
+    delta: { col: 104, row: 28, w: 31, h: 7 },
+    'sigma-cafeteria': { col: 49, row: 22, w: 48, h: 31 },
+    'junior-high': { col: 17, row: 12, w: 54, h: 35 },
+    archery: { col: 7, row: 54, w: 4, h: 4 },
+  };
+  it('places the T4 8 boxes on the 52ee projection', () => {
+    for (const [id, box] of Object.entries(T4_BOXES)) {
+      expect(BUILDING_POLYGONS[id].box).toEqual(box);
+    }
+  });
+
+  it('paints the T4 single-fill five without 1-cell corridors', () => {
+    const grid = paintBuildingsFromPolygons(blankTerrainGrid());
+    const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]));
+    // delta/sigma/junior-highは多fill継目で関節点がありうるため除外
+    // （archeryは三日月細部の1関節を許容し記録する）。
+    for (const id of ['tau', 'psi', 'phi', 'gamma']) {
+      const ch = chOf[id];
+      const cells = paintedCellsOfRows(grid, ch);
+      expect(cells.length).toBeGreaterThan(0);
+      const set = new Set(cells);
+      const count8 = (skip) => {
+        const rest = new Set([...set].filter((i) => i !== skip));
+        const vis = new Set();
+        let n = 0;
+        for (const i of rest) {
+          if (vis.has(i)) continue;
+          n += 1;
+          const stack = [i];
+          vis.add(i);
+          while (stack.length) {
+            const k = stack.pop();
+            const cc = k % COLS;
+            const rr = Math.floor(k / COLS);
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+              if (!dc && !dr) continue;
+              const j = (rr + dr) * COLS + cc + dc;
+              if (rest.has(j) && !vis.has(j)) { vis.add(j); stack.push(j); }
+            }
+          }
+        }
+        return n;
+      };
+      const base = count8(-1);
+      expect(base).toBe(1);
+      const joints = cells.filter((i) => count8(i) > base);
+      expect(joints).toEqual([]);
+    }
+  });
+});
+
 describe('buildGrid', () => {
   it('寸法は 300×210、陸地の外は空白、陸地の中は芝', () => {
     const { rows } = build([LAND]);

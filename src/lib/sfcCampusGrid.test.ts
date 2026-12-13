@@ -92,12 +92,12 @@ describe('google expectations', () => {
     { id: 'lambda', probeCell: [146, 66] },
     { id: 'theta', probeCell: [137, 82] },
     { id: 'delta', probeCell: [119, 31] },
-    { id: 'sigma-cafeteria', probeCell: [66, 37] },
+    { id: 'sigma-cafeteria', probeCell: [89, 47] },
     { id: 'lounge', probeCell: [101, 80] },
     { id: 'nursing', probeCell: [274, 175] },
     { id: 'beta', probeCell: [176, 116] },
     { id: 'h-village', probeCell: [174, 92] },
-    { id: 'junior-high', probeCell: [43, 25] },
+    { id: 'junior-high', probeCell: [55, 17] },
     { id: 'dormitory', probeCell: [225, 180] },
     { id: 'zeta', probeCell: [62, 117] },
     { id: 'nu', probeCell: [81, 116] },
@@ -233,6 +233,49 @@ describe('central 10 retranscription (T3)', () => {
       [100, 196, '.'], [200, 196, '='], [280, 196, ' '],
     ];
     for (const [c, r, ch] of SOUTH_BAND_PROBES) expect(cellAt(c, r)).toBe(ch);
+  });
+});
+
+describe('northeast and west 8 retranscription (T4)', () => {
+  // 8棟の新配置ピン。配置は52eeベクター投影（既存makeMap）、形状は52ee建物fill＋
+  // 案内図JPG全体確認。682aはテキスト抽出不可・寸法平面図なしのためJPG代替
+  // （fallback。T3と同一裁定。詳細はtask-4-reportに記録）。
+  // 中高は南端row46（T1幾何）を維持。弓道場は三日月転記のため旧Xの4隅が外れる。
+  const T4_PROBES: Array<{ id: string; probes: Array<[number, number]>; absent?: Array<[number, number]> }> = [
+    { id: 'tau', probes: [[155, 34], [157, 38]] },
+    { id: 'psi', probes: [[175, 25], [174, 28]] },
+    { id: 'phi', probes: [[172, 40], [171, 43]] },
+    { id: 'gamma', probes: [[190, 64], [177, 75]] },
+    { id: 'delta', probes: [[110, 28], [134, 31]] },
+    { id: 'sigma-cafeteria', probes: [[68, 25], [96, 44]] },
+    { id: 'junior-high', probes: [[59, 12], [62, 21], [48, 39]] },
+    { id: 'archery', probes: [], absent: [[7, 56], [9, 56], [7, 57], [9, 57]] },
+  ];
+  it('pins the retranscribed T4-8 cells', () => {
+    for (const { id, probes, absent } of T4_PROBES) {
+      const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch;
+      for (const [c, r] of probes) expect(cellAt(c, r)).toBe(ch);
+      for (const [c, r] of absent ?? []) expect(cellAt(c, r)).not.toBe(ch);
+    }
+  });
+  it('keeps the apart allowances (BH/CS) and the epsilon 3-split allowance', () => {
+    // T3までの許容（異字接触はBH・CSのみ、εは3成分まで）をT4転記後も壊さない。
+    const allowed = new Set(['CS', 'BH']);
+    for (let r = 0; r < CAMPUS_ROWS; r += 1) {
+      for (let c = 0; c < CAMPUS_COLS; c += 1) {
+        const ch = CAMPUS_GRID[r][c];
+        if (!isBuildingChar(ch)) continue;
+        for (let dr = -1; dr <= 1; dr += 1) {
+          for (let dc = -1; dc <= 1; dc += 1) {
+            const other = cellAt(c + dc, r + dr);
+            if (!isBuildingChar(other) || other === ch) continue;
+            expect(allowed.has([ch, other].sort().join(''))).toBe(true);
+          }
+        }
+      }
+    }
+    const byId = (id: string) => buildingsFromGrid().filter((b) => b.id === id);
+    expect(byId('epsilon').length).toBeLessThanOrEqual(3);
   });
 });
 
