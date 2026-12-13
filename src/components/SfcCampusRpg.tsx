@@ -7,6 +7,8 @@ import { lazy, Suspense } from 'react'
 
 // GSIマップ画面は遅延読み込みにし、legacyバンドルに含めない（初回表示時のみ取得）。
 const SfcGsiRpg = lazy(() => import('./SfcGsiRpg'))
+// PDF案内図ワールドも遅延読み込みにし、legacyバンドルに含めない。
+const SfcPdfWorldRpg = lazy(() => import('./SfcPdfWorldRpg'))
 import type { CampusQuestSlot } from '../lib/sfcCampusQuests'
 import { questPanelState, questSummary, visibleSlots } from '../lib/sfcCampusQuests'
 import type { PadState } from '../lib/sfcCampusMovement'
@@ -85,6 +87,16 @@ function shortFloorLabel(id: LibrarySceneId): string {
   return getScene(id).title.replace('Μメディアセンター ', '')
 }
 
+// HUDのマップ切替（案内ワールド／GSI／以前の地図）。既定表示は変えず、
+// ?sfcmap の付け替えだけで3つの屋外マップを行き来する。
+function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy'): void {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  if (next === 'legacy') url.searchParams.delete('sfcmap')
+  else url.searchParams.set('sfcmap', next)
+  window.location.assign(url.toString())
+}
+
 export default function SfcCampusRpg({
   level,
   title,
@@ -152,6 +164,27 @@ export default function SfcCampusRpg({
     return (
       <Suspense fallback={<div data-testid="sfc-gsi-loading">地図読込中…</div>}>
         <SfcGsiRpg
+          level={level}
+          title={title}
+          expInLevel={expInLevel}
+          todayPages={todayPages}
+          totalPages={totalPages}
+          slots={slots}
+          slotsDone={slotsDone}
+          bulletin={bulletin}
+          onOpenToday={onOpenToday}
+          onOpenBook={onOpenBook}
+        />
+      </Suspense>
+    )
+  }
+
+  // `?sfcmap=pdf` のときだけPDF案内図ワールド画面に切り替える（既定はlegacyのまま）。
+  // フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない。
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sfcmap') === 'pdf') {
+    return (
+      <Suspense fallback={<div data-testid="sfc-pdf-loading">地図読込中…</div>}>
+        <SfcPdfWorldRpg
           level={level}
           title={title}
           expInLevel={expInLevel}
@@ -320,6 +353,32 @@ export default function SfcCampusRpg({
             >
               クエスト {questSummary(slots, slotsDone)}
             </button>
+            <div role="group" aria-label="マップ切替" style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                data-testid="sfc-map-switch-pdf"
+                onClick={() => switchSfcMap('pdf')}
+                style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+              >
+                案内ワールド
+              </button>
+              <button
+                type="button"
+                data-testid="sfc-map-switch-gsi"
+                onClick={() => switchSfcMap('tiled')}
+                style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+              >
+                GSI
+              </button>
+              <button
+                type="button"
+                data-testid="sfc-map-switch-legacy"
+                onClick={() => switchSfcMap('legacy')}
+                style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+              >
+                以前の地図
+              </button>
+            </div>
           </div>
         </div>
 
