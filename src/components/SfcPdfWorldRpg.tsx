@@ -515,6 +515,10 @@ export default function SfcPdfWorldRpg({
             setPlayer({ x: scene.spawn.x, y: scene.spawn.y })
             setVisited([])
             visitedRef.current = []
+            // pagehide flush が読む playerRef と throttle 基準の lastSaveRef も
+            // スポーンに戻す（戻さないと古い座標が復元・再保存される）。
+            playerRef.current = { x: scene.spawn.x, y: scene.spawn.y }
+            lastSaveRef.current = 0
           }
         }}
         style={{ ...BUTTON_BASE, width: '100%', background: 'transparent', color: NAVY, borderColor: NAVY, fontSize: 12 }}

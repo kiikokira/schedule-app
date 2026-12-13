@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import SfcCampusRpg from './SfcCampusRpg'
 
@@ -56,6 +56,9 @@ function enterLibrary(): void {
 }
 
 describe('SfcCampusRpg', () => {
+  afterEach(() => {
+    window.history.pushState({}, '', '/')
+  })
   it('shows the HUD and the map', () => {
     render(<SfcCampusRpg {...base} />)
     expect(screen.getByTestId('sfc-hud-level')).toHaveTextContent('Lv.3')
@@ -234,5 +237,27 @@ describe('SfcCampusRpg', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('sfcmap routing', () => {
+    it('?sfcmap=pdf のときPDF案内図ワールドを表示する', async () => {
+      window.history.pushState({}, '', '/?sfcmap=pdf')
+      render(<SfcCampusRpg {...base} />)
+      expect(await screen.findByTestId('sfc-pdf-rpg')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+    })
+
+    it('?sfcmap=legacy のときlegacy画面のまま', () => {
+      window.history.pushState({}, '', '/?sfcmap=legacy')
+      render(<SfcCampusRpg {...base} />)
+      expect(screen.getByTestId('sfc-campus-rpg')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-pdf-rpg')).toBeNull()
+    })
+
+    it('パラメータなしではlegacy画面のまま', () => {
+      render(<SfcCampusRpg {...base} />)
+      expect(screen.getByTestId('sfc-campus-rpg')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-pdf-rpg')).toBeNull()
+    })
   })
 })

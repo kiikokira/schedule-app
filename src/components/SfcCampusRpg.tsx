@@ -92,8 +92,7 @@ function shortFloorLabel(id: LibrarySceneId): string {
 function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy'): void {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
-  if (next === 'legacy') url.searchParams.delete('sfcmap')
-  else url.searchParams.set('sfcmap', next)
+  url.searchParams.set('sfcmap', next)
   window.location.assign(url.toString())
 }
 
@@ -158,12 +157,17 @@ export default function SfcCampusRpg({
 
   useEffect(() => clearTimers, [])
 
-  // `?sfcmap=tiled` のときだけGSI由来マップ画面に切り替える（既定はlegacyのまま）。
-  // フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない。
-  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sfcmap') === 'tiled') {
+  // 屋外マップの振り分け（フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない）。
+  // `?sfcmap=pdf` → PDF案内図ワールド、`?sfcmap=tiled` → GSI、
+  // それ以外（既定・`?sfcmap=legacy` 含む）はlegacyのまま。
+  const sfcmapParam =
+    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('sfcmap')
+
+  // PDF案内図ワールドをGSIより先に判定する（後の分岐に紛れないため）。
+  if (sfcmapParam === 'pdf') {
     return (
-      <Suspense fallback={<div data-testid="sfc-gsi-loading">地図読込中…</div>}>
-        <SfcGsiRpg
+      <Suspense fallback={<div data-testid="sfc-pdf-loading">地図読込中…</div>}>
+        <SfcPdfWorldRpg
           level={level}
           title={title}
           expInLevel={expInLevel}
@@ -179,12 +183,10 @@ export default function SfcCampusRpg({
     )
   }
 
-  // `?sfcmap=pdf` のときだけPDF案内図ワールド画面に切り替える（既定はlegacyのまま）。
-  // フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない。
-  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sfcmap') === 'pdf') {
+  if (sfcmapParam === 'tiled') {
     return (
-      <Suspense fallback={<div data-testid="sfc-pdf-loading">地図読込中…</div>}>
-        <SfcPdfWorldRpg
+      <Suspense fallback={<div data-testid="sfc-gsi-loading">地図読込中…</div>}>
+        <SfcGsiRpg
           level={level}
           title={title}
           expInLevel={expInLevel}
