@@ -79,8 +79,8 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'beta', bbox: [159, 97, 193, 135], minCells: 198, maxCells: 332 },
   // Γ西・大学地南の2棟。W31D19・L形0.5→E295
   { id: 'h-village', bbox: [155, 79, 193, 105], minCells: 221, maxCells: 369 },
-  // 西端の大 complex・中高地北。W60D45・櫛形0.4→E1080
-  { id: 'junior-high', bbox: [9, 5, 77, 59], minCells: 810, maxCells: 1350 },
+  // 西端の大 complex・中高地北。南縁圧縮後（box.h39・南端y=0.9）の実測727からE730
+  { id: 'junior-high', bbox: [9, 5, 77, 56], minCells: 545, maxCells: 909 },
   // DORM_RECT（11×10=110全面）からの算出→E110
   { id: 'dormitory', bbox: [218, 173, 232, 186], minCells: 82, maxCells: 138 },
   // テニス西の3小棟。W9D9・欠け0.7→E55

@@ -118,6 +118,37 @@ describe('google expectations', () => {
   })
 })
 
+describe('junior-high road buffer', () => {
+  const cellsIn = (ch: string): Array<[number, number]> => {
+    const out: Array<[number, number]> = []
+    CAMPUS_GRID.forEach((line, r) => {
+      for (let c = 0; c < line.length; c += 1) if (line[c] === ch) out.push([c, r])
+    })
+    return out
+  }
+  const bboxOf = (id: string) => {
+    const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch
+    const cells = cellsIn(ch)
+    return {
+      c0: Math.min(...cells.map(([c]) => c)),
+      r0: Math.min(...cells.map(([, r]) => r)),
+      c1: Math.max(...cells.map(([c]) => c)),
+      r1: Math.max(...cells.map(([, r]) => r)),
+    }
+  }
+  it('keeps a walkable gap south of junior-high', () => {
+    const box = bboxOf('junior-high');
+    for (let c = box.c0; c <= box.c1; c += 1) {
+      const below = cellAt(c, box.r1 + 1);
+      expect(below).not.toBe('C');
+      // C-S 接触は正本由来の sanctioned pair（apart テストで BH/CS のみ許可）。
+      // 建物が南にある列は道路緩衝の対象外とし、接触自体の正当性は apart テストが担保する。
+      if (isBuildingChar(below)) continue;
+      expect(isRoadCell(cellAt(c, box.r1 + 2)) || below === '.').toBe(true);
+    }
+  })
+})
+
 describe('shaped buildings', () => {
   it('keeps every row span filled with building cells', () => {
     for (const b of buildingsFromGrid()) {

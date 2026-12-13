@@ -243,6 +243,15 @@ describe('buildGrid', () => {
     expect(grid[80 * COLS + 101]).toBe('U');
   })
 
+  it('junior-high never paints over roads', () => {
+    const terrain = blankTerrainGrid();
+    // 中等部・高等部の南舌（旧 box rows 12-54 が描く row 52 付近）に道路を置く。
+    // 他棟（kappa/epsilon）の領域は legacy のまま残すため C の縄張りに限定する。
+    for (let c = 30; c <= 60; c++) terrain[52 * COLS + c] = '=';
+    const grid = paintBuildingsFromPolygons(terrain.slice());
+    for (let c = 30; c <= 60; c++) expect(grid[52 * COLS + c]).toBe('=');
+  });
+
   it('ignores PDF building fills (no marker assignment)', () => {
     const base = [LAND, rect(ROAD, 150, 0, 151, 202)]
     const extra = { markers: [{ index: 0, cx: 50, cy: 50 }], markerIds: ['alpha'] }
