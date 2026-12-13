@@ -106,7 +106,6 @@ describe('google expectations', () => {
     { id: 'security', probeCell: [152, 161] },
     { id: 'hospital', probeCell: [230, 157] },
   ]
-  const cellsIn = cellsInGrid
   const bboxOf = bboxOfGrid
   it('matches the independently read Google expectations per building', () => {
     for (const exp of GOOGLE_EXPECTATIONS) {

@@ -183,5 +183,5 @@ export function applyNeighborhood(rows) {
 
   const out = [];
   for (let r = 0; r < ROWS; r += 1) out.push(grid.slice(r * COLS, (r + 1) * COLS).join(''));
-  return { rows: out, addedLand, hospitalCells, dormCells, forestCells, meadowCells, fieldCells, rimCells };
+  return { rows: out, addedLand, hbCells, hospitalCells, dormCells, forestCells, meadowCells, fieldCells, rimCells };
 }

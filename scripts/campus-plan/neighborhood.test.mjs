@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { COLS, ROWS, buildGrid } from './campus-plan.mjs';
 import * as campusPlan from './campus-plan.mjs';
 import { NURSING_BOX, applyNeighborhood } from './neighborhood.mjs';
@@ -164,7 +165,9 @@ describe('applyNeighborhood', () => {
       .toEqual([254, 160, 294, 190]);
     // build-campus-grid.mjs は直接 import できない（import 時に main が走る）ため、
     // nursing 期待bbox が NURSING_BOX から導出されていることをソースで固定する。
-    const src = readFileSync(join(process.cwd(), 'scripts/build-campus-grid.mjs'), 'utf8');
-    expect(src).toMatch(/id: 'nursing', bbox: \[NURSING_BOX\./);
+    // テストファイル基準のパス解決（cwd 非依存）＋全フィールド順序固定の厳密照合。
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = readFileSync(join(here, '..', 'build-campus-grid.mjs'), 'utf8');
+    expect(src).toMatch(/id: 'nursing', bbox: \[NURSING_BOX\.col0, NURSING_BOX\.row0, NURSING_BOX\.col1, NURSING_BOX\.row1\]/);
   });
 });
