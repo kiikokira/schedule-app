@@ -279,6 +279,58 @@ describe('northeast and west 8 retranscription (T4)', () => {
   });
 });
 
+describe('southeast 9 retranscription (T5)', () => {
+  // 7棟の新配置ピン。配置は52eeベクター投影（既存makeMap）、形状は52ee建物fill＋
+  // 案内図JPG全体確認。682aはテキスト抽出不可・寸法平面図なしのためJPG代替
+  // （fallback。T3/T4と同一裁定。詳細はtask-5-reportに記録）。
+  // zeta/nu/seminarはテニス西〜南の3小棟群、beta/hは南中央の2 complex、
+  // nursingは南東丘の大complex、securityは看護道北の小屋。
+  // hospital/dormitoryは682a詳細なし・52eeマーカーなしのため現行維持。
+  const T5_PROBES: Array<{ id: string; probes: Array<[number, number]> }> = [
+    { id: 'zeta', probes: [[62, 117], [64, 119]] },
+    { id: 'nu', probes: [[78, 117], [85, 116], [74, 124]] },
+    { id: 'seminar', probes: [[88, 127], [99, 142]] },
+    { id: 'beta', probes: [[176, 116], [172, 126], [166, 128]] },
+    { id: 'h-village', probes: [[163, 90], [188, 92]] },
+    { id: 'nursing', probes: [[274, 175], [264, 178]] },
+    { id: 'security', probes: [[152, 161], [152, 162]] },
+  ];
+  it('pins the retranscribed T5-7 cells', () => {
+    for (const { id, probes } of T5_PROBES) {
+      const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch;
+      for (const [c, r] of probes) expect(cellAt(c, r)).toBe(ch);
+    }
+  });
+  it('keeps hospital and dormitory cells unchanged', () => {
+    // T5前のグリッド実測: hospital bbox [219,149,239,164]・236マス、
+    // dormitory は DORM_RECT（cols 220-230・rows 175-184）・110マス。T5で不動。
+    const bboxOf = bboxOfGrid;
+    expect(bboxOf('hospital')).toEqual({ c0: 219, r0: 149, c1: 239, r1: 164 });
+    expect(buildingsFromGrid().find((b) => b.id === 'hospital')!.cells).toBe(236);
+    expect(bboxOf('dormitory')).toEqual({ c0: 220, r0: 175, c1: 230, r1: 184 });
+    expect(cellsInGrid('Q').length).toBe(110);
+  });
+  it('keeps the apart allowances (BH/CS) and the epsilon 3-split allowance', () => {
+    // T4までの許容（異字接触はBH・CSのみ、εは3成分まで）をT5転記後も壊さない。
+    const allowed = new Set(['CS', 'BH']);
+    for (let r = 0; r < CAMPUS_ROWS; r += 1) {
+      for (let c = 0; c < CAMPUS_COLS; c += 1) {
+        const ch = CAMPUS_GRID[r][c];
+        if (!isBuildingChar(ch)) continue;
+        for (let dr = -1; dr <= 1; dr += 1) {
+          for (let dc = -1; dc <= 1; dc += 1) {
+            const other = cellAt(c + dc, r + dr);
+            if (!isBuildingChar(other) || other === ch) continue;
+            expect(allowed.has([ch, other].sort().join(''))).toBe(true);
+          }
+        }
+      }
+    }
+    const byId = (id: string) => buildingsFromGrid().filter((b) => b.id === id);
+    expect(byId('epsilon').length).toBeLessThanOrEqual(3);
+  });
+});
+
 describe('red-circled patch removal (T1)', () => {
   // T1: スマホ実機の赤丸（テニスラベル南・セミナー南西）に写った2x2相当パッチは
   // SOUTH_FIELDS のうちテニスラベル(col 77, row 134)の真南パッチ

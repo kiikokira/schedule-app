@@ -304,6 +304,84 @@ describe('northeast and west 8 retranscription (T4)', () => {
   });
 });
 
+describe('southeast 9 retranscription (T5)', () => {
+  // 配置は52eeベクター投影（既存makeMap換算）。形状は52ee建物fill輪郭＋
+  // 案内図JPG全体確認。682aはテキスト抽出不可・寸法平面図なしのためJPG代替
+  // （fallback。T3/T4と同一裁定。詳細はtask-5-reportに記録）。
+  // zeta/nu/seminar/beta/h/nursing/securityの7棟を転記する。
+  // hospital/dormitoryは682a詳細なし・52eeマーカーなしのため現行維持
+  // （HOSPITAL_BOX/HOSPITAL_POLYGON・DORM_RECTと同一。rect不変）。
+  // beta/hの重なり域はBH許容（既存apart許容。betaが先に描かれ勝つ）。
+  // nu/seminar/beta/h/nursingは多fill継目のため関節点がありうる
+  // （T4のdelta/sigma/junior-highと同扱いで除外。seminarのE-F-G橋と
+  // nursing西首の窄みは52ee正本通りのため関節を許容し記録する）。
+  const T5_BOXES = {
+    zeta: { col: 57, row: 113, w: 12, h: 11 },
+    nu: { col: 71, row: 114, w: 17, h: 14 },
+    seminar: { col: 82, row: 118, w: 22, h: 29 },
+    beta: { col: 163, row: 95, w: 25, h: 40 },
+    'h-village': { col: 158, row: 85, w: 36, h: 13 },
+    nursing: { col: 256, row: 165, w: 34, h: 23 },
+    security: { col: 151, row: 159, w: 4, h: 6 },
+  };
+  it('places the T5 7 boxes on the 52ee projection', () => {
+    for (const [id, box] of Object.entries(T5_BOXES)) {
+      expect(BUILDING_POLYGONS[id].box).toEqual(box);
+    }
+  });
+
+  it('keeps hospital and dormitory entries unchanged', () => {
+    // T5: 682a詳細平面なし・52ee番号マーカーなしのため現行維持。rect不変。
+    expect(BUILDING_POLYGONS.hospital).toEqual({
+      box: { col: 219, row: 149, w: 21, h: 16 },
+      points: [[0, 0.12], [0.9, 0], [1, 0.08], [1, 0.92], [0.9, 1], [0.6, 1], [0.6, 0.75], [0.35, 0.75], [0.35, 0.52], [0, 0.52]],
+    });
+    expect(BUILDING_POLYGONS.dormitory).toEqual({
+      box: { col: 220, row: 175, w: 11, h: 10 },
+      points: [[0, 0], [1, 0], [1, 1], [0, 1]],
+    });
+  });
+
+  it('paints the T5 single-fill two without 1-cell corridors', () => {
+    const grid = paintBuildingsFromPolygons(blankTerrainGrid());
+    const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]));
+    // nu/seminar/beta/h-village/nursingは多fill継目で関節点がありうるため除外
+    // （T4のdelta/sigma/junior-highと同扱い）。
+    for (const id of ['zeta', 'security']) {
+      const ch = chOf[id];
+      const cells = paintedCellsOfRows(grid, ch);
+      expect(cells.length).toBeGreaterThan(0);
+      const set = new Set(cells);
+      const count8 = (skip) => {
+        const rest = new Set([...set].filter((i) => i !== skip));
+        const vis = new Set();
+        let n = 0;
+        for (const i of rest) {
+          if (vis.has(i)) continue;
+          n += 1;
+          const stack = [i];
+          vis.add(i);
+          while (stack.length) {
+            const k = stack.pop();
+            const cc = k % COLS;
+            const rr = Math.floor(k / COLS);
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+              if (!dc && !dr) continue;
+              const j = (rr + dr) * COLS + cc + dc;
+              if (rest.has(j) && !vis.has(j)) { vis.add(j); stack.push(j); }
+            }
+          }
+        }
+        return n;
+      };
+      const base = count8(-1);
+      expect(base).toBe(1);
+      const joints = cells.filter((i) => count8(i) > base);
+      expect(joints).toEqual([]);
+    }
+  });
+});
+
 describe('buildGrid', () => {
   it('寸法は 300×210、陸地の外は空白、陸地の中は芝', () => {
     const { rows } = build([LAND]);

@@ -76,8 +76,8 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'lounge', bbox: [95, 74, 107, 87], minCells: 18, maxCells: 32 },
   // 南東丘の大 complex。W32D22・櫛形0.55→E385。bbox は NURSING_BOX（campus-plan.mjs）から導出。
   { id: 'nursing', bbox: [NURSING_BOX.col0, NURSING_BOX.row0, NURSING_BOX.col1, NURSING_BOX.row1], minCells: 288, maxCells: 482 },
-  // H南のドーム＋棟。W26D29・矩形寄り0.38→E285（Task2再生成実測286）
-  { id: 'beta', bbox: [159, 97, 193, 135], minCells: 213, maxCells: 357 },
+  // H南のドーム＋棟。W25D40・7fill+橋0.45→E450（T5: 52ee投影box[163,95,25,40]・実測420）
+  { id: 'beta', bbox: [159, 93, 193, 136], minCells: 337, maxCells: 563 },
   // Γ西・大学地南の2棟。W31D19・矩形寄り0.475→E280（Task2再生成実測281）
   { id: 'h-village', bbox: [155, 79, 193, 105], minCells: 210, maxCells: 350 },
   // 西端の大 complex・中高地北。南縁圧縮後（南端row46・T1幾何維持）の実測741からE730
@@ -86,14 +86,14 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'dormitory', bbox: [218, 173, 232, 186], minCells: 82, maxCells: 138 },
   // テニス西の3小棟。W9D9・欠け0.7→E55
   { id: 'zeta', bbox: [54, 110, 70, 126], minCells: 41, maxCells: 69 },
-  // テニス北の矩形棟。W11D4・矩形1.0→E45
-  { id: 'nu', bbox: [73, 113, 89, 121], minCells: 33, maxCells: 57 },
-  // テニス南東の2棟。W9D14・櫛形0.45→E55
-  { id: 'seminar', bbox: [79, 117, 95, 137], minCells: 41, maxCells: 69 },
+  // テニス西のν3小棟。W17D14・3fill+橋0.45→E80（T5: 52ee投影box[71,114,17,14]・実測79）
+  { id: 'nu', bbox: [69, 112, 89, 129], minCells: 60, maxCells: 100 },
+  // テニス南東の3小棟＋本館。W22D29・3fill+橋0.2→E125（T5: 52ee投影box[82,118,22,29]・実測118）
+  { id: 'seminar', bbox: [80, 116, 105, 148], minCells: 93, maxCells: 157 },
   // 西端の三日月小屋。4x4・充填率0.3→E5（T4: 52ee投影box[7,54,4,4]・実測5）
   { id: 'archery', bbox: [4, 52, 12, 60], minCells: 3, maxCells: 7 },
-  // 北門方面道路上の島・私道西。菱形小→E5
-  { id: 'security', bbox: [148, 157, 156, 165], minCells: 3, maxCells: 7 },
+  // 北門方面道路上の島・私道西。小形12点→E8（T5: 52ee投影box[151,159,4,6]・実測8）
+  { id: 'security', bbox: [148, 157, 156, 165], minCells: 6, maxCells: 10 },
   // 病院前広場を囲む矩形寄りの浅いL字。W21D16・充填率0.70→E236
   { id: 'hospital', bbox: [217, 147, 241, 166], minCells: 177, maxCells: 295 },
 ]
