@@ -194,6 +194,20 @@ describe('building splits', () => {
   })
 })
 
+describe('red-circled patch removal (T1)', () => {
+  // T1: スマホ実機の赤丸（テニスラベル南・セミナー南西）に写った2x2相当パッチは
+  // SOUTH_FIELDS のうちテニスラベル(col 77, row 134)の真南パッチ
+  // { col: 61, row: 160, w: 20, h: 12 }（cols 61-80 × rows 160-171）と特定した。
+  // 特定根拠: 縮小レンダー(3x3ダウンスケール)＋グリッドダンプで行127-142のテニス `:`
+  // 地の南、行160-171/173-184・列40-59/61-80の4枚田畑のうち、テニスラベル列77を
+  // 含みセミナー(cols 83-91, rows 119-133)の南西に接する東上パッチ。
+  // テニス `:` 地(rows 127-143)・ラベル域とは重ならない。
+  it('has no field patch where the red circle was', () => {
+    for (let r = 160; r <= 171; r += 1) for (let c = 61; c <= 80; c += 1)
+      expect(cellAt(c, r)).not.toBe(':');
+  });
+})
+
 describe('ideal campus layout', () => {
   it('keeps the road network in one 8-neighbour connected component', () => {
     const roads: Array<[number, number]> = []

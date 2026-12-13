@@ -150,6 +150,18 @@ describe('applyNeighborhood', () => {
     expect(dormCells).toBe(107);
   });
 
+  it('leaves the red-circled south field patch as grass (T1)', () => {
+    const { rows: out } = applyNeighborhood(sea());
+    // T1: 赤丸パッチ cols 61-80 × rows 160-171 は草地 `.` に戻る。
+    for (let r = 160; r <= 171; r += 1) {
+      for (let c = 61; c <= 80; c += 1) expect(out[r][c]).toBe('.');
+    }
+    // 他の3パッチは `:` のまま残す。
+    expect(out[165][50]).toBe(':');
+    expect(out[178][50]).toBe(':');
+    expect(out[178][70]).toBe(':');
+  });
+
   it('fills inner white without touching the border', () => {
     const { rows } = applyNeighborhood(sea());
     expect(rows[110][160]).not.toBe(' ');
