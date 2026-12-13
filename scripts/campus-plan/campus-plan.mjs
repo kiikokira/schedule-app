@@ -275,10 +275,8 @@ const isHospitalDriveway = (c, r) => c >= 231 && c <= 233 && r >= 166 && r <= 19
 // 地形（芝・グラウンド・舗装）の上には描くが、以下は上書きしない。
 // 池・陸地外・既存建物・病院私道・テニスコート。建物描画は最後に行う
 // （buildGrid では地形の後・道路整形の前に呼び、道路網は建物を避けて繋がる）。
-// 注意: '=' は道路だけでなく PDF 白紙ベースにも分類されるため建物は '='
-// 上にも描く（legacy）。'=' 除外は白紙上の建物を消し C を3分裂させるため
-// 採用しない。C の道路保存は南縁ポリゴンの縮小（box.h 39・南端 y=0.9）で
-// 幾何的に達成する。
+// Task 1 ruling 2026-12-13: global/C-only `=`-exclusion rejected (zeroed/split buildings);
+// road preservation = geometry (C south retreat).
 export function paintBuildingsFromPolygons(grid) {
   for (const { id } of BUILDING_TABLE) {
     const entry = BUILDING_POLYGONS[id];
