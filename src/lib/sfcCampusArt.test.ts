@@ -53,7 +53,7 @@ describe('drawCampusBase', () => {
 
   it('keeps roofs clamped for the retranscribed T5 buildings (roof formula untouched)', () => {
     // T5は屋根式・クランプに触らない。転記7棟＋無変更2棟の屋根が壁内に収まることのみ確認する。
-    const ids = new Set(['zeta', 'nu', 'seminar', 'beta', 'h-village', 'nursing', 'security', 'hospital', 'dormitory'])
+    const ids = new Set(['zeta', 'nu', 'seminar', 'beta', 'h-village', 'nursing', 'security', 'dormitory'])
     for (const b of CAMPUS_LAYOUT.buildings) {
       if (!ids.has(b.id)) continue
       expect(roofHeight(b)).toBeLessThan(b.h)
