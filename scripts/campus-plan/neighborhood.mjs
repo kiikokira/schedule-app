@@ -118,7 +118,7 @@ export function applyNeighborhood(rows) {
 
   const addedLand = paintPolygon(grid, LAND_EXTENSION, (ch) => ch === ' ', '.');
   // H/B 白抜けの埋立。既存の道路・建物・池は残す（' ' のみ '.' にする）。
-  paintPolygon(grid, HB_FILL, (ch) => ch === ' ', '.');
+  const hbCells = paintPolygon(grid, HB_FILL, (ch) => ch === ' ', '.');
   paintPolygon(grid, HOSPITAL_CLEARING, (ch) => ch === '.', ':');
   // 建物維持を最優先し、病院の多角形が既存の建物に重なっても建物を残す。
   const hospitalCells = paintPolygon(

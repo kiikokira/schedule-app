@@ -45,7 +45,7 @@ describe('drawCampusBase', () => {
   it('never lets roof exceed wall height', () => {
     for (const b of CAMPUS_LAYOUT.buildings) {
       const roofH = roofHeight(b)
-      expect(roofH).toBe(Math.min(b.h - 6, Math.max(12, Math.round(b.h * 0.55))))
+      expect(roofH).toBe(b.h < 18 ? b.h : Math.min(b.h - 6, Math.max(12, Math.round(b.h * 0.55))))
       expect(roofH).toBeLessThan(b.h)
       expect(b.h - roofH).toBeGreaterThanOrEqual(0)
     }

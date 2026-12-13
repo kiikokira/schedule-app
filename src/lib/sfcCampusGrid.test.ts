@@ -5,6 +5,25 @@ import { isWalkable, type WalkOptions } from './sfcCampusMovement'
 
 const o: WalkOptions = { blockers: blockerRects(), radius: 6, mapW: CAMPUS_COLS * CAMPUS_CELL, mapH: CAMPUS_ROWS * CAMPUS_CELL }
 
+// 共有ヘルパー: グリッド上の指定文字セル列と建物 id の bbox を返す。
+const cellsInGrid = (ch: string): Array<[number, number]> => {
+  const out: Array<[number, number]> = []
+  CAMPUS_GRID.forEach((line, r) => {
+    for (let c = 0; c < line.length; c += 1) if (line[c] === ch) out.push([c, r])
+  })
+  return out
+}
+const bboxOfGrid = (id: string) => {
+  const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch
+  const cells = cellsInGrid(ch)
+  return {
+    c0: Math.min(...cells.map(([c]) => c)),
+    r0: Math.min(...cells.map(([, r]) => r)),
+    c1: Math.max(...cells.map(([c]) => c)),
+    r1: Math.max(...cells.map(([, r]) => r)),
+  }
+}
+
 describe('campus grid', () => {
   it('has the fixed dimensions', () => {
     expect(CAMPUS_CELL).toBe(8)
@@ -87,23 +106,8 @@ describe('google expectations', () => {
     { id: 'security', probeCell: [152, 161] },
     { id: 'hospital', probeCell: [230, 157] },
   ]
-  const cellsIn = (ch: string): Array<[number, number]> => {
-    const out: Array<[number, number]> = []
-    CAMPUS_GRID.forEach((line, r) => {
-      for (let c = 0; c < line.length; c += 1) if (line[c] === ch) out.push([c, r])
-    })
-    return out
-  }
-  const bboxOf = (id: string) => {
-    const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch
-    const cells = cellsIn(ch)
-    return {
-      c0: Math.min(...cells.map(([c]) => c)),
-      r0: Math.min(...cells.map(([, r]) => r)),
-      c1: Math.max(...cells.map(([c]) => c)),
-      r1: Math.max(...cells.map(([, r]) => r)),
-    }
-  }
+  const cellsIn = cellsInGrid
+  const bboxOf = bboxOfGrid
   it('matches the independently read Google expectations per building', () => {
     for (const exp of GOOGLE_EXPECTATIONS) {
       const box = bboxOf(exp.id)
@@ -119,23 +123,7 @@ describe('google expectations', () => {
 })
 
 describe('junior-high road buffer', () => {
-  const cellsIn = (ch: string): Array<[number, number]> => {
-    const out: Array<[number, number]> = []
-    CAMPUS_GRID.forEach((line, r) => {
-      for (let c = 0; c < line.length; c += 1) if (line[c] === ch) out.push([c, r])
-    })
-    return out
-  }
-  const bboxOf = (id: string) => {
-    const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch
-    const cells = cellsIn(ch)
-    return {
-      c0: Math.min(...cells.map(([c]) => c)),
-      r0: Math.min(...cells.map(([, r]) => r)),
-      c1: Math.max(...cells.map(([c]) => c)),
-      r1: Math.max(...cells.map(([, r]) => r)),
-    }
-  }
+  const bboxOf = bboxOfGrid
   it('keeps a walkable gap south of junior-high', () => {
     const box = bboxOf('junior-high');
     for (let c = box.c0; c <= box.c1; c += 1) {
@@ -148,6 +136,9 @@ describe('junior-high road buffer', () => {
       expect(isRoadCell(cellAt(c, box.r1 + 2)) || below === '.').toBe(true);
     }
   })
+})
+
+describe('commons label removal and H/B fill', () => {
   it('has no multipurpose ground label and fills the H/B white hole', () => {
     expect(CAMPUS_GRID.join('')).not.toContain('多目的');
     expect('多目的グラウンド' in CAMPUS_AREA_CELLS).toBe(false);
