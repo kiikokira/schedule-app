@@ -35,6 +35,25 @@ export const HOSPITAL_DRIVEWAY = { col0: 231, col1: 233, row0: 166, row1: 191 };
 // 端マスを含むよう外周+1（[154,165]×[106,115] → 154-164 × 106-114 を塗る）。`' '` のみ対象。
 export const HB_FILL = [[154, 106], [165, 106], [165, 115], [154, 115]];
 
+// 東の森帯（cols235-285 rows15-170）。衛星写真の東側樹林に対応。
+// 外縁1マスを `#`、内側を `.`（placeTrees が `.` に植樹する設計）。`=` は描かない。
+export const EAST_FOREST_BELT = { col0: 235, col1: 285, row0: 15, row1: 170 };
+// 南の草地基盤（cols20-160 rows148-205）。田畑パッチの下地。' ' のみ '.' にする。
+export const SOUTH_MEADOW = { col0: 20, col1: 160, row0: 148, row1: 205 };
+// 南の田畑パッチ 4 枚（各 20x12、間に1マス `.` 畦）。'.' のみ ':' にする。
+// テニス・セミナー・警備・寮・私道・北門道路から離し、DORM_RECT とも重ならない。
+export const SOUTH_FIELDS = [
+  { col: 40, row: 160, w: 20, h: 12 },
+  { col: 61, row: 160, w: 20, h: 12 },
+  { col: 40, row: 173, w: 20, h: 12 },
+  { col: 61, row: 173, w: 20, h: 12 },
+];
+// 北縁の森縁（rows8-18）。外縁 `#`＋内側 `.` で切り立たせない。' ' のみ対象。
+export const NORTH_RIM = { col0: 1, col1: COLS - 2, row0: 8, row1: 18 };
+
+// 看護医療学部の bbox（build-campus-grid.mjs の期待値と同期）。森の南端と重なるため除外する。
+export const NURSING_BOX = { col0: 254, col1: 294, row0: 160, row1: 190 };
+
 // 移設後の寮。公式案内図（北門脇「湘南藤沢国際学生寮」）と衛星写真を根拠に、
 // 北門の東・病院私道の西・病院広場の南の芝生に置く。cols 220-230 rows 175-184。
 export const DORM_RECT = { col0: 220, col1: 230, row0: 175, row1: 184 }; // col1: 230 は病院私道（col0: 231）に直接接する。両側とも広げないこと。
@@ -56,6 +75,24 @@ const hospitalPolygon = HOSPITAL_POLYGON.map(([x, y]) => [
 ]);
 
 const BUILDING_CHARS = new Set(BUILDING_TABLE.map((b) => b.ch));
+
+const inBox = (c, r, b) => c >= b.col0 && c <= b.col1 && r >= b.row0 && r <= b.row1;
+
+// 矩形を指定し、外周1マスには触れずに1マスずつ塗る。cell は次の文字か undefined を返す。
+const paintRect = (grid, box, cell) => {
+  let painted = 0;
+  for (let r = box.row0; r <= box.row1; r += 1) {
+    for (let c = box.col0; c <= box.col1; c += 1) {
+      if (r <= 0 || c <= 0 || r >= ROWS - 1 || c >= COLS - 1) continue;
+      const i = r * COLS + c;
+      const next = cell(c, r, grid[i]);
+      if (next === undefined) continue;
+      grid[i] = next;
+      painted += 1;
+    }
+  }
+  return painted;
+};
 
 const paintPolygon = (grid, polygon, applies, ch) => {
   let painted = 0;
@@ -97,6 +134,42 @@ export function applyNeighborhood(rows) {
     }
   }
 
+  // T4: 白空白のリアル地面化。病院・私道の後に塗り、建物・道路・池は残す。`=` は描かない。
+  // 病院・私道・寮・看護の予約域は森の対象外にし、病院/寮のセル数不変を保つ。
+  const HOSPITAL_RECT = {
+    col0: HOSPITAL_BOX.col,
+    col1: HOSPITAL_BOX.col + HOSPITAL_BOX.w - 1,
+    row0: HOSPITAL_BOX.row,
+    row1: HOSPITAL_BOX.row + HOSPITAL_BOX.h - 1,
+  };
+  const DORM_BOX = { col0: DORM_RECT.col0, col1: DORM_RECT.col1, row0: DORM_RECT.row0, row1: DORM_RECT.row1 };
+  const inReserve = (c, r) => inBox(c, r, HOSPITAL_RECT) || inBox(c, r, DORM_BOX)
+    || inBox(c, r, NURSING_BOX)
+    || (c >= HOSPITAL_DRIVEWAY.col0 && c <= HOSPITAL_DRIVEWAY.col1
+      && r >= HOSPITAL_DRIVEWAY.row0 && r <= HOSPITAL_DRIVEWAY.row1);
+  const isEdge = (c, r, box) => c === box.col0 || c === box.col1 || r === box.row0 || r === box.row1;
+  // 東の森帯: 外縁 `#`＋内側 `.`。' ' のみ対象。
+  const forestCells = paintRect(grid, EAST_FOREST_BELT, (c, r, ch) => {
+    if (ch !== ' ' || inReserve(c, r)) return undefined;
+    return isEdge(c, r, EAST_FOREST_BELT) ? '#' : '.';
+  });
+  // 南の草地基盤: ' ' のみ '.' にする。
+  const meadowCells = paintRect(grid, SOUTH_MEADOW, (c, r, ch) => (ch === ' ' ? '.' : undefined));
+  // 南の田畑: '.' のみ ':' にする（既存の建物・池・道路・私道を上書きしない）。
+  let fieldCells = 0;
+  for (const f of SOUTH_FIELDS) {
+    fieldCells += paintRect(
+      grid,
+      { col0: f.col, col1: f.col + f.w - 1, row0: f.row, row1: f.row + f.h - 1 },
+      (c, r, ch) => (ch === '.' ? ':' : undefined),
+    );
+  }
+  // 北縁の森縁: 外縁 `#`＋内側 `.`。' ' のみ対象。
+  const rimCells = paintRect(grid, NORTH_RIM, (c, r, ch) => {
+    if (ch !== ' ') return undefined;
+    return isEdge(c, r, NORTH_RIM) ? '#' : '.';
+  });
+
   // 寮移設の描画: 芝生だけを Q にする。道路・池・病院・他建物・広場は残す。
   let dormCells = 0;
   for (let r = DORM_RECT.row0; r <= DORM_RECT.row1; r += 1) {
@@ -110,5 +183,5 @@ export function applyNeighborhood(rows) {
 
   const out = [];
   for (let r = 0; r < ROWS; r += 1) out.push(grid.slice(r * COLS, (r + 1) * COLS).join(''));
-  return { rows: out, addedLand, hospitalCells, dormCells };
+  return { rows: out, addedLand, hospitalCells, dormCells, forestCells, meadowCells, fieldCells, rimCells };
 }

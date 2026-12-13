@@ -145,4 +145,11 @@ describe('applyNeighborhood', () => {
     expect(out[180][227]).toBe('A');
     expect(dormCells).toBe(107);
   });
+
+  it('fills inner white without touching the border', () => {
+    const { rows } = applyNeighborhood(sea());
+    expect(rows[110][160]).not.toBe(' ');
+    expect(rows[30][240]).not.toBe(' ');
+    expect(rows[180][100]).not.toBe(' ');
+  });
 });

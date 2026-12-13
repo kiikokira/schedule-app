@@ -166,6 +166,15 @@ describe('hospital solidity and nursing rename', () => {
   });
 })
 
+describe('inner voids', () => {
+  it('keeps inner campus free of blank voids', () => {
+    const probes: Array<[number, number]> = [[160, 110], [240, 30], [100, 180], [260, 150]];
+    for (const [c, r] of probes) expect(cellAt(c, r)).not.toBe(' ');
+    expect(CAMPUS_GRID[0][150]).toBe(' ');
+    expect(CAMPUS_GRID[209][150]).toBe(' ');
+  });
+})
+
 describe('shaped buildings', () => {
   it('keeps every row span filled with building cells', () => {
     for (const b of buildingsFromGrid()) {
