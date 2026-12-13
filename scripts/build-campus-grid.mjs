@@ -93,8 +93,8 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'archery', bbox: [4, 52, 12, 60], minCells: 6, maxCells: 12 },
   // 北門方面道路上の島・私道西。菱形小→E5
   { id: 'security', bbox: [148, 157, 156, 165], minCells: 3, maxCells: 7 },
-  // 病院広場北・私道西の斜帯。W25D20・斜帯0.3→E150
-  { id: 'hospital', bbox: [212, 143, 246, 171], minCells: 112, maxCells: 188 },
+  // 病院前広場を囲む矩形寄りの浅いL字。W21D16・充填率0.70→E236
+  { id: 'hospital', bbox: [217, 147, 241, 166], minCells: 177, maxCells: 295 },
 ]
 
 function connectedRoadCount(rows) {

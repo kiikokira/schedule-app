@@ -33,7 +33,7 @@ describe('applyNeighborhood', () => {
     // 全部海のフィクスチャでは多角形の内側がすべて新規の陸地になる（4200 マス）。
     // 実際の図面では一部が既存の陸地なので 3732 マスになる。
     expect(addedLand).toBe(4200);
-    expect(hospitalCells).toBe(134);
+    expect(hospitalCells).toBe(236);
     expect(rows[0]).toBe(' '.repeat(COLS));
     expect(rows[ROWS - 1]).toBe(' '.repeat(COLS));
     for (let r = 0; r < ROWS; r += 1) {
@@ -110,7 +110,7 @@ describe('applyNeighborhood', () => {
     put(rows, 229, 157, 'A');
     const { rows: out, hospitalCells } = applyNeighborhood(rows);
     expect(out[157][229]).toBe('A');
-    expect(hospitalCells).toBe(133);
+    expect(hospitalCells).toBe(235);
   });
 
   it('relocates the dormitory away from the junior-high ground', () => {

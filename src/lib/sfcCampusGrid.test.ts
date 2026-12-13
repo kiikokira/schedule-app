@@ -156,6 +156,16 @@ describe('junior-high road buffer', () => {
   });
 })
 
+describe('hospital solidity and nursing rename', () => {
+  it('has a solid hospital and the renamed nursing area', () => {
+    const hospital = buildingsFromGrid().find((b) => b.id === 'hospital')!;
+    expect(hospital.cells).toBeGreaterThanOrEqual(140);
+    expect(hospital.cells).toBeGreaterThan((hospital.c1 - hospital.c0 + 1) * (hospital.r1 - hospital.r0 + 1) * 0.6);
+    expect('看護医療学部' in CAMPUS_AREA_CELLS).toBe(true);
+    expect('看護医療学部島' in CAMPUS_AREA_CELLS).toBe(false);
+  });
+})
+
 describe('shaped buildings', () => {
   it('keeps every row span filled with building cells', () => {
     for (const b of buildingsFromGrid()) {

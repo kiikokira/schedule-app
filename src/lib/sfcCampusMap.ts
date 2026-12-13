@@ -26,14 +26,14 @@ function entranceOf(id: string): { x: number; y: number } {
 
 export const SPAWN = spawnCellCenter()
 
-// 建物を持たないイノベーションビレッジは、看護医療学部島の道の上に点を置く。
+// 建物を持たないイノベーションビレッジは、看護医療学部の道の上に点を置く。
 function nearestRoadCenter(cell: { col: number; row: number }): { x: number; y: number } {
   const p = cellCenter(cell)
   return roadCellCenters().reduce((best, q) =>
     Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best)
 }
 
-const ISLAND_ROAD = nearestRoadCenter(CAMPUS_AREA_CELLS['看護医療学部島'])
+const ISLAND_ROAD = nearestRoadCenter(CAMPUS_AREA_CELLS['看護医療学部'])
 
 // 木の幹は placeTrees の結果から円にする（グリッドからは導出しない）。
 export function treeTrunkCircles(): CircleBlocker[] {
