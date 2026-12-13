@@ -259,8 +259,9 @@ function drawTerrain(ctx: Ctx, rng: Rng): void {
   }
 }
 
-function roofHeight(b: CampusBuilding): number {
-  return Math.max(30, Math.round(b.h * 0.62))
+export function roofHeight(b: CampusBuilding): number {
+  if (b.h < 18) return b.h
+  return Math.min(b.h - 6, Math.max(12, Math.round(b.h * 0.55)))
 }
 
 // 指定矩形と建物の行スパンの交差を返す。マスクの穴や斜め欠けを埋め、
@@ -355,51 +356,53 @@ function drawBuildingBody(ctx: Ctx, b: CampusBuilding, rng: Rng): void {
       }
     }
   }
-  // 南面の壁。
-  ctx.globalAlpha = 1
-  ctx.fillStyle = CAMPUS_PALETTE.wallLight
-  fill(b.x, wallY, b.w, wallH)
-  ctx.fillStyle = CAMPUS_PALETTE.wallShadow
-  fill(b.x, wallY, 4, wallH)
-  fill(b.x + b.w - 4, wallY, 4, wallH)
-  fill(b.x, b.y + b.h - 2, b.w, 2)
-  // 石積みの目地。大きな壁がのっぺりしないように薄く入れる。
-  ctx.globalAlpha = 0.14
-  ctx.fillStyle = CAMPUS_PALETTE.wallShadow
-  for (let wy = wallY + 7; wy < b.y + b.h - 3; wy += 7) {
-    fill(b.x + 2, wy, b.w - 4, 1)
-  }
-  ctx.globalAlpha = 0.1
-  for (let row = 0; wallY + 7 + row * 7 < b.y + b.h - 3; row += 1) {
-    const offset = row % 2 === 0 ? 0 : 7
-    for (let wx = b.x + 8 + offset; wx < b.x + b.w - 4; wx += 14) {
-      fill(wx, wallY + row * 7, 1, 7)
+  // 南面の壁。平屋根（h<18）や壁が薄い（wallH<6）場合は壁・窓・軒を省略する。
+  if (b.h >= 18 && wallH >= 6) {
+    ctx.globalAlpha = 1
+    ctx.fillStyle = CAMPUS_PALETTE.wallLight
+    fill(b.x, wallY, b.w, wallH)
+    ctx.fillStyle = CAMPUS_PALETTE.wallShadow
+    fill(b.x, wallY, 4, wallH)
+    fill(b.x + b.w - 4, wallY, 4, wallH)
+    fill(b.x, b.y + b.h - 2, b.w, 2)
+    // 石積みの目地。大きな壁がのっぺりしないように薄く入れる。
+    ctx.globalAlpha = 0.14
+    ctx.fillStyle = CAMPUS_PALETTE.wallShadow
+    for (let wy = wallY + 7; wy < b.y + b.h - 3; wy += 7) {
+      fill(b.x + 2, wy, b.w - 4, 1)
     }
-  }
-  ctx.globalAlpha = 1
-  // 基礎の帯。
-  ctx.fillStyle = '#b3ac9e'
-  fill(b.x, b.y + b.h - 5, b.w, 3)
-  // 窓は壁の帯の中だけ。
-  const rows = Math.max(1, Math.min(2, Math.floor((wallH - 10) / 9)))
-  const cols = Math.floor((b.w - 20) / 18)
-  for (let row = 0; row < rows; row += 1) {
-    const wy = wallY + 6 + row * 9
-    if (wy + 5 > b.y + b.h - 2) continue
-    for (let col = 0; col < cols; col += 1) {
-      const wx = b.x + 12 + col * 18
-      ctx.fillStyle = '#2a3f5f'
-      fill(wx, wy, 9, 5)
-      ctx.fillStyle = '#7fb2d9'
-      fill(wx, wy, 9, 1)
-      ctx.fillStyle = '#f0ead9'
-      fill(wx - 1, wy + 5, 11, 1)
+    ctx.globalAlpha = 0.1
+    for (let row = 0; wallY + 7 + row * 7 < b.y + b.h - 3; row += 1) {
+      const offset = row % 2 === 0 ? 0 : 7
+      for (let wx = b.x + 8 + offset; wx < b.x + b.w - 4; wx += 14) {
+        fill(wx, wallY + row * 7, 1, 7)
+      }
     }
+    ctx.globalAlpha = 1
+    // 基礎の帯。
+    ctx.fillStyle = '#b3ac9e'
+    fill(b.x, b.y + b.h - 5, b.w, 3)
+    // 窓は壁の帯の中だけ。
+    const rows = Math.max(1, Math.min(2, Math.floor((wallH - 10) / 9)))
+    const cols = Math.floor((b.w - 20) / 18)
+    for (let row = 0; row < rows; row += 1) {
+      const wy = wallY + 6 + row * 9
+      if (wy + 5 > b.y + b.h - 2) continue
+      for (let col = 0; col < cols; col += 1) {
+        const wx = b.x + 12 + col * 18
+        ctx.fillStyle = '#2a3f5f'
+        fill(wx, wy, 9, 5)
+        ctx.fillStyle = '#7fb2d9'
+        fill(wx, wy, 9, 1)
+        ctx.fillStyle = '#f0ead9'
+        fill(wx - 1, wy + 5, 11, 1)
+      }
+    }
+    // 軒の影。
+    ctx.globalAlpha = 0.45
+    ctx.fillStyle = CAMPUS_PALETTE.shadow
+    fill(b.x, wallY - 2, b.w, 3)
   }
-  // 軒の影。
-  ctx.globalAlpha = 0.45
-  ctx.fillStyle = CAMPUS_PALETTE.shadow
-  fill(b.x, wallY - 2, b.w, 3)
   ctx.restore()
 }
 
@@ -427,13 +430,15 @@ function drawEntrance(ctx: Ctx, b: CampusBuilding): void {
   ctx.fillRect(doorX, doorY, 14, doorH + 2)
   ctx.fillStyle = CAMPUS_PALETTE.roofOchre
   ctx.fillRect(doorX + 11, doorY + 3, 1, 2)
-  // 庇。
-  ctx.fillStyle = color
-  ctx.fillRect(b.entrance.x - 15, doorBottom, 30, 4)
-  ctx.globalAlpha = 0.5
-  ctx.fillStyle = CAMPUS_PALETTE.shadow
-  ctx.fillRect(b.entrance.x - 15, doorBottom + 4, 30, 2)
-  ctx.globalAlpha = 1
+  // 庇。平屋根（h<18）には付けない。
+  if (b.h >= 18) {
+    ctx.fillStyle = color
+    ctx.fillRect(b.entrance.x - 15, doorBottom, 30, 4)
+    ctx.globalAlpha = 0.5
+    ctx.fillStyle = CAMPUS_PALETTE.shadow
+    ctx.fillRect(b.entrance.x - 15, doorBottom + 4, 30, 2)
+    ctx.globalAlpha = 1
+  }
   // 階段。
   ctx.fillStyle = CAMPUS_PALETTE.stoneLight
   ctx.fillRect(b.entrance.x - 5, doorBottom + 2, 2, 3)

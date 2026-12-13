@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CAMPUS_PALETTE, drawCampusBase, footprintRects, placeTrees } from './sfcCampusArt'
+import { CAMPUS_PALETTE, drawCampusBase, footprintRects, placeTrees, roofHeight } from './sfcCampusArt'
 import { CAMPUS_LAYOUT } from './sfcCampusLayout'
 import { cellAt, cellAtPoint, isBuildingChar, isRoadCell } from './sfcCampusGridQuery'
 
@@ -42,6 +42,15 @@ describe('drawCampusBase', () => {
     expect(JSON.stringify(a.__ops)).toContain(CAMPUS_PALETTE.outside)
   })
 
+  it('never lets roof exceed wall height', () => {
+    for (const b of CAMPUS_LAYOUT.buildings) {
+      const roofH = roofHeight(b)
+      expect(roofH).toBe(Math.min(b.h - 6, Math.max(12, Math.round(b.h * 0.55))))
+      expect(roofH).toBeLessThan(b.h)
+      expect(b.h - roofH).toBeGreaterThanOrEqual(0)
+    }
+  })
+
   it('draws windows only inside the south wall and never dashes a path', () => {
     const ctx = recorder()
     drawCampusBase(ctx)
@@ -54,7 +63,7 @@ describe('drawCampusBase', () => {
         building.rows.some((s) => s.row === Math.floor(y / 8) && s.col0 <= Math.floor(x / 8) && Math.floor(x / 8) <= s.col1))
       expect(owners.length).toBeGreaterThan(0)
       expect(owners.some((b) => {
-        const wallY = b.y + Math.max(30, Math.round(b.h * 0.62))
+        const wallY = b.y + roofHeight(b)
         return y >= wallY && y < b.y + b.h - 2
       })).toBe(true)
     }
