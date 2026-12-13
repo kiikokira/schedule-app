@@ -140,12 +140,64 @@ describe('junior-high road buffer', () => {
   })
 })
 
-describe('commons label removal and H/B fill', () => {
-  it('has no multipurpose ground label and fills the H/B white hole', () => {
-    expect(CAMPUS_GRID.join('')).not.toContain('多目的');
-    expect('多目的グラウンド' in CAMPUS_AREA_CELLS).toBe(false);
+describe('multipurpose ground revival (T2)', () => {
+  // P1水彩の双子矩形（大学グラウンド東）。2面目は cols 207-221 × rows 26-56
+  //（幹線 cols 222-226 が幅の上限）。col 206 の草地が2面を分ける。
+  it('has twin grounds with the multipurpose label', () => {
+    expect(CAMPUS_AREA_CELLS['多目的グラウンド']).toBeDefined();
+  });
+  it('paints the second ground face east of the university ground', () => {
+    for (let r = 26; r <= 56; r += 1) for (let c = 207; c <= 221; c += 1)
+      expect(cellAt(c, r)).toBe(':');
+    for (let r = 26; r <= 56; r += 1) expect(cellAt(206, r)).toBe('.');
+    const label = CAMPUS_AREA_CELLS['多目的グラウンド']!;
+    expect(cellAt(label.col, label.row)).toBe(':');
+    expect(label.col).toBeGreaterThanOrEqual(207);
+    expect(label.col).toBeLessThanOrEqual(221);
+  });
+  it('keeps the university ground face and its label', () => {
+    expect(CAMPUS_AREA_CELLS['大学グラウンド']).toBeDefined();
+    const label = CAMPUS_AREA_CELLS['大学グラウンド']!;
+    expect(cellAt(label.col, label.row)).toBe(':');
+  });
+})
+
+describe('H/B white hole fill (T1 carry-over)', () => {
+  it('fills the H/B white hole', () => {
     for (let r = 106; r <= 114; r += 1) for (let c = 154; c <= 164; c += 1)
       expect(cellAt(c, r)).not.toBe(' ');
+  });
+})
+
+describe('small features (T2)', () => {
+  it('paints the junior-high pool as water with a label', () => {
+    // プール cols 31-35 × rows 53-55（中高南の草地。P1-P3配置）
+    for (let r = 53; r <= 55; r += 1) for (let c = 31; c <= 35; c += 1)
+      expect(cellAt(c, r)).toBe('~');
+    expect(CAMPUS_AREA_CELLS['プール']).toBeDefined();
+    const label = CAMPUS_AREA_CELLS['プール']!;
+    expect(cellAt(label.col, label.row)).toBe('~');
+  });
+  it('paints two bike lots and the bus rotary as grounds with labels', () => {
+    // 駐輪場(β東) cols 192-195 × rows 110-113、第二駐輪場(寮東) cols 234-238 × rows 177-180、
+    // バスロータリー(南道路北) cols 192-198 × rows 186-188
+    for (let r = 110; r <= 113; r += 1) for (let c = 192; c <= 195; c += 1)
+      expect(cellAt(c, r)).toBe(':');
+    for (let r = 177; r <= 180; r += 1) for (let c = 234; c <= 238; c += 1)
+      expect(cellAt(c, r)).toBe(':');
+    for (let r = 186; r <= 188; r += 1) for (let c = 192; c <= 198; c += 1)
+      expect(cellAt(c, r)).toBe(':');
+    for (const name of ['駐輪場', '第二駐輪場', 'バスロータリー']) {
+      expect(CAMPUS_AREA_CELLS[name]).toBeDefined();
+      const label = CAMPUS_AREA_CELLS[name]!;
+      expect(cellAt(label.col, label.row)).toBe(':');
+    }
+  });
+  it('labels the statue and the bus stops without new obstacles', () => {
+    // 像はラベル限定（障害物なし）。グラウンド倉庫は小規模のため省略（記録のみ）。
+    for (const name of ['福沢諭吉像', '北門バス停', '中高前バス停'])
+      expect(CAMPUS_AREA_CELLS[name]).toBeDefined();
+    expect('グラウンド倉庫' in CAMPUS_AREA_CELLS).toBe(false);
   });
 })
 

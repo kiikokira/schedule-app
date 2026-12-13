@@ -13,6 +13,7 @@ import {
   BUILDING_TABLE,
   COLS,
   NURSING_BOX,
+  PROP_LABEL_TARGETS,
   ROWS,
   buildGrid,
   buildingsPresent,
@@ -196,6 +197,41 @@ function check(condition, message, failures) {
   if (!condition) failures.push(message)
 }
 
+// T2(2026-12-13): neighborhood 適用後のグリッドで小物ラベルを解決する。
+// 目標セルが期待文字ならそのまま、違う場合は近傍 8 マス以内で最も近い期待文字を探す。
+// 見つからなければ生成中止（validate の前に fail fast）。
+function resolvePropLabels(rows) {
+  const at = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? null : rows[r][c])
+  const out = {}
+  for (const t of PROP_LABEL_TARGETS) {
+    if (at(t.col, t.row) === t.ch) {
+      out[t.name] = { col: t.col, row: t.row }
+      continue
+    }
+    let best = null
+    let bestD = Infinity
+    for (let d = 1; d <= 8 && bestD > 1; d += 1) {
+      for (let r = t.row - d; r <= t.row + d; r += 1) {
+        for (let c = t.col - d; c <= t.col + d; c += 1) {
+          if (Math.max(Math.abs(c - t.col), Math.abs(r - t.row)) !== d) continue
+          if (at(c, r) !== t.ch) continue
+          const dd = Math.hypot(c - t.col, r - t.row)
+          if (dd < bestD) {
+            bestD = dd
+            best = { col: c, row: r }
+          }
+        }
+      }
+      if (best && bestD <= d) break
+    }
+    if (!best) {
+      throw new Error(`小物ラベル ${t.name} の '${t.ch}' が (${t.col},${t.row}) 近傍にない`)
+    }
+    out[t.name] = best
+  }
+  return out
+}
+
 function validate({ rows, buildings, cells }) {
   const failures = []
 
@@ -346,6 +382,7 @@ function main() {
   grid.rows = pruned.rows
   console.log(`歩けない道路 ${pruned.pruned} マスを芝に戻した`)
   grid.buildings = buildingsPresent(grid.rows)
+  Object.assign(grid.cells.areas, resolvePropLabels(grid.rows))
 
   const failures = validate(grid)
   const summaryLine = failures.find((f) => f.startsWith('__summary '))

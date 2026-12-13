@@ -61,6 +61,16 @@ export const EAST_FIELDS = [
 ];
 // 北縁の森縁（rows8-18）。外縁 `#`＋内側 `.` で切り立たせない。' ' のみ対象。
 export const NORTH_RIM = { col0: 1, col1: COLS - 2, row0: 8, row1: 18 };
+// T2(2026-12-13): 双子グラウンド＋小物地形（P1-P3配置。`=` は描かない）。
+// 双子2面目は大学グラウンド東の `:` 矩形。幹線帯 cols 222-226 が幅の上限。
+// col 206 の草地が2面を分ける。プールは中高南の水 `~` 小矩形。
+// 駐輪場x2（β東・寮東）・バスロータリー（南道路北）は `:` 小地。
+// 像はラベル限定（地形なし）。グラウンド倉庫は小規模のため省略（記録のみ）。
+export const MULTIPURPOSE_GROUND = { col0: 207, col1: 221, row0: 26, row1: 56 };
+export const POOL_RECT = { col0: 31, col1: 35, row0: 53, row1: 55 };
+export const BIKE_LOT_1 = { col0: 192, col1: 195, row0: 110, row1: 113 };
+export const BIKE_LOT_2 = { col0: 234, col1: 238, row0: 177, row1: 180 };
+export const BUS_ROTARY = { col0: 192, col1: 198, row0: 186, row1: 188 };
 
 // 移設後の寮。公式案内図（北門脇「湘南藤沢国際学生寮」）と衛星写真を根拠に、
 // 北門の東の芝生に置く。cols 220-230 rows 175-184。
@@ -153,6 +163,18 @@ export function applyNeighborhood(rows) {
     if (c === EAST_HIGHWAY.col0 + 2 && r % 4 === 2) return ':';
     return '.';
   });
+  // T2: 双子2面目・小物地形。建物・道路・池は残す。`=` は描かない。
+  // '.' のみ ':' にする（東帯下地の後なので海フィクスチャでも '.' 経由で塗れる）。
+  // プールのみ ' '/' '.' → '~'（中高南は東帯・南草地のいずれにも掛からない）。
+  const twinCells = paintRect(grid, MULTIPURPOSE_GROUND, (c, r, ch) =>
+    (ch === '.' && !inReserve(c, r) ? ':' : undefined));
+  const poolCells = paintRect(grid, POOL_RECT, (c, r, ch) =>
+    ((ch === '.' || ch === ' ') ? '~' : undefined));
+  let propCells = 0;
+  for (const box of [BIKE_LOT_1, BIKE_LOT_2, BUS_ROTARY]) {
+    propCells += paintRect(grid, box, (c, r, ch) =>
+      (ch === '.' && !inReserve(c, r) ? ':' : undefined));
+  }
   // 南の草地基盤: ' ' のみ '.' にする。
   const meadowCells = paintRect(grid, SOUTH_MEADOW, (c, r, ch) => (ch === ' ' ? '.' : undefined));
   // 南の田畑: '.' のみ ':' にする（既存の建物・池・道路を上書きしない）。
@@ -183,5 +205,5 @@ export function applyNeighborhood(rows) {
 
   const out = [];
   for (let r = 0; r < ROWS; r += 1) out.push(grid.slice(r * COLS, (r + 1) * COLS).join(''));
-  return { rows: out, addedLand, hbCells, dormCells, forestCells, meadowCells, fieldCells, rimCells, eastBaseCells, eastFieldCells, eastHighwayCells };
+  return { rows: out, addedLand, hbCells, dormCells, forestCells, meadowCells, fieldCells, rimCells, eastBaseCells, eastFieldCells, eastHighwayCells, twinCells, poolCells, propCells };
 }

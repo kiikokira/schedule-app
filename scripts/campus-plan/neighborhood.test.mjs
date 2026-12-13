@@ -200,6 +200,30 @@ describe('applyNeighborhood', () => {
     expect(out[157][225]).toBe('A');
   });
 
+  it('paints the multipurpose twin ground east of the university ground (T2)', () => {
+    const { rows: out } = applyNeighborhood(sea());
+    // 双子2面目 cols 207-221 × rows 26-56。col 206 の草地が2面を分ける。
+    for (let r = 26; r <= 56; r += 1) {
+      for (let c = 207; c <= 221; c += 1) expect(out[r][c]).toBe(':');
+      expect(out[r][206]).toBe('.');
+    }
+    // 幹線帯は侵さない。
+    for (let r = 26; r <= 56; r += 1) expect(out[r][222]).toBe('#');
+  });
+
+  it('paints the pool, bike lots, and bus rotary without `=` (T2)', () => {
+    const { rows: out } = applyNeighborhood(sea());
+    // プール cols 31-35 × rows 53-55 は水 `~`。
+    for (let r = 53; r <= 55; r += 1) for (let c = 31; c <= 35; c += 1) expect(out[r][c]).toBe('~');
+    // 駐輪場x2・バスロータリーは `:` 小地。
+    for (let r = 110; r <= 113; r += 1) for (let c = 192; c <= 195; c += 1) expect(out[r][c]).toBe(':');
+    for (let r = 177; r <= 180; r += 1) for (let c = 234; c <= 238; c += 1) expect(out[r][c]).toBe(':');
+    for (let r = 186; r <= 188; r += 1) for (let c = 192; c <= 198; c += 1) expect(out[r][c]).toBe(':');
+    for (let r = 52; r <= 54; r += 1) for (let c = 34; c <= 38; c += 1) expect(out[r][c]).not.toBe('=');
+    // 像はラベル限定＝地形を描かない。(152,70) は海のまま。
+    expect(out[70][152]).toBe(' ');
+  });
+
   it('fills inner white without touching the border', () => {
     const { rows } = applyNeighborhood(sea());
     expect(rows[110][160]).not.toBe(' ');
