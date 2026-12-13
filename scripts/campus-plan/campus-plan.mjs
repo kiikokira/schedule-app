@@ -44,6 +44,10 @@ export const BUILDING_TABLE = [
   { id: 'hospital', ch: '1', name: '湘南慶育病院' },
 ];
 
+// 看護医療学部校舎の予約域。単一真実源：neighborhood.mjs の森除外と
+// build-campus-grid.mjs の nursing 期待bbox はここから導出する。
+export const NURSING_BOX = { col0: 254, col1: 294, row0: 160, row1: 190 };
+
 // 建物フットプリントの正規化ポリゴン表。Googleマップ＋公式案内図JPGからの転記。
 // points は box 内の正規化座標（HOSPITAL_POLYGON方式）。Task 2が検証・再生成で使う。
 export const BUILDING_POLYGONS = {

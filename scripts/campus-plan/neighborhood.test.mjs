@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { COLS, ROWS, buildGrid } from './campus-plan.mjs';
-import { applyNeighborhood } from './neighborhood.mjs';
+import * as campusPlan from './campus-plan.mjs';
+import { NURSING_BOX, applyNeighborhood } from './neighborhood.mjs';
 
 const sea = () => Array.from({ length: ROWS }, () => ' '.repeat(COLS));
 const put = (rows, col, row, ch) => {
@@ -152,5 +155,16 @@ describe('applyNeighborhood', () => {
     expect(rows[30][240]).not.toBe(' ');
     expect(rows[180][100]).not.toBe(' ');
     expect(rows[30][290]).not.toBe(' ');
+  });
+
+  it('keeps NURSING_BOX in sync with the grid nursing bbox', () => {
+    // campus-plan.mjs が単一真実源。neighborhood.mjs は再exportするだけ。
+    expect(campusPlan.NURSING_BOX).toEqual(NURSING_BOX);
+    expect([NURSING_BOX.col0, NURSING_BOX.row0, NURSING_BOX.col1, NURSING_BOX.row1])
+      .toEqual([254, 160, 294, 190]);
+    // build-campus-grid.mjs は直接 import できない（import 時に main が走る）ため、
+    // nursing 期待bbox が NURSING_BOX から導出されていることをソースで固定する。
+    const src = readFileSync(join(process.cwd(), 'scripts/build-campus-grid.mjs'), 'utf8');
+    expect(src).toMatch(/id: 'nursing', bbox: \[NURSING_BOX\./);
   });
 });

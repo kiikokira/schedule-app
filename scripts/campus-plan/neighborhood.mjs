@@ -1,6 +1,9 @@
 // キャンパス東〜南東の陸地・湘南慶育病院・私道をグリッドに加える純粋関数。
 // 座標はすべて 300×210 のマス座標。外周1マスは多角形の外なので変わらない。
-import { BUILDING_TABLE, COLS, ROWS } from './campus-plan.mjs';
+import { BUILDING_TABLE, COLS, NURSING_BOX, ROWS } from './campus-plan.mjs';
+
+// 看護医療学部の bbox（単一真実源 campus-plan.mjs から再export）。森の南端と重なるため除外する。
+export { NURSING_BOX };
 
 export const HOSPITAL = { ch: '1', id: 'hospital', name: '湘南慶育病院' };
 // 寮は北門へ移設したため PDF 由来ではなくなり、面積比チェックの対象外。
@@ -50,9 +53,6 @@ export const SOUTH_FIELDS = [
 ];
 // 北縁の森縁（rows8-18）。外縁 `#`＋内側 `.` で切り立たせない。' ' のみ対象。
 export const NORTH_RIM = { col0: 1, col1: COLS - 2, row0: 8, row1: 18 };
-
-// 看護医療学部の bbox（build-campus-grid.mjs の期待値と同期）。森の南端と重なるため除外する。
-export const NURSING_BOX = { col0: 254, col1: 294, row0: 160, row1: 190 };
 
 // 移設後の寮。公式案内図（北門脇「湘南藤沢国際学生寮」）と衛星写真を根拠に、
 // 北門の東・病院私道の西・病院広場の南の芝生に置く。cols 220-230 rows 175-184。

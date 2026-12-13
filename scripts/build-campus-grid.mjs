@@ -12,6 +12,7 @@ import {
   ANCHORS,
   BUILDING_TABLE,
   COLS,
+  NURSING_BOX,
   ROWS,
   buildGrid,
   buildingsPresent,
@@ -73,8 +74,8 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'sigma-cafeteria', bbox: [42, 17, 98, 57], minCells: 438, maxCells: 732 },
   // 池東の小屋。W6D6・矩形1.0→E35
   { id: 'lounge', bbox: [96, 75, 106, 85], minCells: 26, maxCells: 44 },
-  // 南東丘の大 complex。W32D22・櫛形0.55→E385
-  { id: 'nursing', bbox: [254, 160, 294, 190], minCells: 288, maxCells: 482 },
+  // 南東丘の大 complex。W32D22・櫛形0.55→E385。bbox は NURSING_BOX（campus-plan.mjs）から導出。
+  { id: 'nursing', bbox: [NURSING_BOX.col0, NURSING_BOX.row0, NURSING_BOX.col1, NURSING_BOX.row1], minCells: 288, maxCells: 482 },
   // H南のドーム＋棟。W26D29・矩形寄り0.38→E285（Task2再生成実測286）
   { id: 'beta', bbox: [159, 97, 193, 135], minCells: 213, maxCells: 357 },
   // Γ西・大学地南の2棟。W31D19・矩形寄り0.475→E280（Task2再生成実測281）
