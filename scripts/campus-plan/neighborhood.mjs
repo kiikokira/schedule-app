@@ -35,9 +35,9 @@ export const HOSPITAL_DRIVEWAY = { col0: 231, col1: 233, row0: 166, row1: 191 };
 // 端マスを含むよう外周+1（[154,165]×[106,115] → 154-164 × 106-114 を塗る）。`' '` のみ対象。
 export const HB_FILL = [[154, 106], [165, 106], [165, 115], [154, 115]];
 
-// 東の森帯（cols235-285 rows15-170）。衛星写真の東側樹林に対応。
+// 東の森帯（cols235-298 rows15-170）。衛星写真の東側樹林に対応。
 // 外縁1マスを `#`、内側を `.`（placeTrees が `.` に植樹する設計）。`=` は描かない。
-export const EAST_FOREST_BELT = { col0: 235, col1: 285, row0: 15, row1: 170 };
+export const EAST_FOREST_BELT = { col0: 235, col1: 298, row0: 15, row1: 170 };
 // 南の草地基盤（cols20-160 rows148-205）。田畑パッチの下地。' ' のみ '.' にする。
 export const SOUTH_MEADOW = { col0: 20, col1: 160, row0: 148, row1: 205 };
 // 南の田畑パッチ 4 枚（各 20x12、間に1マス `.` 畦）。'.' のみ ':' にする。

@@ -151,5 +151,6 @@ describe('applyNeighborhood', () => {
     expect(rows[110][160]).not.toBe(' ');
     expect(rows[30][240]).not.toBe(' ');
     expect(rows[180][100]).not.toBe(' ');
+    expect(rows[30][290]).not.toBe(' ');
   });
 });
