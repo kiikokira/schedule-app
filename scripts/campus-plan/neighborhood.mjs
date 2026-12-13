@@ -52,6 +52,31 @@ export const SOUTH_FIELDS = [
   { col: 40, row: 173, w: 20, h: 12 },
   { col: 61, row: 173, w: 20, h: 12 },
 ];
+// T2(2026-12-13): 東側衛星模写（看護医療学部への道より北のみ）。
+// 境界: 看護への道の北縁は row 191（rows 191-196 が東西道路、rows 188-190 に
+// アプローチ曲線・rows 185-190 cols 253-269 に東アクセス）。EAST 帯は rows ≤190。
+// 白三角（rows 52-126・cols 207-234 の楔＋rows 111-119 の西切欠き）と病院西の
+// 空白（rows 144-190・cols 180-224）を埋める。`=` は描かず、`' '`/`'.'` のみ
+// 対象＋reserve（病院・寮・看護・私道）除外。南側 rows ≥191 には一切触れない。
+export const EAST_NURSING_ROAD_NORTH_EDGE = 191;
+// 東帯の下地。' ' のみ '.' にする。
+export const EAST_BASE = { col0: 180, col1: 298, row0: 20, row1: 190 };
+// 遠藤宮原線相当の南北幹線（見た目だけの地形・歩ける道は増やさない）。
+// 外縁 `#`・内側 `.`・中央破線 `:`（4 行周期）。`' '`/`'.'` のみ対象。
+export const EAST_HIGHWAY = { col0: 222, col1: 226, row0: 20, row1: 190 };
+// 東の田畑区画（`:` パッチ＋1マス `.` 畦）。'.' のみ対象。
+// γ/H/B（実測東端 col ≤190）・病院・寮・看護・私道・幹線帯（cols 222-226）は避ける。
+export const EAST_FIELDS = [
+  { col: 196, row: 60, w: 12, h: 10 },
+  { col: 210, row: 60, w: 11, h: 10 },
+  { col: 196, row: 72, w: 12, h: 10 },
+  { col: 210, row: 72, w: 11, h: 10 },
+  { col: 196, row: 96, w: 12, h: 10 },
+  { col: 210, row: 96, w: 11, h: 10 },
+  { col: 196, row: 108, w: 12, h: 10 },
+  { col: 210, row: 108, w: 11, h: 10 },
+  { col: 196, row: 120, w: 24, h: 6 },
+];
 // 北縁の森縁（rows8-18）。外縁 `#`＋内側 `.` で切り立たせない。' ' のみ対象。
 export const NORTH_RIM = { col0: 1, col1: COLS - 2, row0: 8, row1: 18 };
 
@@ -154,6 +179,28 @@ export function applyNeighborhood(rows) {
     if (ch !== ' ' || inReserve(c, r)) return undefined;
     return isEdge(c, r, EAST_FOREST_BELT) ? '#' : '.';
   });
+  // T2: 東帯の下地。白三角と病院西の空白を '.' にする。' ' のみ対象。
+  const eastBaseCells = paintRect(grid, EAST_BASE, (c, r, ch) => {
+    if (ch !== ' ' || inReserve(c, r)) return undefined;
+    return '.';
+  });
+  // T2: 東の田畑区画。'.' のみ ':' にする（建物・道路・池・reserveは残す）。
+  let eastFieldCells = 0;
+  for (const f of EAST_FIELDS) {
+    eastFieldCells += paintRect(
+      grid,
+      { col0: f.col, col1: f.col + f.w - 1, row0: f.row, row1: f.row + f.h - 1 },
+      (c, r, ch) => (ch === '.' && !inReserve(c, r) ? ':' : undefined),
+    );
+  }
+  // T2: 幹線見た目。外縁 `#`・内側 `.`・中央列に4行周期の `:` 破線。
+  // `' '`/`'.'` のみ対象＋reserve除外。`=` は描かない（歩ける道は増やさない）。
+  const eastHighwayCells = paintRect(grid, EAST_HIGHWAY, (c, r, ch) => {
+    if ((ch !== ' ' && ch !== '.') || inReserve(c, r)) return undefined;
+    if (c === EAST_HIGHWAY.col0 || c === EAST_HIGHWAY.col1) return '#';
+    if (c === EAST_HIGHWAY.col0 + 2 && r % 4 === 2) return ':';
+    return '.';
+  });
   // 南の草地基盤: ' ' のみ '.' にする。
   const meadowCells = paintRect(grid, SOUTH_MEADOW, (c, r, ch) => (ch === ' ' ? '.' : undefined));
   // 南の田畑: '.' のみ ':' にする（既存の建物・池・道路・私道を上書きしない）。
@@ -184,5 +231,5 @@ export function applyNeighborhood(rows) {
 
   const out = [];
   for (let r = 0; r < ROWS; r += 1) out.push(grid.slice(r * COLS, (r + 1) * COLS).join(''));
-  return { rows: out, addedLand, hbCells, hospitalCells, dormCells, forestCells, meadowCells, fieldCells, rimCells };
+  return { rows: out, addedLand, hbCells, hospitalCells, dormCells, forestCells, meadowCells, fieldCells, rimCells, eastBaseCells, eastFieldCells, eastHighwayCells };
 }

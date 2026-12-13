@@ -208,6 +208,32 @@ describe('red-circled patch removal (T1)', () => {
   });
 })
 
+describe('eastern satellite rebuild north of nursing road (T2)', () => {
+  // 白三角: 画像2の白三角をbbox化。楔 rows 52-126・cols 207-234
+  // （上狭下広：row 52 は col 234 のみ、rows 106-110 は cols 208-234）
+  // ＋西切欠き rows 111-119・cols 180-206＋病院西空白 rows 144-190。
+  // 全プローブは T2 前のグリッドで ' ' であることを確認済み。
+  const WHITE_TRIANGLE_PROBES: Array<[number, number]> = [
+    [234, 52], [233, 55], [232, 60], [225, 80], [230, 90], [215, 100],
+    [210, 108], [185, 115], [190, 150], [185, 165], [200, 180], [296, 175],
+  ]
+  it('fills the eastern white triangle', () => {
+    for (const [c, r] of WHITE_TRIANGLE_PROBES) expect(cellAt(c, r)).not.toBe(' ');
+  });
+  // 看護医療学部への道：rows 191-196 の東西道路（北縁 row 191）
+  // ＋rows 188-190 cols 153-196 のアプローチ曲線＋rows 185-190 cols 253-269 の東アクセス。
+  // EAST 帯は rows ≤190 に限定（'=' は述語で保護）。南側 rows ≥197 の現行文字を記録し無変更を固定。
+  const SOUTH_OF_ROAD_PROBES: Array<[number, number, string]> = [
+    [200, 197, ' '], [240, 197, ' '], [257, 197, '='], [280, 197, ' '],
+    [200, 200, ' '], [230, 200, ' '], [250, 200, ' '], [296, 200, ' '],
+    [225, 205, ' '], [240, 205, ' '], [280, 205, ' '],
+    [180, 208, ' '], [260, 208, ' '], [290, 208, ' '],
+  ]
+  it('leaves everything south of the nursing road untouched', () => {
+    for (const [c, r, ch] of SOUTH_OF_ROAD_PROBES) expect(cellAt(c, r)).toBe(ch);
+  });
+});
+
 describe('ideal campus layout', () => {
   it('keeps the road network in one 8-neighbour connected component', () => {
     const roads: Array<[number, number]> = []

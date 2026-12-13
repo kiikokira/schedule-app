@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLS, ROWS, buildGrid } from './campus-plan.mjs';
 import * as campusPlan from './campus-plan.mjs';
-import { NURSING_BOX, applyNeighborhood } from './neighborhood.mjs';
+import { EAST_NURSING_ROAD_NORTH_EDGE, NURSING_BOX, applyNeighborhood } from './neighborhood.mjs';
 
 const sea = () => Array.from({ length: ROWS }, () => ' '.repeat(COLS));
 const put = (rows, col, row, ch) => {
@@ -160,6 +160,44 @@ describe('applyNeighborhood', () => {
     expect(out[165][50]).toBe(':');
     expect(out[178][50]).toBe(':');
     expect(out[178][70]).toBe(':');
+  });
+
+  it('fills the eastern white-triangle band with base, fields, and a decorative highway (T2)', () => {
+    const rows = sea();
+    put(rows, 225, 100, '=');
+    const { rows: out } = applyNeighborhood(rows);
+    // 白三角の楔・切欠き・病院西が埋まる。
+    expect(out[52][234]).not.toBe(' ');
+    expect(out[100][215]).not.toBe(' ');
+    expect(out[115][185]).not.toBe(' ');
+    expect(out[150][190]).not.toBe(' ');
+    expect(out[180][200]).not.toBe(' ');
+    // 幹線の見た目（外縁 `#`・中央破線 `:`）。'=' は描かず既存道路も残す。
+    expect(out[100][222]).toBe('#');
+    expect(out[100][226]).toBe('#');
+    expect(out[62][224]).toBe(':');
+    expect(out[100][225]).toBe('=');
+    // 田畑 `:` と1マス `.` 畦。
+    expect(out[65][200]).toBe(':');
+    expect(out[65][208]).toBe('.');
+    expect(out[70][200]).toBe('.');
+  });
+
+  it('never paints the east band over reserves, roads, or south of the nursing road (T2)', () => {
+    const rows = sea();
+    put(rows, 225, 157, 'A');
+    const { rows: out } = applyNeighborhood(rows);
+    // 境界行の記録：看護への道の北縁は row 191。
+    expect(EAST_NURSING_ROAD_NORTH_EDGE).toBe(191);
+    // 海フィクスチャでは rows ≥191 の東帯に EAST の飾り（`#` 縁・`:` 田畑/破線）は一切出ない。
+    // （`.` は LAND_EXTENSION 由来の既存陸地、`=` は病院私道で EAST 由来ではない）
+    for (let r = 191; r <= 208; r += 1) {
+      for (let c = 180; c <= 298; c += 1) expect('#:'.includes(out[r][c])).toBe(false);
+    }
+    // row 191 の病院私道（cols 231-233）は '=' のまま。
+    for (let c = 231; c <= 233; c += 1) expect(out[191][c]).toBe('=');
+    // reserve（病院 rect 内）は建物も地形も塗り替えず、既存建物も残す。
+    expect(out[157][225]).toBe('A');
   });
 
   it('fills inner white without touching the border', () => {
