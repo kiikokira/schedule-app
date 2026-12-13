@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPagePolygons } from './campus-plan/pdf-vector.mjs'
 import { pruneRoads } from './campus-plan/passages.mjs'
-import { HOSPITAL_DRIVEWAY, applyNeighborhood } from './campus-plan/neighborhood.mjs'
+import { applyNeighborhood } from './campus-plan/neighborhood.mjs'
 import {
   ANCHORS,
   BUILDING_TABLE,
@@ -30,11 +30,10 @@ const ALLOWED = new Set(['.', ':', ';', '#', '~', '=', ' ', ...BUILDING_TABLE.ma
 const BUILDING_CH = new Set(BUILDING_TABLE.map((b) => b.ch))
 
 // 公式案内図JPG（artifacts/sfc-campus-source/S__39493634.jpg）からの独立読み取りによる
-// 建物ごとの期待値。描画ポリゴンの転記値は使わない。病院・寮を含む全 27ID をカバーする。
+// 建物ごとの期待値。描画ポリゴンの転記値は使わない。寮を含む全 26ID をカバーする。
 // 読み方（各棟の根拠は末尾コメント）：
 // - bbox：テニスコート（C64-91・R125-143）・鴨池（C79-92・R62-93）・中高グラウンド
-//   （C18-59・R65-96）・大学グラウンド（C174-205・R23-61）・病院広場（C210-247・R138-174）・
-//   病院私道（C231-233・R166-191）・南道路（R57-61）・スポーン(5,60)・並木道(44,61)・
+//   （C18-59・R65-96）・大学グラウンド（C174-205・R23-61）・南道路（R57-61）・スポーン(5,60)・並木道(44,61)・
 //   鴨池セル(82,77)・北門(169,181)といった地形ランドマーク間の内挿で中心を読み、
 //   テニスコート物差し（24×17）で測った幅W・奥行Dの半分＋余白（2:確信／3:通常／4:粗）で囲む。
 // - セル数：W×D×形状充填率（矩形1.0／欠け0.85-0.9／L字0.6-0.65／櫛形0.4-0.45／
@@ -92,10 +91,8 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'seminar', bbox: [80, 116, 105, 148], minCells: 93, maxCells: 157 },
   // 西端の三日月小屋。4x4・充填率0.3→E5（T4: 52ee投影box[7,54,4,4]・実測5）
   { id: 'archery', bbox: [4, 52, 12, 60], minCells: 3, maxCells: 7 },
-  // 北門方面道路上の島・私道西。小形12点→E8（T5: 52ee投影box[151,159,4,6]・実測8）
+  // 北門方面道路上の島。小形12点→E8（T5: 52ee投影box[151,159,4,6]・実測8）
   { id: 'security', bbox: [148, 157, 156, 165], minCells: 6, maxCells: 10 },
-  // 病院前広場を囲む矩形寄りの浅いL字。W21D16・充填率0.70→E236
-  { id: 'hospital', bbox: [217, 147, 241, 166], minCells: 177, maxCells: 295 },
 ]
 
 function connectedRoadCount(rows) {
@@ -218,7 +215,7 @@ function validate({ rows, buildings, cells }) {
   const roads = connectedRoadCount(grid)
   check(roads === 1, `道路の連結成分が ${roads} 個（1 のはず）`, failures)
 
-  // Google基準の建物チェック（期待bboxへの包含＋セル数±25%）。病院・寮を含む全27ID。
+  // Google基準の建物チェック（期待bboxへの包含＋セル数±25%）。寮を含む全26ID。
   const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]))
   const countOf = new Map()
   const paintedBox = new Map()
@@ -270,16 +267,6 @@ function validate({ rows, buildings, cells }) {
   }
   check(tennisTouch === 0, `テニスと Z/J/R が ${tennisTouch} マス接している（1 マス緩衝のはず）`, failures)
 
-  // Task 2 の回帰: 病院私道（列 231〜233・行 166〜191）は刈られず道路のまま。
-  let drivewayRoad = 0
-  for (let r = HOSPITAL_DRIVEWAY.row0; r <= HOSPITAL_DRIVEWAY.row1; r++) {
-    for (let c = HOSPITAL_DRIVEWAY.col0; c <= HOSPITAL_DRIVEWAY.col1; c++) {
-      if (grid[r][c] === '=') drivewayRoad += 1
-    }
-  }
-  const drivewayCells = (HOSPITAL_DRIVEWAY.col1 - HOSPITAL_DRIVEWAY.col0 + 1) * (HOSPITAL_DRIVEWAY.row1 - HOSPITAL_DRIVEWAY.row0 + 1)
-  check(drivewayRoad === drivewayCells, `病院私道が ${drivewayRoad} マス（${drivewayCells} のはず）`, failures)
-
   const pondCells = grid.flat().filter((ch) => ch === '~').length
 
   check(cells.namiki && grid[cells.namiki.row][cells.namiki.col] === '=', '並木道が道路マスにない', failures)
@@ -299,31 +286,6 @@ function validate({ rows, buildings, cells }) {
     if (rows[r][0] !== ' ' || rows[r][COLS - 1] !== ' ') borderOk = false
   }
   check(borderOk, '外周1マスが空白でない（マップの外に出られる）', failures)
-
-  let hospitalCells = 0
-  let hospitalPieces = 0
-  const seenHospital = rows.map((line) => line.split('').map(() => false))
-  for (let r = 0; r < ROWS; r += 1) for (let c = 0; c < COLS; c += 1) {
-    if (rows[r][c] !== '1' || seenHospital[r][c]) continue
-    hospitalPieces += 1
-    const stack = [[c, r]]
-    seenHospital[r][c] = true
-    while (stack.length) {
-      const [cc, rr] = stack.pop()
-      hospitalCells += 1
-      for (let dr = -1; dr <= 1; dr += 1) for (let dc = -1; dc <= 1; dc += 1) {
-        if (!dc && !dr) continue
-        const nc = cc + dc
-        const nr = rr + dr
-        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue
-        if (seenHospital[nr][nc] || rows[nr][nc] !== '1') continue
-        seenHospital[nr][nc] = true
-        stack.push([nc, nr])
-      }
-    }
-  }
-  check(hospitalPieces === 1, `湘南慶育病院の連結成分が ${hospitalPieces} 個（1 のはず）`, failures)
-  check(hospitalCells >= 100, `湘南慶育病院が ${hospitalCells} マス（100 以上のはず）`, failures)
 
   return failures.concat([
     `__summary ${JSON.stringify({
@@ -375,13 +337,12 @@ function main() {
   const grid = buildGrid({ polys, mediaBox, markers, markerIds: ids, islandPolygon, anchors: ANCHORS })
   const neighborhood = applyNeighborhood(grid.rows)
   grid.rows = neighborhood.rows
-  console.log(`陸地 ${neighborhood.addedLand} マスを追加、湘南慶育病院 ${neighborhood.hospitalCells} マス・寮 ${neighborhood.dormCells} マスを配置した`)
+  console.log(`陸地 ${neighborhood.addedLand} マスを追加、寮 ${neighborhood.dormCells} マスを配置した`)
   if (neighborhood.dormCells !== 110) {
     throw new Error(`寮が ${neighborhood.dormCells} マス（110 のはず：DORM_RECT 全面が芝のはず）`)
   }
   const buildingChars = new Set(BUILDING_TABLE.map((b) => b.ch))
-  const isDriveway = (c, r) => c >= HOSPITAL_DRIVEWAY.col0 && c <= HOSPITAL_DRIVEWAY.col1 && r >= HOSPITAL_DRIVEWAY.row0 && r <= HOSPITAL_DRIVEWAY.row1
-  const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars, keepRoad: isDriveway })
+  const pruned = pruneRoads(grid.rows, { spawn: grid.cells.spawn, buildingChars })
   grid.rows = pruned.rows
   console.log(`歩けない道路 ${pruned.pruned} マスを芝に戻した`)
   grid.buildings = buildingsPresent(grid.rows)

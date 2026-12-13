@@ -41,7 +41,6 @@ export const BUILDING_TABLE = [
   { id: 'seminar', ch: 'R', name: 'セミナーハウス' },
   { id: 'archery', ch: 'X', name: '弓道場' },
   { id: 'security', ch: 'V', name: '警備室' },
-  { id: 'hospital', ch: '1', name: '湘南慶育病院' },
 ];
 
 // 看護医療学部校舎の予約域。単一真実源：neighborhood.mjs の森除外と
@@ -49,7 +48,7 @@ export const BUILDING_TABLE = [
 export const NURSING_BOX = { col0: 254, col1: 294, row0: 160, row1: 190 };
 
 // 建物フットプリントの正規化ポリゴン表。Googleマップ＋公式案内図JPGからの転記。
-// points は box 内の正規化座標（HOSPITAL_POLYGON方式）。Task 2が検証・再生成で使う。
+// points は box 内の正規化座標。Task 2が検証・再生成で使う。
 // 中心10棟（epsilon/iota/omicron/kappa/mu/lounge/omega/theta/alpha/lambda）は
 // 2026-12-13に52eeベクター投影（既存makeMap換算・box原点）＋52ee建物fill形状＋案内図JPG
 // 全体確認で転記し直したもの。北東＋西8棟（tau/psi/phi/gamma/delta/sigma-cafeteria/
@@ -57,9 +56,9 @@ export const NURSING_BOX = { col0: 254, col1: 294, row0: 160, row1: 190 };
 // security）も同日・同手順で転記し直したもの（中高は南端row46のT1幾何を維持）。
 // 682aはテキスト抽出不可・寸法平面図なしのためJPG代替
 // （fallback。詳細は .superpowers/sdd/2026-12-13-sfc-campus-source-remake/task-3-report.md
-// および task-4-report.md・task-5-report.md）。全27棟の転記完了。
-// hospital/dormitoryは682a詳細なし・52ee番号マーカーなしのため現行維持
-// （HOSPITAL_BOX/HOSPITAL_POLYGON・DORM_RECTと同一。rect不変）。
+// および task-4-report.md・task-5-report.md）。全27棟の転記完了（hospitalはT1で撤去し26棟）。
+// dormitoryは682a詳細なし・52ee番号マーカーなしのため現行維持
+// （DORM_RECTと同一。rect不変）。hospitalはT1(2026-12-13)で撤去。
 export const BUILDING_POLYGONS = {
   'alpha': { box: { col: 120, row: 89, w: 17, h: 13 }, points: [[0.7606,0.2892],[0.5718,0.2362],[0.5835,0.1638],[0.1347,0.0392],[0.0365,0.6415],[0.4665,0.7585],[0.45,0.86],[0.8071,0.9608],[0.8941,0.2692],[0.7782,0.1792]] },
   'omega': { box: { col: 99, row: 85, w: 17, h: 11 }, points: [[0.9447,0.3609],[0.8671,0.3364],[0.8818,0.2291],[0.3159,0.0427],[0.1924,0.1391],[0.1824,0.2273],[0.2882,0.2636],[0.1941,0.3091],[0.0588,0.5],[0.0529,0.6364],[0.1118,0.8],[0.1941,0.8636],[0.2706,0.8636],[0.3176,0.8464],[0.3394,0.83],[0.3594,0.81],[0.3776,0.7855],[0.5947,0.8573],[0.5888,0.8973],[0.8594,0.9864]] },
@@ -101,9 +100,6 @@ export const BUILDING_POLYGONS = {
   // T5(2026-12-13): 52ee投影box[151,159,4,6]・12点小形を忠実転記。
   // 第2候補（[585,188,600,201]・警備anchorから29）は帰属先なしとして除外。
   'security': { box: { col: 151, row: 159, w: 4, h: 6 }, points: [[0.725,0.8133],[0.995,0.68],[0.3825,0.13],[0.1125,0.265],[0.4925,0.605],[0.4425,0.6317],[0.37,0.5683],[0.07,0.7183],[0.285,0.9117],[0.5875,0.7617],[0.515,0.6983],[0.5675,0.6717]] },
-  // T5(2026-12-13): 682a詳細平面なし・52ee番号マーカーなしのため現行維持
-  // （HOSPITAL_BOX/HOSPITAL_POLYGONと同一。rect不変）。
-  'hospital': { box: { col: 219, row: 149, w: 21, h: 16 }, points: [[0,0.12],[0.9,0],[1,0.08],[1,0.92],[0.9,1],[0.6,1],[0.6,0.75],[0.35,0.75],[0.35,0.52],[0,0.52]] },
 };
 
 export const ANCHORS = {
@@ -295,13 +291,9 @@ const pointInTablePolygon = (poly, x, y) => {
 // テニス緩衝1マス分の余白を加えた範囲）。ここの `:` は建物にしない。
 const isTennisCourt = (c, r) => c >= 64 && c <= 91 && r >= 125 && r <= 145;
 
-// 病院私道（列 231〜233・行 166〜191）は neighborhood.mjs が後から道路にする。
-// campus-plan 段階では芝生のため、表の建物がかからないよう明示的に除外する。
-const isHospitalDriveway = (c, r) => c >= 231 && c <= 233 && r >= 166 && r <= 191;
-
 // 建物を BUILDING_POLYGONS の表からのみ描く。Task 2が検証・再生成で使う。
 // 地形（芝・グラウンド・舗装）の上には描くが、以下は上書きしない。
-// 池・陸地外・既存建物・病院私道・テニスコート。建物描画は最後に行う
+// 池・陸地外・既存建物・テニスコート。建物描画は最後に行う
 // （buildGrid では地形の後・道路整形の前に呼び、道路網は建物を避けて繋がる）。
 // Task 1 ruling 2026-12-13: global/C-only `=`-exclusion rejected (zeroed/split buildings);
 // road preservation = geometry (C south retreat).
@@ -323,7 +315,6 @@ export function paintBuildingsFromPolygons(grid) {
         const i = r * COLS + c;
         const cur = grid[i];
         if (cur !== '.' && cur !== ':' && cur !== '=') continue;
-        if (isHospitalDriveway(c, r)) continue;
         if (cur === ':' && isTennisCourt(c, r)) continue;
         if (!pointInTablePolygon(poly, c + 0.5, r + 0.5)) continue;
         grid[i] = ch;

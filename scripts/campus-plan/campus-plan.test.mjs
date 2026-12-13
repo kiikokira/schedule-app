@@ -36,7 +36,7 @@ const LAND = rect(GREEN, 0, 0, 292, 202);
 const at = (rows, x, y) => rows[Math.floor(202 - y + 4)][Math.floor(x + 4)];
 
 // ポリゴン表テスト用の地形グリッド。建物なしの芝に、保護対象（道路・池・
-// テニスコート・私道）を置く。配置は BUILDING_POLYGONS のどの枠にも触れない。
+// テニスコート）を置く。配置は BUILDING_POLYGONS のどの枠にも触れない。
 const blankTerrainGrid = () => {
   const g = new Array(COLS * ROWS).fill('.');
   const set = (c, r, ch) => { g[r * COLS + c] = ch; };
@@ -56,10 +56,9 @@ const allBuildingCellsFrom = (grid) => {
 };
 
 // 実装とは独立したレイキャストで、表の各ポリゴンが地形に描くはずのマスを再計算する。
-// 規則は実装と同じ（芝・グラウンド・舗装に描き、池・陸地外・私道・テニスコートは描かない）。
+// 規則は実装と同じ（芝・グラウンド・舗装に描き、池・陸地外・テニスコートは描かない）。
 const polygonPaintedCells = (terrain) => {
   const out = new Set();
-  const isDriveway = (c, r) => c >= 231 && c <= 233 && r >= 166 && r <= 191;
   const isTennis = (c, r) => c >= 64 && c <= 91 && r >= 125 && r <= 145;
   for (const [id, entry] of Object.entries(BUILDING_POLYGONS)) {
     if (!BUILDING_CHARS.has(BUILDING_TABLE.find((b) => b.id === id).ch)) {
@@ -73,7 +72,6 @@ const polygonPaintedCells = (terrain) => {
       for (let c = entry.box.col; c < entry.box.col + entry.box.w; c++) {
         const t = terrain[r * COLS + c];
         if (t !== '.' && t !== ':' && t !== '=') continue;
-        if (isDriveway(c, r)) continue;
         if (t === ':' && isTennis(c, r)) continue;
         if (pointInPolygon(poly, c + 0.5, r + 0.5)) out.add(r * COLS + c);
       }
@@ -309,8 +307,8 @@ describe('southeast 9 retranscription (T5)', () => {
   // 案内図JPG全体確認。682aはテキスト抽出不可・寸法平面図なしのためJPG代替
   // （fallback。T3/T4と同一裁定。詳細はtask-5-reportに記録）。
   // zeta/nu/seminar/beta/h/nursing/securityの7棟を転記する。
-  // hospital/dormitoryは682a詳細なし・52eeマーカーなしのため現行維持
-  // （HOSPITAL_BOX/HOSPITAL_POLYGON・DORM_RECTと同一。rect不変）。
+  // dormitoryは682a詳細なし・52eeマーカーなしのため現行維持
+  // （DORM_RECTと同一。rect不変）。hospitalはT1(2026-12-13)で撤去。
   // beta/hの重なり域はBH許容（既存apart許容。betaが先に描かれ勝つ）。
   // nu/seminar/beta/h/nursingは多fill継目のため関節点がありうる
   // （T4のdelta/sigma/junior-highと同扱いで除外。seminarのE-F-G橋と
@@ -330,12 +328,8 @@ describe('southeast 9 retranscription (T5)', () => {
     }
   });
 
-  it('keeps hospital and dormitory entries unchanged', () => {
+  it('keeps the dormitory entry unchanged', () => {
     // T5: 682a詳細平面なし・52ee番号マーカーなしのため現行維持。rect不変。
-    expect(BUILDING_POLYGONS.hospital).toEqual({
-      box: { col: 219, row: 149, w: 21, h: 16 },
-      points: [[0, 0.12], [0.9, 0], [1, 0.08], [1, 0.92], [0.9, 1], [0.6, 1], [0.6, 0.75], [0.35, 0.75], [0.35, 0.52], [0, 0.52]],
-    });
     expect(BUILDING_POLYGONS.dormitory).toEqual({
       box: { col: 220, row: 175, w: 11, h: 10 },
       points: [[0, 0], [1, 0], [1, 1], [0, 1]],
@@ -425,7 +419,7 @@ describe('buildGrid', () => {
     expect(minDimension(paintedNuCells())).toBeGreaterThanOrEqual(LEGIBILITY_MIN)
   })
 
-  it('paints over pavement and grounds but never ponds, driveways, or tennis courts', () => {
+  it('paints over pavement and grounds but never ponds or tennis courts', () => {
     const terrain = blankTerrainGrid();
     // 表の枠にわざと重ねる：alpha 枠を横切る舗装、junior-high 枠内の池、
     // テニス保護域内のコート。舗装・グラウンドは描いてよい。
@@ -441,6 +435,8 @@ describe('buildGrid', () => {
     for (let r = 30; r <= 33; r++) for (let c = 25; c <= 30; c++) expect(grid[r * COLS + c]).toBe('~');
     for (let r = 135; r <= 139; r++) for (let c = 60; c <= 70; c++) expect(grid[r * COLS + c]).toBe(':');
     for (let r = 128; r <= 130; r++) for (let c = 84; c <= 86; c++) expect(grid[r * COLS + c]).toBe(':');
+    // 旧私道域（cols 231-233 × rows 166-191）は表の建物がかからず舗装のまま。
+    // （T1で病院を撤去し、どのポリゴンもこの域に重ならない）
     for (let c = 231; c <= 233; c++) expect(grid[180 * COLS + c]).toBe('=');
     // 保護域の外の舗装・グラウンドは建物になる
     expect(grid[80 * COLS + 101]).toBe('U');

@@ -36,10 +36,10 @@ describe('campus grid', () => {
     const allowed = new Set(['.', ':', ';', '#', '~', '=', ' ', ...CAMPUS_BUILDING_CHARS.map((b) => b.ch)])
     for (const row of CAMPUS_GRID) for (const ch of row) expect(allowed.has(ch)).toBe(true)
   })
-  it('has 27 building characters, each with its own id', () => {
-    expect(CAMPUS_BUILDING_CHARS).toHaveLength(27)
-    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.ch)).size).toBe(27)
-    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.id)).size).toBe(27)
+  it('has 26 building characters, each with its own id', () => {
+    expect(CAMPUS_BUILDING_CHARS).toHaveLength(26)
+    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.ch)).size).toBe(26)
+    expect(new Set(CAMPUS_BUILDING_CHARS.map((b) => b.id)).size).toBe(26)
   })
   it('keeps the outer ring empty so the player cannot leave the map', () => {
     for (let c = 0; c < CAMPUS_COLS; c += 1) {
@@ -51,14 +51,18 @@ describe('campus grid', () => {
       expect(CAMPUS_GRID[r][CAMPUS_COLS - 1]).toBe(' ')
     }
   })
-  it('adds Shonan Keiiku Hospital as a shaped building', () => {
-    const hospital = buildingsFromGrid().find((b) => b.id === 'hospital')
-    expect(hospital).toBeDefined()
-    expect(hospital!.cells).toBeGreaterThanOrEqual(100)
-    expect(hospital!.cells).toBeLessThan(
-      (hospital!.c1 - hospital!.c0 + 1) * (hospital!.r1 - hospital!.r0 + 1),
-    )
-  })
+  it('has no hospital anywhere', () => {
+    expect(CAMPUS_GRID.join('')).not.toContain('1');
+    expect(Object.keys(CAMPUS_AREA_CELLS)).not.toContain('湘南慶育病院');
+  });
+  it('removes the hospital driveway, dropping only its 75 road cells', () => {
+    // 私道 cols 231-233 × rows 166-191（3×26=78 マス）のうち、南端 row 191 の
+    // 3 マスは看護への東西道路（地形由来）のため残る。私道由来の 75 マスが消える。
+    // 旧 8921 → 新 8846（差 75）。道路網の他マスに増減なし。
+    for (let r = 166; r <= 190; r += 1) for (let c = 231; c <= 233; c += 1)
+      expect(cellAt(c, r)).not.toBe('=');
+    expect(CAMPUS_GRID.join('').split('=').length - 1).toBe(8846);
+  });
   it('puts the dormitory by the North Gate inside its zone', () => {
     const cells: Array<[number, number]> = []
     CAMPUS_GRID.forEach((line, r) => {
@@ -104,7 +108,6 @@ describe('google expectations', () => {
     { id: 'seminar', probeCell: [88, 127] },
     { id: 'archery', probeCell: [8, 56] },
     { id: 'security', probeCell: [152, 161] },
-    { id: 'hospital', probeCell: [230, 157] },
   ]
   const bboxOf = bboxOfGrid
   it('matches the independently read Google expectations per building', () => {
@@ -146,11 +149,8 @@ describe('commons label removal and H/B fill', () => {
   });
 })
 
-describe('hospital solidity and nursing rename', () => {
-  it('has a solid hospital and the renamed nursing area', () => {
-    const hospital = buildingsFromGrid().find((b) => b.id === 'hospital')!;
-    expect(hospital.cells).toBeGreaterThanOrEqual(140);
-    expect(hospital.cells).toBeGreaterThan((hospital.c1 - hospital.c0 + 1) * (hospital.r1 - hospital.r0 + 1) * 0.6);
+describe('nursing rename', () => {
+  it('keeps the renamed nursing area', () => {
     expect('看護医療学部' in CAMPUS_AREA_CELLS).toBe(true);
     expect('看護医療学部島' in CAMPUS_AREA_CELLS).toBe(false);
   });
@@ -285,7 +285,7 @@ describe('southeast 9 retranscription (T5)', () => {
   // （fallback。T3/T4と同一裁定。詳細はtask-5-reportに記録）。
   // zeta/nu/seminarはテニス西〜南の3小棟群、beta/hは南中央の2 complex、
   // nursingは南東丘の大complex、securityは看護道北の小屋。
-  // hospital/dormitoryは682a詳細なし・52eeマーカーなしのため現行維持。
+  // hospitalはT1(2026-12-13)で撤去。dormitoryのみ現行維持。
   const T5_PROBES: Array<{ id: string; probes: Array<[number, number]> }> = [
     { id: 'zeta', probes: [[62, 117], [64, 119]] },
     { id: 'nu', probes: [[78, 117], [85, 116], [74, 124]] },
@@ -301,12 +301,9 @@ describe('southeast 9 retranscription (T5)', () => {
       for (const [c, r] of probes) expect(cellAt(c, r)).toBe(ch);
     }
   });
-  it('keeps hospital and dormitory cells unchanged', () => {
-    // T5前のグリッド実測: hospital bbox [219,149,239,164]・236マス、
-    // dormitory は DORM_RECT（cols 220-230・rows 175-184）・110マス。T5で不動。
+  it('keeps dormitory cells unchanged', () => {
+    // T5前のグリッド実測: dormitory は DORM_RECT（cols 220-230・rows 175-184）・110マス。T1で病院は撤去。
     const bboxOf = bboxOfGrid;
-    expect(bboxOf('hospital')).toEqual({ c0: 219, r0: 149, c1: 239, r1: 164 });
-    expect(buildingsFromGrid().find((b) => b.id === 'hospital')!.cells).toBe(236);
     expect(bboxOf('dormitory')).toEqual({ c0: 220, r0: 175, c1: 230, r1: 184 });
     expect(cellsInGrid('Q').length).toBe(110);
   });

@@ -32,12 +32,18 @@ const build = (polys, extra = {}) => buildGrid({
 });
 
 describe('applyNeighborhood', () => {
-  it('陸地・病院・私道を追加し、外周は空白のまま', () => {
-    const { rows, addedLand, hospitalCells } = applyNeighborhood(sea());
+  it('陸地を追加し、外周は空白のまま（病院・私道なし）', () => {
+    const { rows, addedLand } = applyNeighborhood(sea());
     // 全部海のフィクスチャでは多角形の内側がすべて新規の陸地になる（4200 マス）。
     // 実際の図面では一部が既存の陸地なので 3732 マスになる。
     expect(addedLand).toBe(4200);
-    expect(hospitalCells).toBe(236);
+    expect('hospitalCells' in applyNeighborhood(sea())).toBe(false);
+    expect(rows.join('')).not.toContain('1');
+    expect(rows.join('')).not.toContain('湘南慶育');
+    // 旧私道 cols 231-233 × rows 166-191 は道路にしない。
+    for (let r = 166; r <= 191; r += 1) {
+      for (let c = 231; c <= 233; c += 1) expect(rows[r][c]).not.toBe('=');
+    }
     expect(rows[0]).toBe(' '.repeat(COLS));
     expect(rows[ROWS - 1]).toBe(' '.repeat(COLS));
     for (let r = 0; r < ROWS; r += 1) {
@@ -46,30 +52,24 @@ describe('applyNeighborhood', () => {
     }
   });
 
-  it('病院は8近傍で1つの塊', () => {
-    const { rows, hospitalCells } = applyNeighborhood(sea());
-    const seen = new Set();
-    const key = (c, r) => `${c},${r}`;
-    let start = null;
-    for (let r = 0; r < ROWS && !start; r += 1) {
-      for (let c = 0; c < COLS; c += 1) if (rows[r][c] === '1') { start = [c, r]; break; }
-    }
-    expect(start).not.toBeNull();
-    const queue = [start];
-    seen.add(key(start[0], start[1]));
-    while (queue.length) {
-      const [c, r] = queue.pop();
-      for (let dr = -1; dr <= 1; dr += 1) for (let dc = -1; dc <= 1; dc += 1) {
-        if (!dc && !dr) continue;
-        const nc = c + dc;
-        const nr = r + dr;
-        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
-        if (rows[nr][nc] !== '1' || seen.has(key(nc, nr))) continue;
-        seen.add(key(nc, nr));
-        queue.push([nc, nr]);
+  it('病院跡地は草地に戻り `=` を描かない', () => {
+    const { rows } = applyNeighborhood(sea());
+    // 旧病院BOX cols 219-239 × rows 149-164 に `1`・`=` は残らない。
+    // 跡地は草地 `.` に戻る（東森帯と重なる東端は森の `#`/`.` になることもある）。
+    for (let r = 149; r <= 164; r += 1) {
+      for (let c = 219; c <= 239; c += 1) {
+        expect(rows[r][c]).not.toBe('1');
+        expect(rows[r][c]).not.toBe('=');
       }
     }
-    expect(seen.size).toBe(hospitalCells);
+    expect(rows[155][225]).toBe('.');
+    expect(rows[155][236]).toBe('.');
+    // 旧私道 cols 231-233 × rows 166-190 も草地 `.` に戻る。
+    // row 191 は LAND_EXTENSION の南端外のため ` ` のまま（`=` にはしない）。
+    for (let r = 166; r <= 190; r += 1) {
+      for (let c = 231; c <= 233; c += 1) expect(rows[r][c]).toBe('.');
+    }
+    for (let c = 231; c <= 233; c += 1) expect(rows[191][c]).not.toBe('=');
   });
 
   it('海以外の地形は塗り替えない', () => {
@@ -79,7 +79,8 @@ describe('applyNeighborhood', () => {
     const out = applyNeighborhood(rows).rows;
     expect(out[158][225]).toBe('~');
     expect(out[170][229]).toBe('=');
-    expect(out[170][232]).toBe('=');
+    // 旧私道は強制道路にしない。海フィクスチャでは草地 `.` に戻る。
+    expect(out[170][232]).toBe('.');
   });
 
   it('keeps a one-cell grass or road buffer between tennis ground and seminar buildings', () => {
@@ -109,12 +110,11 @@ describe('applyNeighborhood', () => {
     expect(touching).toBe(0);
   });
 
-  it('病院の配置で既存の建物を塗り替えない', () => {
+  it('東帯の下地は既存の建物を塗り替えない', () => {
     const rows = sea();
     put(rows, 229, 157, 'A');
-    const { rows: out, hospitalCells } = applyNeighborhood(rows);
+    const { rows: out } = applyNeighborhood(rows);
     expect(out[157][229]).toBe('A');
-    expect(hospitalCells).toBe(235);
   });
 
   it('relocates the dormitory away from the junior-high ground', () => {
@@ -190,13 +190,13 @@ describe('applyNeighborhood', () => {
     // 境界行の記録：看護への道の北縁は row 191。
     expect(EAST_NURSING_ROAD_NORTH_EDGE).toBe(191);
     // 海フィクスチャでは rows ≥191 の東帯に EAST の飾り（`#` 縁・`:` 田畑/破線）は一切出ない。
-    // （`.` は LAND_EXTENSION 由来の既存陸地、`=` は病院私道で EAST 由来ではない）
+    // （`.` は LAND_EXTENSION 由来の既存陸地。旧私道も `=` にしない）
     for (let r = 191; r <= 208; r += 1) {
       for (let c = 180; c <= 298; c += 1) expect('#:'.includes(out[r][c])).toBe(false);
     }
-    // row 191 の病院私道（cols 231-233）は '=' のまま。
-    for (let c = 231; c <= 233; c += 1) expect(out[191][c]).toBe('=');
-    // reserve（病院 rect 内）は建物も地形も塗り替えず、既存建物も残す。
+    // 旧私道（cols 231-233）は強制道路にしない。海フィクスチャでは LAND_EXTENSION の草地 `.`。
+    for (let c = 231; c <= 233; c += 1) expect(out[191][c]).not.toBe('=');
+    // reserve（寮・看護）は建物も地形も塗り替えず、既存建物も残す。
     expect(out[157][225]).toBe('A');
   });
 
