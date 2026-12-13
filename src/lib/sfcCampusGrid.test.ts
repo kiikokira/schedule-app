@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CAMPUS_COLS, CAMPUS_ROWS, CAMPUS_GRID, CAMPUS_CELL, CAMPUS_BUILDING_CHARS } from './sfcCampusGrid'
+import { CAMPUS_COLS, CAMPUS_ROWS, CAMPUS_GRID, CAMPUS_CELL, CAMPUS_BUILDING_CHARS, CAMPUS_AREA_CELLS } from './sfcCampusGrid'
 import { buildingsFromGrid, cellAt, isBuildingChar, isRoadCell, roadCellCenters, spawnCellCenter, blockerRects } from './sfcCampusGridQuery'
 import { isWalkable, type WalkOptions } from './sfcCampusMovement'
 
@@ -148,6 +148,12 @@ describe('junior-high road buffer', () => {
       expect(isRoadCell(cellAt(c, box.r1 + 2)) || below === '.').toBe(true);
     }
   })
+  it('has no multipurpose ground label and fills the H/B white hole', () => {
+    expect(CAMPUS_GRID.join('')).not.toContain('多目的');
+    expect('多目的グラウンド' in CAMPUS_AREA_CELLS).toBe(false);
+    for (let r = 106; r <= 114; r += 1) for (let c = 154; c <= 164; c += 1)
+      expect(cellAt(c, r)).not.toBe(' ');
+  });
 })
 
 describe('shaped buildings', () => {

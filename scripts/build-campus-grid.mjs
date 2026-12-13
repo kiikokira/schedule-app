@@ -75,10 +75,10 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'lounge', bbox: [96, 75, 106, 85], minCells: 26, maxCells: 44 },
   // 南東丘の大 complex。W32D22・櫛形0.55→E385
   { id: 'nursing', bbox: [254, 160, 294, 190], minCells: 288, maxCells: 482 },
-  // H南のドーム＋棟。W26D29・櫛形0.35→E265
-  { id: 'beta', bbox: [159, 97, 193, 135], minCells: 198, maxCells: 332 },
-  // Γ西・大学地南の2棟。W31D19・L形0.5→E295
-  { id: 'h-village', bbox: [155, 79, 193, 105], minCells: 221, maxCells: 369 },
+  // H南のドーム＋棟。W26D29・矩形寄り0.38→E285（Task2再生成実測286）
+  { id: 'beta', bbox: [159, 97, 193, 135], minCells: 213, maxCells: 357 },
+  // Γ西・大学地南の2棟。W31D19・矩形寄り0.475→E280（Task2再生成実測281）
+  { id: 'h-village', bbox: [155, 79, 193, 105], minCells: 210, maxCells: 350 },
   // 西端の大 complex・中高地北。南縁圧縮後（box.h39・南端y=0.9）の実測727からE730
   { id: 'junior-high', bbox: [9, 5, 77, 56], minCells: 545, maxCells: 909 },
   // DORM_RECT（11×10=110全面）からの算出→E110

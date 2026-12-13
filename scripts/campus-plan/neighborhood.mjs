@@ -30,6 +30,10 @@ export const HOSPITAL_BOX = { col: 220, row: 150, w: 19, h: 15 };
 
 export const HOSPITAL_DRIVEWAY = { col0: 231, col1: 233, row0: 166, row1: 191 };
 
+// H/B 白抜け（cols154-164 rows106-114）の `.` 埋立。中心サンプリング (c+0.5, r+0.5) で
+// 端マスを含むよう外周+1（[154,165]×[106,115] → 154-164 × 106-114 を塗る）。`' '` のみ対象。
+export const HB_FILL = [[154, 106], [165, 106], [165, 115], [154, 115]];
+
 // 移設後の寮。公式案内図（北門脇「湘南藤沢国際学生寮」）と衛星写真を根拠に、
 // 北門の東・病院私道の西・病院広場の南の芝生に置く。cols 220-230 rows 175-184。
 export const DORM_RECT = { col0: 220, col1: 230, row0: 175, row1: 184 }; // col1: 230 は病院私道（col0: 231）に直接接する。両側とも広げないこと。
@@ -75,6 +79,8 @@ export function applyNeighborhood(rows) {
   }
 
   const addedLand = paintPolygon(grid, LAND_EXTENSION, (ch) => ch === ' ', '.');
+  // H/B 白抜けの埋立。既存の道路・建物・池は残す（' ' のみ '.' にする）。
+  paintPolygon(grid, HB_FILL, (ch) => ch === ' ', '.');
   paintPolygon(grid, HOSPITAL_CLEARING, (ch) => ch === '.', ':');
   // 建物維持を最優先し、病院の多角形が既存の建物に重なっても建物を残す。
   const hospitalCells = paintPolygon(
