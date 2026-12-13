@@ -179,6 +179,67 @@ describe('markerIds', () => {
   });
 });
 
+describe('central 10 retranscription (T3)', () => {
+  // 配置は52eeベクター投影（既存makeMap換算。map52.mjsで算出）。形状は52ee建物fill＋
+  // 案内図JPG全体確認。682aはテキスト抽出不可・寸法平面図なしのためJPG代替（fallback）。
+  const T3_BOXES = {
+    epsilon: { col: 101, row: 44, w: 19, h: 20 },
+    kappa: { col: 99, row: 54, w: 8, h: 8 },
+    iota: { col: 120, row: 48, w: 21, h: 18 },
+    omicron: { col: 130, row: 60, w: 9, h: 9 },
+    lambda: { col: 141, row: 58, w: 10, h: 18 },
+    mu: { col: 110, row: 72, w: 14, h: 11 },
+    lounge: { col: 98, row: 77, w: 7, h: 8 },
+    omega: { col: 99, row: 85, w: 17, h: 11 },
+    alpha: { col: 120, row: 89, w: 17, h: 13 },
+    theta: { col: 124, row: 75, w: 25, h: 17 },
+  };
+  it('places the central-10 boxes on the 52ee projection', () => {
+    for (const [id, box] of Object.entries(T3_BOXES)) {
+      expect(BUILDING_POLYGONS[id].box).toEqual(box);
+    }
+  });
+
+  it('paints the central 10 without 1-cell corridors', () => {
+    const grid = paintBuildingsFromPolygons(blankTerrainGrid());
+    const chOf = Object.fromEntries(BUILDING_TABLE.map((b) => [b.id, b.ch]));
+    for (const id of Object.keys(T3_BOXES)) {
+      const ch = chOf[id];
+      const cells = paintedCellsOfRows(grid, ch);
+      expect(cells.length).toBeGreaterThan(0);
+      // 8連結1成分のはず（ε3分裂の既存許容はグリッド側テストで担保）。
+      // ここでは1マス廊下（除去で8成分が増える関節点）が無いことを見る。
+      const set = new Set(cells);
+      const count8 = (skip) => {
+        const rest = new Set([...set].filter((i) => i !== skip));
+        const vis = new Set();
+        let n = 0;
+        for (const i of rest) {
+          if (vis.has(i)) continue;
+          n += 1;
+          const stack = [i];
+          vis.add(i);
+          while (stack.length) {
+            const k = stack.pop();
+            const cc = k % COLS;
+            const rr = Math.floor(k / COLS);
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+              if (!dc && !dr) continue;
+              const j = (rr + dr) * COLS + cc + dc;
+              if (rest.has(j) && !vis.has(j)) { vis.add(j); stack.push(j); }
+            }
+          }
+        }
+        return n;
+      };
+      const base = count8(-1);
+      expect(base).toBeLessThanOrEqual(id === 'epsilon' ? 3 : 1);
+      const joints = cells.filter((i) => count8(i) > base);
+      expect(joints).toEqual([]);
+    }
+  });
+});
+
 describe('buildGrid', () => {
   it('寸法は 300×210、陸地の外は空白、陸地の中は芝', () => {
     const { rows } = build([LAND]);

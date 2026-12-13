@@ -194,6 +194,37 @@ describe('building splits', () => {
   })
 })
 
+describe('central 10 retranscription (T3)', () => {
+  it('keeps white-paper buildings painted', () => {
+    for (const id of ['mu', 'psi', 'phi', 'gamma', 'lounge'])
+      expect(buildingsFromGrid().find((b) => b.id === id)!.cells).toBeGreaterThan(0);
+  });
+  // 10棟の新配置ピン。配置は52eeベクター投影（既存makeMap）、形状は52ee建物fill＋
+  // 案内図JPG全体確認。682aはテキスト抽出不可（pdfjs 0 strings・Tjはバイナリ・ToUnicode
+  // なし・画像は他キャンパス写真と鳥瞰レンダリングのみで寸法平面図なし）のため、
+  // briefのfallback条項によりJPG＋現行box位置で転記したことを記録する。
+  // 682a-dec32/dec42.pngはC:/temp-pdfworkに保存し目視確認済み（design-doc裁定1の記録）。
+  const T3_PROBES: Array<{ id: string; probes: Array<[number, number]>; absent?: Array<[number, number]> }> = [
+    { id: 'epsilon', probes: [[118, 48], [113, 60]] },
+    { id: 'kappa', probes: [[105, 58]] },
+    { id: 'iota', probes: [[131, 49], [124, 62]] },
+    { id: 'omicron', probes: [[132, 62]], absent: [[137, 66]] },
+    { id: 'lambda', probes: [[150, 60], [144, 72]] },
+    { id: 'mu', probes: [[120, 79]] },
+    { id: 'lounge', probes: [[100, 82]] },
+    { id: 'omega', probes: [[112, 95]] },
+    { id: 'alpha', probes: [[133, 99]] },
+    { id: 'theta', probes: [[146, 86], [127, 80]] },
+  ];
+  it('pins the retranscribed central-10 cells', () => {
+    for (const { id, probes, absent } of T3_PROBES) {
+      const ch = CAMPUS_BUILDING_CHARS.find((b) => b.id === id)!.ch;
+      for (const [c, r] of probes) expect(cellAt(c, r)).toBe(ch);
+      for (const [c, r] of absent ?? []) expect(cellAt(c, r)).not.toBe(ch);
+    }
+  });
+});
+
 describe('red-circled patch removal (T1)', () => {
   // T1: スマホ実機の赤丸（テニスラベル南・セミナー南西）に写った2x2相当パッチは
   // SOUTH_FIELDS のうちテニスラベル(col 77, row 134)の真南パッチ

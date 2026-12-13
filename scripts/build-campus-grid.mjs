@@ -42,20 +42,20 @@ const BUILDING_CH = new Set(BUILDING_TABLE.map((b) => b.ch))
 // - 寮は設計定数 DORM_RECT（11×10=110全面、生成側で110を厳密検証）からの算出、
 //   弓道場は3×3 solid（=9）の形状算出。丸め一致は導出の記録で説明する。
 const GOOGLE_BUILDING_EXPECTATIONS = [
-  // Θ南・南道路北・ω東。W15D11・L形0.75→E125
-  { id: 'alpha', bbox: [117, 87, 139, 105], minCells: 93, maxCells: 157 },
-  // 池南東・μ南・南道路北。W13D9・欠け0.85→E100
-  { id: 'omega', bbox: [97, 82, 117, 98], minCells: 75, maxCells: 125 },
-  // κ東・ι北・池東。W12D9・欠け0.8→E85
-  { id: 'mu', bbox: [107, 69, 125, 85], minCells: 63, maxCells: 107 },
-  // 中高東・μ西・南道路北。W6D8・密形0.9→E45
-  { id: 'kappa', bbox: [98, 51, 108, 63], minCells: 33, maxCells: 57 },
-  // Σ東・ι北・大学地南西。W17D15・L形0.65→E165
-  { id: 'epsilon', bbox: [98, 40, 122, 62], minCells: 123, maxCells: 207 },
-  // ε南・ο西・μ東。W18D13・L形0.6→E140
-  { id: 'iota', bbox: [117, 47, 141, 67], minCells: 105, maxCells: 175 },
-  // ι南東・λ西。W7D8・矩形1.0→E55
-  { id: 'omicron', bbox: [128, 58, 140, 70], minCells: 41, maxCells: 69 },
+  // Θ南・南道路北・ω東。W17D13・斜形0.5→E110（T3: 52ee投影box[120,89,17,13]・実測114）
+  { id: 'alpha', bbox: [117, 86, 138, 104], minCells: 82, maxCells: 138 },
+  // 池南東・μ南・南道路北。W17D11・丸み0.6→E110（T3: 52ee投影box[99,85,17,11]・実測110）
+  { id: 'omega', bbox: [96, 81, 118, 99], minCells: 82, maxCells: 138 },
+  // κ東・ι北・池東。W14D11・欠け0.6→E90（T3: 52ee投影box[110,72,14,11]・実測92）
+  { id: 'mu', bbox: [106, 68, 126, 85], minCells: 67, maxCells: 113 },
+  // 中高東・μ西・南道路北。W8D8・平行四辺形0.6→E40（T3: 52ee投影box[99,54,8,8]・実測39）
+  { id: 'kappa', bbox: [96, 50, 110, 64], minCells: 30, maxCells: 50 },
+  // Σ東・ι北・大学地南西。W19D20・L形0.65→E250（T3: 52ee投影box[101,44,19,20]・実測248）
+  { id: 'epsilon', bbox: [97, 40, 123, 66], minCells: 187, maxCells: 313 },
+  // ε南・ο西・μ東。W21D18・欠け0.57→E215（T3: 52ee投影box[120,48,21,18]・実測215）
+  { id: 'iota', bbox: [117, 45, 143, 69], minCells: 161, maxCells: 269 },
+  // ι南東・λ西。W9D9・平行四辺形0.5→E40（T3: 52ee投影box[130,60,9,9]・実測39）
+  { id: 'omicron', bbox: [127, 57, 141, 71], minCells: 30, maxCells: 50 },
   // Δ南東・大学地西。W12D9・曲形0.75→E80
   { id: 'tau', bbox: [141, 29, 159, 45], minCells: 60, maxCells: 100 },
   // 大学地北の細塔。W4D12・細塔0.5→E25
@@ -64,16 +64,16 @@ const GOOGLE_BUILDING_EXPECTATIONS = [
   { id: 'phi', bbox: [165, 37, 175, 55], minCells: 18, maxCells: 32 },
   // 大学地南東のドーム。W13D17・ドーム0.8→E175
   { id: 'gamma', bbox: [173, 58, 193, 82], minCells: 131, maxCells: 219 },
-  // ο東・H西の縦棟。W8D17・欠け0.75→E100
-  { id: 'lambda', bbox: [139, 54, 153, 78], minCells: 75, maxCells: 125 },
-  // 中央の大棟・α北。W22D17・欠け0.6→E225
-  { id: 'theta', bbox: [123, 70, 151, 94], minCells: 168, maxCells: 282 },
+  // ο東・H西の縦棟。W10D18・欠け0.6→E105（T3: 52ee投影box[141,58,10,18]・実測106）
+  { id: 'lambda', bbox: [138, 55, 154, 78], minCells: 78, maxCells: 132 },
+  // 中央の大棟・α北。W25D17・欠け0.55→E240（T3: 52ee投影box[124,75,25,17]・実測241）
+  { id: 'theta', bbox: [121, 71, 151, 95], minCells: 180, maxCells: 300 },
   // 北の東西長棟。W30D7・欠け0.6→E125
   { id: 'delta', bbox: [101, 24, 137, 38], minCells: 93, maxCells: 157 },
   // 北西の大 complex・中高北。W47D31・L形0.4→E585
   { id: 'sigma-cafeteria', bbox: [42, 17, 98, 57], minCells: 438, maxCells: 732 },
-  // 池東の小屋。W6D6・矩形1.0→E35
-  { id: 'lounge', bbox: [96, 75, 106, 85], minCells: 26, maxCells: 44 },
+  // 池東の小屋。W7D8・丸み0.45→E25（T3: 52ee投影box[98,77,7,8]・実測25）
+  { id: 'lounge', bbox: [95, 74, 107, 87], minCells: 18, maxCells: 32 },
   // 南東丘の大 complex。W32D22・櫛形0.55→E385。bbox は NURSING_BOX（campus-plan.mjs）から導出。
   { id: 'nursing', bbox: [NURSING_BOX.col0, NURSING_BOX.row0, NURSING_BOX.col1, NURSING_BOX.row1], minCells: 288, maxCells: 482 },
   // H南のドーム＋棟。W26D29・矩形寄り0.38→E285（Task2再生成実測286）
