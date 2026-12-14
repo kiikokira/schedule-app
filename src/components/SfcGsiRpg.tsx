@@ -33,6 +33,15 @@ const GOLD = '#eab308'
 const WHITE = '#ffffff'
 const SAVE_THROTTLE_MS = 2000
 
+// HUDのマップ切替（案内ワールド／GSI／以前の地図）。既定表示は変えず、
+// ?sfcmap の付け替えだけで3つの屋外マップを行き来する。
+function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy'): void {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  url.searchParams.set('sfcmap', next)
+  window.location.assign(url.toString())
+}
+
 const BUTTON_BASE: CSSProperties = {
   minHeight: 44,
   minWidth: 44,
@@ -269,6 +278,32 @@ export default function SfcGsiRpg({
             >
               クエスト {questSummary(slots, slotsDone)}
             </button>
+            <div role="group" aria-label="マップ切替" style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                data-testid="sfc-gsi-switch-pdf"
+                onClick={() => switchSfcMap('pdf')}
+                style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+              >
+                案内ワールド
+              </button>
+              <button
+                type="button"
+                data-testid="sfc-gsi-switch-gsi"
+                onClick={() => switchSfcMap('tiled')}
+                style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+              >
+                GSI
+              </button>
+              <button
+                type="button"
+                data-testid="sfc-gsi-switch-legacy"
+                onClick={() => switchSfcMap('legacy')}
+                style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+              >
+                以前の地図
+              </button>
+            </div>
           </div>
         </div>
 

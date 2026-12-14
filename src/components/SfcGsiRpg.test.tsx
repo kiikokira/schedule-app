@@ -52,8 +52,16 @@ const base = {
   onOpenToday: vi.fn(), onOpenBook: vi.fn(),
 }
 
+const originalWindowLocation = window.location
+
 afterEach(() => {
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    writable: true,
+    value: originalWindowLocation,
+  })
   window.history.pushState({}, '', '/')
+  vi.restoreAllMocks()
 })
 
 describe('SfcGsiRpg', () => {
@@ -93,6 +101,45 @@ describe('SfcGsiRpg', () => {
   })
 })
 
+describe('SfcGsiRpg map switch', () => {
+  const cases = [
+    { testid: 'sfc-gsi-switch-pdf', param: 'pdf', label: '案内ワールド' },
+    { testid: 'sfc-gsi-switch-gsi', param: 'tiled', label: 'GSI' },
+    { testid: 'sfc-gsi-switch-legacy', param: 'legacy', label: '以前の地図' },
+  ] as const
+
+  it('マップ切替グループの3ボタンを44px以上の目標で表示する', async () => {
+    render(<SfcGsiRpg {...base} />)
+    await waitFor(() => expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument())
+    const group = screen.getByRole('group', { name: 'マップ切替' })
+    expect(group).toBeInTheDocument()
+    for (const c of cases) {
+      const button = screen.getByTestId(c.testid)
+      expect(group).toContainElement(button)
+      expect(button).toHaveTextContent(c.label)
+      const style = window.getComputedStyle(button)
+      expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
+      expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
+    }
+  })
+
+  it.each(cases)('$label ボタンで ?sfcmap=$param へ遷移する', async ({ testid, param }) => {
+    window.history.pushState({}, '', '/')
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: { href: window.location.href, assign },
+    })
+    render(<SfcGsiRpg {...base} />)
+    await waitFor(() => expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId(testid))
+    expect(assign).toHaveBeenCalledTimes(1)
+    const target = String(assign.mock.calls[0]?.[0] ?? '')
+    expect(new URL(target).searchParams.get('sfcmap')).toBe(param)
+  })
+})
+
 describe('SfcCampusRpg tiled switch', () => {
   it('?sfcmap=tiled のときGSI画面を表示する', async () => {
     window.history.pushState({}, '', '/?sfcmap=tiled')
@@ -100,9 +147,10 @@ describe('SfcCampusRpg tiled switch', () => {
     await waitFor(() => expect(screen.getByTestId('sfc-gsi-rpg')).toBeInTheDocument())
   })
 
-  it('パラメータなしではlegacy画面のまま', () => {
+  it('パラメータなしでは既定のGSI画面', async () => {
+    window.history.pushState({}, '', '/')
     render(<SfcCampusRpg {...base} />)
-    expect(screen.getByTestId('sfc-campus-rpg')).toBeInTheDocument()
-    expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
+    expect(await screen.findByTestId('sfc-gsi-rpg')).toBeInTheDocument()
+    expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
   })
 })
