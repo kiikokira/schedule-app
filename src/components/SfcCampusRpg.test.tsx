@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import SfcCampusRpg from './SfcCampusRpg'
 
@@ -56,6 +56,12 @@ function enterLibrary(): void {
 }
 
 describe('SfcCampusRpg', () => {
+  // 既定はGSI表示のため、legacy UIの各テストは ?sfcmap=legacy で実行する（フォールバック経路）。
+  // legacy位置セーブがテスト間で漏れないようにする（各テストはspawn開始が前提）。
+  beforeEach(() => {
+    window.history.pushState({}, '', '/?sfcmap=legacy')
+    window.localStorage.clear()
+  })
   afterEach(() => {
     window.history.pushState({}, '', '/')
   })
@@ -113,10 +119,11 @@ describe('SfcCampusRpg', () => {
     expect(screen.queryByTestId('rpg-3d-canvas')).toBeNull()
     expect(screen.queryByTestId('rpg-hero')).toBeNull()
   })
-  it('does not render the D-pad now that the map is dragged', () => {
+  it('renders the touch D-pad (reusing SfcDpad, no re-render on press)', () => {
     render(<SfcCampusRpg {...base} />)
-    expect(screen.queryByTestId('sfc-dpad-up')).toBeNull()
-    expect(screen.queryByTestId('sfc-dpad-left')).toBeNull()
+    for (const dir of ['up', 'down', 'left', 'right']) {
+      expect(screen.getByTestId(`sfc-dpad-${dir}`)).toBeInTheDocument()
+    }
     expect(screen.getByText(/マップをなぞって移動/)).toBeInTheDocument()
   })
 
@@ -254,10 +261,12 @@ describe('SfcCampusRpg', () => {
       expect(screen.queryByTestId('sfc-pdf-rpg')).toBeNull()
     })
 
-    it('パラメータなしではlegacy画面のまま', () => {
+    it('パラメータなしでは既定のGSI画面', async () => {
+      window.history.pushState({}, '', '/')
       render(<SfcCampusRpg {...base} />)
-      expect(screen.getByTestId('sfc-campus-rpg')).toBeInTheDocument()
+      expect(await screen.findByTestId('sfc-gsi-rpg')).toBeInTheDocument()
       expect(screen.queryByTestId('sfc-pdf-rpg')).toBeNull()
+      expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
     })
   })
 })

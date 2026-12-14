@@ -3,6 +3,7 @@
 // 屋外と図書館の屋内は Scene で切り替え、移動時は約1秒の暗転を挟む。
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import SfcCampusCanvas from './SfcCampusCanvas'
+import SfcDpad from './SfcDpad'
 import { lazy, Suspense } from 'react'
 
 // GSIマップ画面は遅延読み込みにし、legacyバンドルに含めない（初回表示時のみ取得）。
@@ -11,7 +12,8 @@ const SfcGsiRpg = lazy(() => import('./SfcGsiRpg'))
 const SfcPdfWorldRpg = lazy(() => import('./SfcPdfWorldRpg'))
 import type { CampusQuestSlot } from '../lib/sfcCampusQuests'
 import { questPanelState, questSummary, visibleSlots } from '../lib/sfcCampusQuests'
-import type { PadState } from '../lib/sfcCampusMovement'
+import { isWalkable, type PadState } from '../lib/sfcCampusMovement'
+import { loadCampusSave, saveCampusSave } from '../lib/sfcCampusSave'
 import { LIBRARY_SCENE_IDS, type LibrarySceneId } from '../lib/sfcLibraryFloors'
 import {
   elevatorLanding,
@@ -50,6 +52,8 @@ type Fade = {
 const NAVY = '#1e2a5a'
 const GOLD = '#eab308'
 const WHITE = '#ffffff'
+// GSIと同じ間引き間隔。移動中の連続書き込みを抑え、タブを閉じる直前にflushする。
+const SAVE_THROTTLE_MS = 2000
 
 const BUTTON_BASE: CSSProperties = {
   minHeight: 44,
@@ -61,7 +65,7 @@ const BUTTON_BASE: CSSProperties = {
   fontWeight: 800,
   fontSize: 14,
   cursor: 'pointer',
-  touchAction: 'none',
+  touchAction: 'manipulation',
 }
 
 function prefersReducedMotion(): boolean {
@@ -108,21 +112,78 @@ export default function SfcCampusRpg({
   onOpenToday,
   onOpenBook,
 }: Props) {
+  // 既定GSI化に伴い、legacy専用のセーブ復元がGSI既定時にlocalStorageを読まないよう、
+  // 表示パス判定をhooksより前で確定させる（Phase8由来の復元仕様自体は変えない）。
+  const sfcmapParam =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sfcmap') : null
   const padRef = useRef<PadState>({ dx: 0, dy: 0 })
   const [debugStart] = useState(readDebugStart)
-  const [sceneId, setSceneId] = useState<SceneId>(debugStart.scene)
+  // 前回位置の復元（歩行可能な場合のみ。なければ何もしない＝spawnのまま）。
+  // デバッグ指定（?sfcdebug=1）があればセーブより優先し、復元しない。
+  const [restoredStart] = useState<{ scene: SceneId; at: { x: number; y: number } } | null>(() => {
+    // legacy表示パスのときだけ復元する。GSI既定時はlocalStorageを読まない。
+    if (sfcmapParam !== 'legacy') {
+      return null
+    }
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sfcdebug') === '1') {
+      return null
+    }
+    const saved = loadCampusSave()
+    if (!saved) return null
+    const savedScene = saved.sceneId
+    if (!isSceneId(savedScene)) return null
+    try {
+      const s = getScene(savedScene)
+      if (!isWalkable({ x: saved.x, y: saved.y }, s.walk)) return null
+      return { scene: savedScene, at: { x: saved.x, y: saved.y } }
+    } catch {
+      return null
+    }
+  })
+  const initialScene: SceneId =
+    debugStart.at || debugStart.scene !== 'campus' ? debugStart.scene : (restoredStart?.scene ?? debugStart.scene)
+  const initialAt = debugStart.at ?? (restoredStart && restoredStart.scene === initialScene ? restoredStart.at : undefined)
+  // 復元位置は初回マウントのシーン専用。遷移着地でクリアし、以後はspawn運用に戻す。
+  const [canvasStartAt, setCanvasStartAt] = useState(initialAt)
+  const [sceneId, setSceneId] = useState<SceneId>(initialScene)
   const [nearby, setNearby] = useState<Interactable | null>(null)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
-  const [area, setArea] = useState(() => getScene(debugStart.scene).areaAt(
-    debugStart.at?.x ?? getScene(debugStart.scene).spawn.x,
-    debugStart.at?.y ?? getScene(debugStart.scene).spawn.y,
+  const [area, setArea] = useState(() => getScene(initialScene).areaAt(
+    initialAt?.x ?? getScene(initialScene).spawn.x,
+    initialAt?.y ?? getScene(initialScene).spawn.y,
   ))
   const [player, setPlayer] = useState(() => {
-    const s = getScene(debugStart.scene)
-    return debugStart.at ?? { x: s.spawn.x, y: s.spawn.y }
+    const s = getScene(initialScene)
+    return initialAt ?? { x: s.spawn.x, y: s.spawn.y }
   })
   const [fade, setFade] = useState<Fade | null>(null)
+
+  // セーブ用の最新位置・シーン（throttleとpagehide flushのためrefで保持）。
+  // legacyはvisited追跡を持たないためvisitedIdsは空配列のまま形状だけ合わせる。
+  const playerRef = useRef(player)
+  const sceneIdRef = useRef<SceneId>(initialScene)
+  sceneIdRef.current = sceneId
+  const lastSaveRef = useRef(0)
+
+  const persist = (x: number, y: number, sceneOverride?: SceneId, force = false): void => {
+    const now = Date.now()
+    if (!force && now - lastSaveRef.current < SAVE_THROTTLE_MS) return
+    lastSaveRef.current = now
+    saveCampusSave({ x, y, sceneId: sceneOverride ?? sceneIdRef.current, visitedIds: [], updatedAt: now })
+  }
+
+  // タブを閉じる・切り替える直前に位置を確実に保存する（throttle待ちの分を流す）。
+  // GSI既定表示時はlegacyキーへ書かない（legacy表示パスのみflushする）。
+  useEffect(() => {
+    const flush = (): void => {
+      if (sfcmapParam !== 'legacy') return
+      persist(playerRef.current.x, playerRef.current.y, undefined, true)
+    }
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const hudRef = useRef<HTMLDivElement | null>(null)
   const [hudHeight, setHudHeight] = useState(96)
@@ -158,12 +219,10 @@ export default function SfcCampusRpg({
   useEffect(() => clearTimers, [])
 
   // 屋外マップの振り分け（フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない）。
-  // `?sfcmap=pdf` → PDF案内図ワールド、`?sfcmap=tiled` → GSI、
-  // それ以外（既定・`?sfcmap=legacy` 含む）はlegacyのまま。
-  const sfcmapParam =
-    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('sfcmap')
-
-  // PDF案内図ワールドをGSIより先に判定する（後の分岐に紛れないため）。
+  // `?sfcmap=pdf` → PDF案内図ワールド（GSIキャッチオールより先に判定する）。
+  // 既定はGSI由来マップ画面。`?sfcmap=legacy` 指定時のみlegacy表示に切り替える（フォールバック）。
+  // `?sfcmap=tiled` は後方互換としてGSI表示のまま。
+  // sfcmapParamはコンポーネント先頭で確定済み（復元ガードと共用）。
   if (sfcmapParam === 'pdf') {
     return (
       <Suspense fallback={<div data-testid="sfc-pdf-loading">地図読込中…</div>}>
@@ -183,7 +242,7 @@ export default function SfcCampusRpg({
     )
   }
 
-  if (sfcmapParam === 'tiled') {
+  if (sfcmapParam !== 'legacy') {
     return (
       <Suspense fallback={<div data-testid="sfc-gsi-loading">地図読込中…</div>}>
         <SfcGsiRpg
@@ -219,7 +278,12 @@ export default function SfcCampusRpg({
       window.setTimeout(() => {
         const next = getScene(to.scene)
         setSceneId(to.scene)
+        sceneIdRef.current = to.scene
         setPlayer({ x: to.x, y: to.y })
+        playerRef.current = { x: to.x, y: to.y }
+        // 復元位置は使い切りのため、着地と同タイミングでクリアする（同レンダーでsceneも変わる）。
+        setCanvasStartAt(undefined)
+        persist(to.x, to.y, to.scene, true)
         setArea(next.areaAt(to.x, to.y))
         applyFade({ phase: 'hold', label, to })
         timersRef.current.push(
@@ -272,14 +336,18 @@ export default function SfcCampusRpg({
         <div style={{ position: 'absolute', inset: 0 }}>
           <SfcCampusCanvas
             scene={scene}
-            startAt={debugStart.at}
+            startAt={canvasStartAt}
             padRef={padRef}
             paused={panel !== null || mapOpen || fade !== null}
             hudHeight={hudHeight}
             onNearbyChange={setNearby}
             onAction={runAction}
             onAreaChange={setArea}
-            onPlayerMove={(x, y) => setPlayer({ x, y })}
+            onPlayerMove={(x, y) => {
+              setPlayer({ x, y })
+              playerRef.current = { x, y }
+              persist(x, y)
+            }}
             onCancel={() => {
               setPanel(null)
               setMapOpen(false)
@@ -298,7 +366,7 @@ export default function SfcCampusRpg({
             display: 'flex',
             alignItems: 'flex-start',
             gap: 8,
-            padding: '10px 12px max(12px, env(safe-area-inset-top))',
+            padding: 'max(10px, env(safe-area-inset-top)) 12px 10px',
             background: 'rgba(30,42,90,0.92)',
             boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
             pointerEvents: 'none',
@@ -400,6 +468,9 @@ export default function SfcCampusRpg({
               fontSize: 13,
               fontWeight: 800,
               whiteSpace: 'nowrap',
+              maxWidth: 'calc(100% - 24px)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
               pointerEvents: 'none',
             }}
           >
@@ -430,6 +501,8 @@ export default function SfcCampusRpg({
         >
           E
         </button>
+
+        <SfcDpad padRef={padRef} disabled={panel !== null || mapOpen || fade !== null} />
 
         {panel ? (
           <>
@@ -613,7 +686,7 @@ export default function SfcCampusRpg({
       </div>
 
       <p style={{ margin: '8px 4px', textAlign: 'center', color: NAVY, fontSize: 12, fontWeight: 700 }}>
-        マップをなぞって移動・近くでE（キーボードは矢印/WASD）
+        マップをなぞって移動・左下キーでも移動・近くでE（キーボードは矢印/WASD）
       </p>
     </div>
   )
