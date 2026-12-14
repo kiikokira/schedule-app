@@ -50,6 +50,8 @@ export type Scene = {
   /** 全体マップのチップに出す地名。 */
   labels: readonly MapLabel[]
   areaAt: (x: number, y: number) => string
+  /** カメラ中心の可動範囲（省略時は従来どおり全枠）。GSIのキャンパス集中域制限用。 */
+  cameraBounds?: { minX: number; maxX: number; minY: number; maxY: number }
 }
 
 const INTERIOR_ZOOM = 1.45
