@@ -140,17 +140,24 @@ describe('SfcGsiRpg map switch', () => {
   })
 })
 
-describe('SfcCampusRpg tiled switch', () => {
-  it('?sfcmap=tiled のときGSI画面を表示する', async () => {
+describe('SfcCampusRpg routing default', () => {
+  it('?sfcmap=tiled のときGSI画面を表示する（後方互換）', async () => {
     window.history.pushState({}, '', '/?sfcmap=tiled')
     render(<SfcCampusRpg {...base} />)
     await waitFor(() => expect(screen.getByTestId('sfc-gsi-rpg')).toBeInTheDocument())
   })
 
-  it('パラメータなしでは既定のGSI画面', async () => {
+  it('パラメータなしではGSI画面を表示する（既定GSI）', async () => {
     window.history.pushState({}, '', '/')
     render(<SfcCampusRpg {...base} />)
-    expect(await screen.findByTestId('sfc-gsi-rpg')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('sfc-gsi-rpg')).toBeInTheDocument())
     expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+  })
+
+  it('?sfcmap=legacy のときlegacy画面を表示する', () => {
+    window.history.pushState({}, '', '/?sfcmap=legacy')
+    render(<SfcCampusRpg {...base} />)
+    expect(screen.getByTestId('sfc-campus-rpg')).toBeInTheDocument()
+    expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
   })
 })

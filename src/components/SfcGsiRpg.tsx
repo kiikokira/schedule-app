@@ -1,6 +1,6 @@
-// GSIベクトルタイル由来マップのRPG画面（?sfcmap=tiled 時のみ使用）。
+// GSIベクトルタイル由来マップのRPG画面（既定表示。`?sfcmap=legacy` 時のみlegacyに切替）。
 // 既存 SfcCampusRpg・SfcCampusCanvas・SfcCampusFullMap・移動エンジンを再利用し、
-// シーン差し替えだけでGSIマップを探索できる。legacy既定には一切触れない。
+// シーン差し替えだけでGSIマップを探索できる。legacy側の屋内シーン（mu）には触れない。
 // iPhone片手操作が前提：左下D-pad・右下Eボタン・省電力間引き描画・セーブ対応。
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -10,7 +10,7 @@ import type { CampusQuestSlot } from '../lib/sfcCampusQuests'
 import { questPanelState, questSummary, visibleSlots } from '../lib/sfcCampusQuests'
 import { isWalkable, type PadState } from '../lib/sfcCampusMovement'
 import { gsiVectorTileCreditLine } from '../lib/sfcAttribution'
-import { loadGsiScene } from '../lib/sfcGsiScene'
+import { loadGsiScene, gsiInitialStart } from '../lib/sfcGsiScene'
 import { clearGsiSave, loadGsiSave, saveGsiSave } from '../lib/sfcGsiSave'
 import type { Interactable, Scene } from '../lib/sfcScene'
 import SfcCampusFullMap from './SfcCampusFullMap'
@@ -91,10 +91,22 @@ export default function SfcGsiRpg({
       if (h > 0) setHudHeight(h)
     }
     update()
-    if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => ro.disconnect()
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update)
+      ro.observe(el)
+      const onWinResize = (): void => update()
+      window.addEventListener('resize', onWinResize)
+      window.addEventListener('orientationchange', onWinResize)
+      const vv = (window as unknown as { visualViewport?: { addEventListener: (t: string, l: () => void) => void; removeEventListener: (t: string, l: () => void) => void } }).visualViewport
+      if (vv && typeof vv.addEventListener === 'function') vv.addEventListener('resize', onWinResize)
+      return () => {
+        ro.disconnect()
+        window.removeEventListener('resize', onWinResize)
+        window.removeEventListener('orientationchange', onWinResize)
+        if (vv && typeof vv.removeEventListener === 'function') vv.removeEventListener('resize', onWinResize)
+      }
+    }
+    return undefined
   }, [])
 
   useEffect(() => {
@@ -104,7 +116,8 @@ export default function SfcGsiRpg({
         if (cancelled) return
         // 前回位置の復元（歩行可能な場合のみ。legacyセーブとは別キー）。
         const saved = loadGsiSave()
-        let start = { x: s.spawn.x, y: s.spawn.y }
+        // 初回開始位置は仮スタート地点（暫定・実測門でない）cell[153,103]中心。不可ならscene.spawn。
+        let start = gsiInitialStart(s)
         let seen: string[] = []
         if (saved) {
           if (isWalkable({ x: saved.x, y: saved.y }, s.walk)) start = { x: saved.x, y: saved.y }
@@ -166,7 +179,7 @@ export default function SfcGsiRpg({
         onContextMenu={(e) => e.preventDefault()}
         style={{
           position: 'relative',
-          height: 'min(70vh, 640px)',
+          height: 'min(70vh, 70dvh, 640px)',
           minHeight: 420,
           borderRadius: 16,
           overflow: 'hidden',
@@ -467,8 +480,9 @@ export default function SfcGsiRpg({
         onClick={() => {
           clearGsiSave()
           if (scene) {
-            setStartAt({ x: scene.spawn.x, y: scene.spawn.y })
-            setPlayer({ x: scene.spawn.x, y: scene.spawn.y })
+            const initial = gsiInitialStart(scene)
+            setStartAt({ x: initial.x, y: initial.y })
+            setPlayer({ x: initial.x, y: initial.y })
             setVisited([])
             visitedRef.current = []
           }
