@@ -1,0 +1,173 @@
+{
+  "schema": "phase29-sfc-front-scene-v1",
+  "generatedAt": "2026-12-24",
+  "tool": {
+    "name": "Blender",
+    "version": "5.2.3 LTS",
+    "runMode": "background Python script scripts/phase29/generate_phase29_scene_blender.py"
+  },
+  "output": {
+    "file": "public/sfc-3d/phase29/sfc-front-cascade-scene-phase29.glb",
+    "bytes": 937360,
+    "sha256": "b256fb44ac86fd9ecc6460ff53deaa6e769026ece23a2eea4178711a5077e426"
+  },
+  "coordinateSystem": {
+    "gltf": "X=east, Y=up, Z=-north; local origin plane (813,731)",
+    "blenderInput": "X=east, Y=north, Z=up; export_yup=True"
+  },
+  "targetArea": {
+    "nameJa": "SFC正面階段・カスケードおよびΜ館／Ω館／α館前メインエントランス広場",
+    "nameEn": "SFC main front staircase / cascade and Mu/Omega/Alpha main entrance plaza",
+    "targetBuildingIds": [
+      "B041",
+      "B042",
+      "B048",
+      "B057"
+    ],
+    "identificationBasis": [
+      "公式キャンパスマップ（Α館=本館、Ω館、Μ館）と既存sfcBuildingMasterのB057/B048/B041/B042対応",
+      "慶應義塾大学アート・センター公式アーカイヴ「正面建物：Μ館、左側：Ω館、右側：A館（本館）」「M館前広場」",
+      "既存Phase25/26のDEM5A地形で、Μ館/Ω館/α館の東側front（東側から西側への緩やかな上り）にある階段状の高低差を確認",
+      "既存2.5Dマップのwalk gridで対象階段周辺が歩行可能な公開オープンスペースであることを確認",
+      "添付Street View画像は対象体験の参考閲覧のみで、形状・寸法・座標・テクスチャの抽出には未使用"
+    ],
+    "historicalNote": "添付参考画像には2010年11月の表示があるが、Phase29では現在の公式名称・現行map/GLB/DEM5Aと整合する現行景観として制作した。2010年時点の完全な歴史復元ではない。"
+  },
+  "groundStructure": {
+    "centerEast": -344,
+    "centerNorth": -282,
+    "stairWidthMeters": 26,
+    "westLandingFarEast": -367,
+    "stairTopEast": -355.4500000000002,
+    "stairBottomEast": -329,
+    "eastLandingFarEast": -321,
+    "northEdge": -269,
+    "southEdge": -295,
+    "topElevationMeters": 31.9,
+    "bottomElevationMeters": 28.95,
+    "stepCount": 21,
+    "cascadeWidthMeters": 3,
+    "stairTopEstimate": true,
+    "note": "Stage geometry widths/risers/tread rhythm are project-authored estimates fitted to existing DEM5A terrain and the official main-front identification; not surveyed dimensions."
+  },
+  "buildings": [
+    {
+      "buildingId": "B041",
+      "name": "Μ館",
+      "confirmationStatus": "confirmed",
+      "floorsOfficial": "B1F・1F・2F・3F・4F（地下1階〜地上4階。公式フロアマップ）",
+      "heightMetersEstimated": 15.6,
+      "heightBasis": "parsed_floors:4",
+      "heightVerified": false,
+      "baseElevationMeters": 32.26,
+      "facadeTexture": "p29_mu_facade.jpg",
+      "verticalFins": 45,
+      "stringCourses": 30,
+      "roofPenthouses": 1,
+      "entranceCanopies": 1,
+      "portalFrames": 1,
+      "canopySupports": 2,
+      "footprintVertices": 38,
+      "areaM2": 1276.3,
+      "entranceIds": [
+        "EC059"
+      ]
+    },
+    {
+      "buildingId": "B042",
+      "name": "Μ館（メディアセンター・東側）",
+      "confirmationStatus": "confirmed",
+      "floorsOfficial": "B1F・1F・2F・3F・4F（Μ館全体。公式フロアマップ）",
+      "heightMetersEstimated": 15.6,
+      "heightBasis": "parsed_floors:4",
+      "heightVerified": false,
+      "baseElevationMeters": 32.27,
+      "facadeTexture": "p29_mu_glass.jpg",
+      "verticalFins": 37,
+      "stringCourses": 15,
+      "roofPenthouses": 1,
+      "entranceCanopies": 1,
+      "portalFrames": 1,
+      "canopySupports": 2,
+      "footprintVertices": 7,
+      "areaM2": 977.3,
+      "entranceIds": [
+        "EC060"
+      ]
+    },
+    {
+      "buildingId": "B048",
+      "name": "Ω館",
+      "confirmationStatus": "confirmed",
+      "floorsOfficial": "1F-3F（公式バリアフリーマップp2の1F-2F・1F・2F・3F表記）",
+      "heightMetersEstimated": 12,
+      "heightBasis": "parsed_floors:3",
+      "heightVerified": false,
+      "baseElevationMeters": 29.82,
+      "facadeTexture": "p29_omega_facade.jpg",
+      "verticalFins": 51,
+      "stringCourses": 68,
+      "roofPenthouses": 0,
+      "entranceCanopies": 4,
+      "portalFrames": 4,
+      "canopySupports": 8,
+      "footprintVertices": 42,
+      "areaM2": 1468.9,
+      "entranceIds": [
+        "EC067",
+        "EC068",
+        "EC069",
+        "EC070"
+      ]
+    },
+    {
+      "buildingId": "B057",
+      "name": "α館（本館）",
+      "confirmationStatus": "confirmed",
+      "floorsOfficial": "B1F-4F（地下1階〜地上4階。公式バリアフリーマップp2のB1F-4F・1F・2F表記）",
+      "heightMetersEstimated": 15.6,
+      "heightBasis": "parsed_floors:4",
+      "heightVerified": false,
+      "baseElevationMeters": 30.13,
+      "facadeTexture": "p29_alpha_facade.jpg",
+      "verticalFins": 54,
+      "stringCourses": 36,
+      "roofPenthouses": 1,
+      "entranceCanopies": 5,
+      "portalFrames": 5,
+      "canopySupports": 10,
+      "footprintVertices": 12,
+      "areaM2": 1590.4,
+      "entranceIds": [
+        "EC073",
+        "EC074",
+        "EC075",
+        "EC076",
+        "EC077"
+      ]
+    }
+  ],
+  "buildingCount": 4,
+  "featureObjects": [
+    "P29_StairCascade",
+    "P29_Handrails",
+    "P29_Signboard",
+    "P29_PlazaLamps"
+  ],
+  "totals": {
+    "vertices": 5332,
+    "triangles": 8081,
+    "targetBuildings": 4,
+    "verticalFins": 187,
+    "stringCourses": 149,
+    "roofPenthouses": 3,
+    "entranceCanopies": 11,
+    "portalFrames": 11,
+    "canopySupports": 22,
+    "stairSteps": 21,
+    "texFiles": 9
+  },
+  "materials": 13,
+  "images": 9,
+  "license": "Project-generated own geometry/textures; existing footprint & DEM5A sources retain Phase20-28 attribution (GSI PDL1.0, OSM ODbL). No Street View/Google assets used."
+}

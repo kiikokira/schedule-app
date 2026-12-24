@@ -1,0 +1,268 @@
+{
+  "schema": "phase25-sfc-plane-to-webmercator-affine-v1",
+  "method": "least-squares affine fit using 16 named building centroid references (official 2.5D footprints vs OpenStreetMap reference building polygons)",
+  "planeBounds": {
+    "xMin": 0,
+    "yMin": 0,
+    "xMax": 1626,
+    "yMax": 1462
+  },
+  "webMercatorNormalized": {
+    "xMinAtMap": 0,
+    "yMinAtMap": 0,
+    "xMaxAtMap": 1,
+    "yMaxAtMap": 1
+  },
+  "affine": {
+    "xMerc = a00*planeX + a10*planeY + a20": [
+      4.052031425921461e-10,
+      3.6385797113572954e-08,
+      0.887284314692749
+    ],
+    "yMerc = a01*planeX + a11*planeY + a21": [
+      -3.468219200300887e-08,
+      4.5504802833815083e-10,
+      0.3947957811725613
+    ]
+  },
+  "matrixRows": [
+    [
+      4.052031425921461e-10,
+      -3.468219200300887e-08
+    ],
+    [
+      3.6385797113572954e-08,
+      4.5504802833815083e-10
+    ],
+    [
+      0.887284314692749,
+      0.3947957811725613
+    ]
+  ],
+  "calibrationPointCount": 16,
+  "rmseMeters": 7.369,
+  "meanResidualMeters": 6.545,
+  "maxResidualMeters": 12.567,
+  "residualNote": "Residuals combine official 2.5D footprint abstraction, OSM polygon tracing and centroid differences; not a survey accuracy claim.",
+  "calibrationPoints": [
+    {
+      "buildingId": "B013",
+      "buildingName": "τ館",
+      "osmElementId": 94865880,
+      "osmName": "τ館",
+      "planeCentroid": [
+        606.6972222222222,
+        239.8777777777778
+      ],
+      "lat": 35.3891883,
+      "lon": 139.42571170000002,
+      "residualMeters": 11.823
+    },
+    {
+      "buildingId": "B030",
+      "buildingName": "κ館",
+      "osmElementId": 94865899,
+      "osmName": "κ館",
+      "planeCentroid": [
+        458.44500000000005,
+        300.395
+      ],
+      "lat": 35.387687850000006,
+      "lon": 139.42630175,
+      "residualMeters": 4.854
+    },
+    {
+      "buildingId": "B033",
+      "buildingName": "ε館",
+      "osmElementId": 94865925,
+      "osmName": "ε館",
+      "planeCentroid": [
+        491.645,
+        307.4775
+      ],
+      "lat": 35.388023149999995,
+      "lon": 139.42638879999998,
+      "residualMeters": 5.827
+    },
+    {
+      "buildingId": "B034",
+      "buildingName": "ι館",
+      "osmElementId": 94865800,
+      "osmName": "ι館",
+      "planeCentroid": [
+        524.3025,
+        314.3675
+      ],
+      "lat": 35.388366149999996,
+      "lon": 139.42647345,
+      "residualMeters": 6.763
+    },
+    {
+      "buildingId": "B036",
+      "buildingName": "ο館",
+      "osmElementId": 94865896,
+      "osmName": "ο館",
+      "planeCentroid": [
+        557.3775,
+        321.555
+      ],
+      "lat": 35.388703,
+      "lon": 139.426563,
+      "residualMeters": 7.627
+    },
+    {
+      "buildingId": "B039",
+      "buildingName": "Γ館",
+      "osmElementId": 94865892,
+      "osmName": "Γ館",
+      "planeCentroid": [
+        713.3375000000001,
+        340.0225
+      ],
+      "lat": 35.3902502,
+      "lon": 139.42699155,
+      "residualMeters": 8.057
+    },
+    {
+      "buildingId": "B040",
+      "buildingName": "λ館",
+      "osmElementId": 94865930,
+      "osmName": "λ館",
+      "planeCentroid": [
+        591.0799999999999,
+        344.4075
+      ],
+      "lat": 35.3890453,
+      "lon": 139.42684335,
+      "residualMeters": 9.811
+    },
+    {
+      "buildingId": "B041",
+      "buildingName": "Μ館",
+      "osmElementId": 94865909,
+      "osmName": "Μ館",
+      "planeCentroid": [
+        514.7421052631579,
+        363.73052631578946
+      ],
+      "lat": 35.3882569,
+      "lon": 139.4273202,
+      "residualMeters": 11.558
+    },
+    {
+      "buildingId": "B044",
+      "buildingName": "学生ラウンジ",
+      "osmElementId": 94865876,
+      "osmName": "学生ラウンジ",
+      "planeCentroid": [
+        452.64558823529416,
+        381.4085294117647
+      ],
+      "lat": 35.387612000000004,
+      "lon": 139.4273446,
+      "residualMeters": 6.517
+    },
+    {
+      "buildingId": "B045",
+      "buildingName": "Θ館",
+      "osmElementId": 94865928,
+      "osmName": "Θ館",
+      "planeCentroid": [
+        580.7157142857143,
+        387.0628571428571
+      ],
+      "lat": 35.38892625,
+      "lon": 139.42753485,
+      "residualMeters": 2.433
+    },
+    {
+      "buildingId": "B048",
+      "buildingName": "Ω館",
+      "osmElementId": 94865811,
+      "osmName": "Ω館",
+      "planeCentroid": [
+        463.59261904761905,
+        403.44
+      ],
+      "lat": 35.387811549999995,
+      "lon": 139.42780195,
+      "residualMeters": 12.567
+    },
+    {
+      "buildingId": "B066",
+      "buildingName": "Ζ館",
+      "osmElementId": 293133466,
+      "osmName": "Ζ館",
+      "planeCentroid": [
+        333.095,
+        491.5475
+      ],
+      "lat": 35.3863648,
+      "lon": 139.42888134999998,
+      "residualMeters": 4.67
+    },
+    {
+      "buildingId": "B067",
+      "buildingName": "βスタジオ",
+      "osmElementId": 1425100492,
+      "osmName": "βスタジオ",
+      "planeCentroid": [
+        686.5783333333334,
+        491.7283333333333
+      ],
+      "lat": 35.3900062,
+      "lon": 139.42886575,
+      "residualMeters": 3.275
+    },
+    {
+      "buildingId": "B070",
+      "buildingName": "βドーム",
+      "osmElementId": 1007547439,
+      "osmName": "βドーム",
+      "planeCentroid": [
+        677.3213513513514,
+        514.0732432432433
+      ],
+      "lat": 35.389894549999994,
+      "lon": 139.42919369999998,
+      "residualMeters": 0.799
+    },
+    {
+      "buildingId": "B074",
+      "buildingName": "βパビリオン",
+      "osmElementId": 1425100491,
+      "osmName": "βパビリオン",
+      "planeCentroid": [
+        685.39,
+        549.3333333333334
+      ],
+      "lat": 35.3899679,
+      "lon": 139.42960065,
+      "residualMeters": 4.382
+    },
+    {
+      "buildingId": "B076",
+      "buildingName": "セミナーゲストハウス",
+      "osmElementId": 738993684,
+      "osmName": "セミナーゲストハウス",
+      "planeCentroid": [
+        445.375,
+        561.7208333333333
+      ],
+      "lat": 35.38749595,
+      "lon": 139.4297992,
+      "residualMeters": 3.753
+    }
+  ],
+  "referenceSource": {
+    "name": "OpenStreetMap building ways (ODbL 1.0)",
+    "url": "https://www.openstreetmap.org/",
+    "copyrightUrl": "https://www.openstreetmap.org/copyright",
+    "acquisitionDate": "2026-12-24",
+    "license": "ODbL 1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "use": "georeference calibration reference only",
+    "rawFile": "artifacts/sfc-map-phase25/research/osm-buildings-raw.json",
+    "centeredFile": "artifacts/sfc-map-phase25/research/osm-buildings-centered.json"
+  }
+}
