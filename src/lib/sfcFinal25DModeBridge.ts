@@ -2,7 +2,7 @@
 // first-person views through the same tab. No game data is modified.
 import type { Final25DPlayerState } from './sfcFinal25DPlayer'
 
-export const SFC_MODE_BRIDGE_KEY = 'sfc-final25d-mode-bridge-v1'
+export const SFC_MODE_BRIDGE_KEY = 'sfc-final25d-mode-bridge-v2'
 
 function storage(): Storage | null {
   try {

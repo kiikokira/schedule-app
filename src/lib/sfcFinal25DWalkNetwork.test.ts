@@ -18,7 +18,7 @@ describe('sfcFinal25DWalkNetwork generated data', () => {
     const network = FINAL25D_WALK_NETWORK
     expect(network.meta.schemaVersion).toBe('1.0')
     expect(network.meta.phase).toBe('Phase 20')
-    expect(network.meta.canvas).toEqual({ w: 1626, h: 1462 })
+    expect(network.meta.canvas).toEqual({ w: 1655, h: 1408 })
     expect(network.meta.coordinateSystem).toBe('sfc-final-2.5d screen logical px')
     expect(network.meta.counts.nodeCount).toBe(620)
     expect(network.meta.counts.edgeCount).toBe(807)
@@ -99,9 +99,9 @@ describe('sfcFinal25DWalkNetwork generated data', () => {
       expect(Number.isFinite(node.x)).toBe(true)
       expect(Number.isFinite(node.y)).toBe(true)
       expect(node.x).toBeGreaterThanOrEqual(0)
-      expect(node.x).toBeLessThanOrEqual(1626)
+      expect(node.x).toBeLessThanOrEqual(1655)
       expect(node.y).toBeGreaterThanOrEqual(0)
-      expect(node.y).toBeLessThanOrEqual(1462)
+      expect(node.y).toBeLessThanOrEqual(1408)
       expect(node.plane).toHaveLength(2)
       expect(node.review).toBeNull()
       expect(node.source).toMatch(/walk-network-candidates|SRC-OSM-2026-12-24/)
@@ -115,9 +115,9 @@ describe('sfcFinal25DWalkNetwork generated data', () => {
       for (const [x, y] of edge.geometry) {
         expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true)
         expect(x).toBeGreaterThanOrEqual(0)
-        expect(x).toBeLessThanOrEqual(1626)
+        expect(x).toBeLessThanOrEqual(1655)
         expect(y).toBeGreaterThanOrEqual(0)
-        expect(y).toBeLessThanOrEqual(1462)
+        expect(y).toBeLessThanOrEqual(1408)
       }
       for (const [x, y] of edge.planeGeometry) {
         expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true)
@@ -134,10 +134,17 @@ describe('sfcFinal25DWalkNetwork generated data', () => {
     const theta = (-12 * Math.PI) / 180
     const cos = Math.cos(theta)
     const sin = Math.sin(theta)
-    const project = (xSvg: number, ySvg: number) => ({
-      x: Math.round((2 * (ySvg * cos - xSvg * sin) - 264.43) * 1000) / 1000,
-      y: Math.round((-2 * 0.78 * (ySvg * sin + xSvg * cos) + 1454.41) * 1000) / 1000,
-    })
+    const rotation = (74.7565535803123 * Math.PI) / 180
+    const rcos = Math.cos(rotation)
+    const rsin = Math.sin(rotation)
+    const project = (xSvg: number, ySvg: number) => {
+      const bx = 2 * (ySvg * cos - xSvg * sin)
+      const by = -2 * 0.78 * (ySvg * sin + xSvg * cos)
+      return {
+        x: Math.round((bx * rcos - by * rsin - 206.28) * 1000) / 1000,
+        y: Math.round((bx * rsin + by * rcos - 203.7) * 1000) / 1000,
+      }
+    }
     const node = getWalkNode(FINAL25D_WALK_NETWORK, 'WN003')!
     expect(node.plane).toEqual([154, 306.5])
     expect({ x: node.x, y: node.y }).toEqual(project(154, 306.5))
@@ -205,7 +212,7 @@ describe('sfcFinal25DWalkNetwork helpers', () => {
 
 describe('validateFinal25DWalkNetwork', () => {
   it('accepts the generated raw data and expected canvas bounds', () => {
-    const validated = validateFinal25DWalkNetwork(cloneRaw(), { width: 1626, height: 1462 })
+    const validated = validateFinal25DWalkNetwork(cloneRaw(), { width: 1655, height: 1408 })
     expect(validated.nodes).toHaveLength(620)
     expect(validated.edges).toHaveLength(807)
   })
@@ -216,7 +223,7 @@ describe('validateFinal25DWalkNetwork', () => {
     const badMeta = cloneRaw()
     badMeta.meta.schemaVersion = ''
     expect(() => validateFinal25DWalkNetwork(badMeta)).toThrow(/schemaVersion/i)
-    expect(() => validateFinal25DWalkNetwork(cloneRaw(), { width: 1000, height: 1462 })).toThrow(/canvas/i)
+    expect(() => validateFinal25DWalkNetwork(cloneRaw(), { width: 1000, height: 1408 })).toThrow(/canvas/i)
   })
 
   it('rejects invalid statuses, IDs, endpoints, review types, geometry, and counts', () => {

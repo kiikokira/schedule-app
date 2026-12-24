@@ -346,15 +346,15 @@ describe('Final25D walk grid', () => {
 describe('Final25D spawn and player state creation', () => {
   const rawSpawn = planeToScreen(FINAL25D_SPAWN_CANDIDATE.plane.x, FINAL25D_SPAWN_CANDIDATE.plane.y, P)
 
-  it('resolves the provisional WN003 spawn near (399.2, 1318.8) and it is standable in a real road', () => {
+  it('resolves the provisional WN003 spawn near (99.0, 400.9) and it is standable in a real road', () => {
     expect(FINAL25D_SPAWN_CANDIDATE.sourceNodeId).toBe('WN003')
     expect(FINAL25D_SPAWN_CANDIDATE.status).toBe('provisional')
-    expect(rawSpawn.x).toBeCloseTo(399.2, 1)
-    expect(rawSpawn.y).toBeCloseTo(1318.8, 1)
+    expect(rawSpawn.x).toBeCloseTo(99.0, 1)
+    expect(rawSpawn.y).toBeCloseTo(400.9, 1)
 
     const spawn = resolveFinal25DSpawn(data, grid)
-    expect(spawn.x).toBeCloseTo(399.2, 1)
-    expect(spawn.y).toBeCloseTo(1318.8, 1)
+    expect(spawn.x).toBeCloseTo(99.0, 1)
+    expect(spawn.y).toBeCloseTo(400.9, 1)
     expect(spawn.status).toBe('provisional')
     expect(spawn.sourceId).toBe('phase6b-wn003')
     expect(spawn.label).toContain('南門')
@@ -845,14 +845,14 @@ describe('Final25D direction and outdoor movement', () => {
     const spawnState = createFinal25DPlayerState(data, grid)
     let state = spawnState
     for (let i = 0; i < 30; i += 1) {
-      state = stepFinal25DPlayer(state, { dx: 1, dy: 0 }, 1 / 60, grid)
+      state = stepFinal25DPlayer(state, { dx: -1, dy: 0 }, 1 / 60, grid)
       expect(grid.isWalkableAt(state.x, state.y)).toBe(true)
     }
-    expect(state.x).toBeGreaterThan(spawnState.x)
+    expect(state.x).toBeLessThan(spawnState.x)
     expect(state.moving).toBe(false)
-    // The spawn road run is narrow; the player stays at its edge rather than entering green/off-road.
-    expect(state.x).toBeLessThan(spawnState.x + grid.cell * 4)
-    expect(grid.isWalkableAt(state.x + grid.cell, state.y)).toBe(false)
+    // The narrow side of the spawn road ends before leaving the mapped walkable area.
+    expect(state.x).toBeGreaterThan(spawnState.x - grid.cell * 4)
+    expect(grid.isWalkableAt(state.x - grid.cell, state.y)).toBe(false)
 
     const rightmost = findExtremeStandable(grid, 'x', 1)
     expect(rightmost).not.toBeNull()
@@ -952,15 +952,15 @@ describe('Final25D corner assist', () => {
     expect(assisted.moving).toBe(true)
   })
 
-  it('holds Up from spawn much further with cornerAssist while staying walkable and outside blockers', () => {
+  it('holds Right along the open road from spawn with cornerAssist while staying walkable and outside blockers', () => {
     const enhanced = createFinal25DEnhancedWalkGrid(data)
     const spawnState = createFinal25DPlayerState(data, enhanced)
-    const holdUp = (assist: boolean): Final25DPlayerState => {
+    const holdDirection = (assist: boolean): Final25DPlayerState => {
       let s = spawnState
       for (let i = 0; i < 60; i += 1) {
         s = stepFinal25DPlayer(
           s,
-          { dx: 0, dy: -1 },
+          { dx: 1, dy: 0 },
           1 / 60,
           enhanced,
           FINAL25D_PLAYER_SPEED,
@@ -973,13 +973,12 @@ describe('Final25D corner assist', () => {
       }
       return s
     }
-    const noAssist = holdUp(false)
-    const withAssist = holdUp(true)
+    const noAssist = holdDirection(false)
+    const withAssist = holdDirection(true)
     const plainDistance = Math.hypot(noAssist.x - spawnState.x, noAssist.y - spawnState.y)
     const assistedDistance = Math.hypot(withAssist.x - spawnState.x, withAssist.y - spawnState.y)
     expect(assistedDistance).toBeGreaterThan(100)
-    // On the real spawn-Up path the assisted result must never be worse than plain movement.
-    // (The straight segment can already end at a corner with no lateral opening.)
+    // On an open spawn road the assisted result must never be worse than plain movement.
     expect(assistedDistance).toBeGreaterThanOrEqual(plainDistance - 1e-9)
   })
 

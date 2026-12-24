@@ -2156,7 +2156,7 @@ describe('Task 3 Final25D controller player integration', () => {
     const grid = createFinal25DEnhancedWalkGrid(data)
     const spawnState = createFinal25DPlayerState(data, grid)
     const mask = computeFinal25DReachableMask(grid, spawnState)
-    const isolatedExit = { x: 342, y: 1042 }
+    const isolatedExit = { x: 66, y: 66 }
     expect(grid.isWalkableAt(isolatedExit.x, isolatedExit.y)).toBe(true)
     expect(isFinal25DPointReachable(mask, grid, isolatedExit)).toBe(false)
     const indoor: Final25DIndoorInit = {
@@ -2641,7 +2641,7 @@ describe('Task 3 Final25D controller player integration', () => {
     const mask = computeFinal25DReachableMask(grid, spawnState)
     const ec011 = FINAL25D_ENTRANCES.entrances.find((e) => e.id === 'EC011')!
     expect(ec011).toBeDefined()
-    const safePoint = { x: 346, y: 1006 }
+    const safePoint = { x: 386, y: 266 }
     expect(isFinal25DPointReachable(mask, grid, safePoint)).toBe(true)
     expect(Math.hypot(safePoint.x - ec011.x, safePoint.y - ec011.y)).toBeLessThanOrEqual(32)
 

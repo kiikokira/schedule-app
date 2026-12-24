@@ -144,7 +144,7 @@ export const PHASE2E_VERIFIED_BUILDING_FACILITIES: Readonly<Record<string, Offic
   B080: 'nursing',
 }
 
-export const FINAL25D_DATA_VERSION = 'phase3c-final-20261217'
+export const FINAL25D_DATA_VERSION = 'phase3c-final-20261224-official-orientation'
 
 type Rec = Record<string, unknown>
 
@@ -243,9 +243,13 @@ export function validateFinal25DMapData(raw: unknown): Final25DMapData {
   const theta = num(params.theta_deg, 'meta.projection.params.theta_deg')
   const tilt = num(params.tilt, 'meta.projection.params.tilt')
   const scale = num(params.scale, 'meta.projection.params.scale')
-  if (theta !== -12) fail(`rotation が -12° ではありません (${theta})`)
+  if (theta !== -12) fail(`rotation theta が -12° ではありません (${theta})`)
   if (tilt !== 0.78) fail(`tilt が 0.78 ではありません (${tilt})`)
   if (scale !== 2) fail(`scale が 2.0 ではありません (${scale})`)
+  const screenRotation = num(params.rotation_deg, 'meta.projection.params.rotation_deg')
+  if (Math.abs(screenRotation - 74.7565535803123) > 1e-6) {
+    fail(`画面回転が公式構内図の標準向きではありません (${screenRotation})`)
+  }
   const origin = rec(params.origin, 'meta.projection.params.origin')
   num(origin.ox, 'meta.projection.params.origin.ox')
   num(origin.oy, 'meta.projection.params.origin.oy')

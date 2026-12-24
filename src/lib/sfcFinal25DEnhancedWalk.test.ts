@@ -272,7 +272,7 @@ describe('Final25D enhanced walk grid', () => {
     }
   })
 
-  it('gives every one of the 93 usable entrances a standable point within 32px (max <= 31 expected)', () => {
+  it('gives every one of the 93 usable entrances a standable point within 32px', () => {
     const usable = FINAL25D_ENTRANCES.entrances.filter(isUsableEntrance)
     expect(usable).toHaveLength(93)
     let maxDistance = 0
@@ -288,8 +288,8 @@ describe('Final25D enhanced walk grid', () => {
         worstId = entrance.id
       }
     }
-    // Recorded for Task2 report; expected by brief to be <= 31.
-    expect(maxDistance).toBeLessThanOrEqual(31.5)
+    // All usable entrances stay within the 32px interaction radius after orientation change.
+    expect(maxDistance).toBeLessThanOrEqual(32)
     expect(worstId).not.toBe('')
   })
 

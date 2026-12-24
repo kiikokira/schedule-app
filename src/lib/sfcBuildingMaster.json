@@ -4,7 +4,7 @@
     "version": "9.0",
     "generatedAt": "2026-12-23",
     "sourceMap": "public/maps/sfc-final-2.5d.json",
-    "sourceMapSha256": "de95903acbe8eadce97765b793f6b0530d2a24765a563ceadad5413b7ce4fb26",
+    "sourceMapSha256": "645f156b2a3dd76b5dff49a26107b6487f992862a4d1d409fb3b713b7d4cee4c",
     "productionMapModified": false,
     "officialSources": [
       {
@@ -1313,8 +1313,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 211.2,
-        "y": 998.1,
+        "x": 345.5,
+        "y": 124.9,
         "text": "第3体育館"
       },
       "panelEnabled": true,
@@ -1540,8 +1540,8 @@
       },
       "labelData": {
         "text": "第3体育館",
-        "x": 211.2,
-        "y": 998.1,
+        "x": 345.5,
+        "y": 124.9,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -1691,8 +1691,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 210,
-        "y": 1093.2,
+        "x": 253.5,
+        "y": 148.7,
         "text": "西校舎"
       },
       "panelEnabled": true,
@@ -1907,8 +1907,8 @@
       },
       "labelData": {
         "text": "西校舎",
-        "x": 210,
-        "y": 1093.2,
+        "x": 253.5,
+        "y": 148.7,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -2071,8 +2071,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 276.8,
-        "y": 985.6,
+        "x": 374.8,
+        "y": 184.9,
         "text": "本館（北側付属部）"
       },
       "panelEnabled": true,
@@ -2257,8 +2257,8 @@
       },
       "labelData": {
         "text": "本館（北側付属部）",
-        "x": 276.8,
-        "y": 985.6,
+        "x": 374.8,
+        "y": 184.9,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -2404,8 +2404,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 341.9,
-        "y": 789.6,
+        "x": 581,
+        "y": 196.2,
         "text": "Δ館付属棟（西側）"
       },
       "panelEnabled": true,
@@ -2520,8 +2520,8 @@
       },
       "labelData": {
         "text": "Δ館付属棟（西側）",
-        "x": 341.9,
-        "y": 789.6,
+        "x": 581,
+        "y": 196.2,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -2662,8 +2662,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 250.1,
-        "y": 1162.4,
+        "x": 197.2,
+        "y": 205.6,
         "text": "更衣室棟"
       },
       "panelEnabled": true,
@@ -2846,8 +2846,8 @@
       },
       "labelData": {
         "text": "更衣室棟",
-        "x": 250.1,
-        "y": 1162.4,
+        "x": 197.2,
+        "y": 205.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -2985,8 +2985,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 373,
-        "y": 716.5,
+        "x": 659.8,
+        "y": 207,
         "text": "Δ館付属構造（中央）"
       },
       "panelEnabled": true,
@@ -3093,8 +3093,8 @@
       },
       "labelData": {
         "text": "Δ館付属構造（中央）",
-        "x": 373,
-        "y": 716.5,
+        "x": 659.8,
+        "y": 207,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -3271,8 +3271,8 @@
         "公式キャンパスマップの現行表記は「Ψ（サイ）館（クラブハウス棟）」、本マスターの表示名はPhase 8継続の「Ψ棟」。"
       ],
       "label": {
-        "x": 430.9,
-        "y": 467.9,
+        "x": 914.8,
+        "y": 197.5,
         "text": "Ψ棟"
       },
       "panelEnabled": true,
@@ -3460,8 +3460,8 @@
       },
       "labelData": {
         "text": "Ψ棟",
-        "x": 430.9,
-        "y": 467.9,
+        "x": 914.8,
+        "y": 197.5,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -3651,8 +3651,8 @@
         "Phase 2-Eでは番号マーカーが建物フィル外だったためprovisionalだったが、公式バリアフリーマップp2拡大図・2026 SFC GUIDEとの形状照合でB008/B009がΔ館を構成すると確認。"
       ],
       "label": {
-        "x": 364.8,
-        "y": 755.7,
+        "x": 619.8,
+        "y": 209.4,
         "text": "Δ館（西棟）"
       },
       "panelEnabled": true,
@@ -3891,8 +3891,8 @@
       },
       "labelData": {
         "text": "Δ館（西棟）",
-        "x": 364.8,
-        "y": 755.7,
+        "x": 619.8,
+        "y": 209.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -4073,8 +4073,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 392.3,
-        "y": 685.5,
+        "x": 694.7,
+        "y": 217.4,
         "text": "Δ館（東棟）"
       },
       "panelEnabled": true,
@@ -4284,8 +4284,8 @@
       },
       "labelData": {
         "text": "Δ館（東棟）",
-        "x": 392.3,
-        "y": 685.5,
+        "x": 694.7,
+        "y": 217.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -4428,8 +4428,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 361.8,
-        "y": 801.2,
+        "x": 575.1,
+        "y": 218.4,
         "text": "Δ館付属棟（南西）"
       },
       "panelEnabled": true,
@@ -4537,8 +4537,8 @@
       },
       "labelData": {
         "text": "Δ館付属棟（南西）",
-        "x": 361.8,
-        "y": 801.2,
+        "x": 575.1,
+        "y": 218.4,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -4703,8 +4703,8 @@
         "公式バリアフリーマップp3では第1・2体育館と本館が同一の橙色形状に描かれるため、1つの建物ポリゴンB011として扱う。"
       ],
       "label": {
-        "x": 298.3,
-        "y": 1024,
+        "x": 343.4,
+        "y": 215.7,
         "text": "第1・2体育館・本館"
       },
       "panelEnabled": true,
@@ -4959,8 +4959,8 @@
       },
       "labelData": {
         "text": "第1・2体育館・本館",
-        "x": 298.3,
-        "y": 1024,
+        "x": 343.4,
+        "y": 215.7,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -5102,8 +5102,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 305.4,
-        "y": 1098.7,
+        "x": 273.2,
+        "y": 242.2,
         "text": "渡り廊下（共用棟・本館間）"
       },
       "panelEnabled": true,
@@ -5271,8 +5271,8 @@
       },
       "labelData": {
         "text": "渡り廊下（共用棟・本館間）",
-        "x": 305.4,
-        "y": 1098.7,
+        "x": 273.2,
+        "y": 242.2,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -5500,8 +5500,8 @@
         "現行公式ページ表記「τ（タウ）館（大学院棟）」と本マスターの表示名「τ館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 432.2,
-        "y": 601.9,
+        "x": 785.9,
+        "y": 234,
         "text": "τ館"
       },
       "panelEnabled": true,
@@ -5923,8 +5923,8 @@
       },
       "labelData": {
         "text": "τ館",
-        "x": 432.2,
-        "y": 601.9,
+        "x": 785.9,
+        "y": 234,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -6065,8 +6065,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 308.8,
-        "y": 1208.4,
+        "x": 168.3,
+        "y": 274.4,
         "text": "南校舎"
       },
       "panelEnabled": true,
@@ -6269,8 +6269,8 @@
       },
       "labelData": {
         "text": "南校舎",
-        "x": 308.8,
-        "y": 1208.4,
+        "x": 168.3,
+        "y": 274.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -6425,8 +6425,8 @@
         "2023バリアフリーマップ「共用教室棟」、現行学校サイト「共用棟」の表記差をaliasesに記録。"
       ],
       "label": {
-        "x": 336.6,
-        "y": 1101.6,
+        "x": 278.6,
+        "y": 273.1,
         "text": "共用棟"
       },
       "panelEnabled": true,
@@ -6643,8 +6643,8 @@
       },
       "labelData": {
         "text": "共用棟",
-        "x": 336.6,
-        "y": 1101.6,
+        "x": 278.6,
+        "y": 273.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -6833,8 +6833,8 @@
         "Phase 2-Eでは番号マーカー15が建物フィル外だったためprovisionalだったが、公式p2拡大図・現行公式ページ・2026 GUIDEの照合でB016がΣ館（厚生棟）と確認。"
       ],
       "label": {
-        "x": 423.2,
-        "y": 895.1,
+        "x": 500.6,
+        "y": 302.4,
         "text": "Σ館（厚生棟）"
       },
       "panelEnabled": true,
@@ -7110,8 +7110,8 @@
       },
       "labelData": {
         "text": "Σ館（厚生棟）",
-        "x": 423.2,
-        "y": 895.1,
+        "x": 500.6,
+        "y": 302.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -7288,8 +7288,8 @@
         "現行公式ページ表記「Φ（フィー）館（クラブハウス棟）」と本マスターの表示名「Φ棟」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 518.7,
-        "y": 498.2,
+        "x": 908.7,
+        "y": 290.2,
         "text": "Φ棟"
       },
       "panelEnabled": true,
@@ -7477,8 +7477,8 @@
       },
       "labelData": {
         "text": "Φ棟",
-        "x": 518.7,
-        "y": 498.2,
+        "x": 908.7,
+        "y": 290.2,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -7634,8 +7634,8 @@
         "2023バリアフリーマップ「普通教室棟」、現行学校サイト「教室棟」、2026 GUIDE「高等部教室棟」の表記差をaliasesに記録。"
       ],
       "label": {
-        "x": 375.6,
-        "y": 1120.8,
+        "x": 270.4,
+        "y": 315.8,
         "text": "教室棟（普通教室棟）"
       },
       "panelEnabled": true,
@@ -7853,8 +7853,8 @@
       },
       "labelData": {
         "text": "教室棟（普通教室棟）",
-        "x": 375.6,
-        "y": 1120.8,
+        "x": 270.4,
+        "y": 315.8,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -8018,8 +8018,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 464.1,
-        "y": 796.6,
+        "x": 606.4,
+        "y": 315.9,
         "text": "研究室・講義室棟（北西棟）"
       },
       "panelEnabled": true,
@@ -8140,8 +8140,8 @@
       },
       "labelData": {
         "text": "研究室・講義室棟（北西棟）",
-        "x": 464.1,
-        "y": 796.6,
+        "x": 606.4,
+        "y": 315.9,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -8271,8 +8271,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 364.2,
-        "y": 1164.3,
+        "x": 225.4,
+        "y": 316.2,
         "text": "接続通路（教室棟西1）"
       },
       "panelEnabled": true,
@@ -8435,8 +8435,8 @@
       },
       "labelData": {
         "text": "接続通路（教室棟西1）",
-        "x": 364.2,
-        "y": 1164.3,
+        "x": 225.4,
+        "y": 316.2,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -8566,8 +8566,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 364.5,
-        "y": 1170.6,
+        "x": 219.4,
+        "y": 318.2,
         "text": "接続通路（教室棟西2）"
       },
       "panelEnabled": true,
@@ -8730,8 +8730,8 @@
       },
       "labelData": {
         "text": "接続通路（教室棟西2）",
-        "x": 364.5,
-        "y": 1170.6,
+        "x": 219.4,
+        "y": 318.2,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -8861,8 +8861,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 384.5,
-        "y": 1099.9,
+        "x": 292.9,
+        "y": 318.9,
         "text": "渡り廊下（教室棟中央）"
       },
       "panelEnabled": true,
@@ -9027,8 +9027,8 @@
       },
       "labelData": {
         "text": "渡り廊下（教室棟中央）",
-        "x": 384.5,
-        "y": 1099.9,
+        "x": 292.9,
+        "y": 318.9,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -9165,8 +9165,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 407.6,
-        "y": 1038.9,
+        "x": 357.8,
+        "y": 325.1,
         "text": "渡り廊下（教室棟・本館間）"
       },
       "panelEnabled": true,
@@ -9333,8 +9333,8 @@
       },
       "labelData": {
         "text": "渡り廊下（教室棟・本館間）",
-        "x": 407.6,
-        "y": 1038.9,
+        "x": 357.8,
+        "y": 325.1,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -9486,8 +9486,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 513.4,
-        "y": 708.3,
+        "x": 704.6,
+        "y": 340.3,
         "text": "研究室・講義室棟（北東棟・上層区画）"
       },
       "panelEnabled": true,
@@ -9597,8 +9597,8 @@
       },
       "labelData": {
         "text": "研究室・講義室棟（北東棟・上層区画）",
-        "x": 513.4,
-        "y": 708.3,
+        "x": 704.6,
+        "y": 340.3,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -9761,8 +9761,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 521.1,
-        "y": 696.9,
+        "x": 717.6,
+        "y": 344.7,
         "text": "研究室・講義室棟（北東棟）"
       },
       "panelEnabled": true,
@@ -9883,8 +9883,8 @@
       },
       "labelData": {
         "text": "研究室・講義室棟（北東棟）",
-        "x": 521.1,
-        "y": 696.9,
+        "x": 717.6,
+        "y": 344.7,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -10031,8 +10031,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 424.5,
-        "y": 1059.9,
+        "x": 342,
+        "y": 346.9,
         "text": "教室棟（東側区画）"
       },
       "panelEnabled": true,
@@ -10207,8 +10207,8 @@
       },
       "labelData": {
         "text": "教室棟（東側区画）",
-        "x": 424.5,
-        "y": 1059.9,
+        "x": 342,
+        "y": 346.9,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -10366,8 +10366,8 @@
         "元JSONは facilityStatus=verified, facilityId=mu だが、Phase 2-E/8で建物単位の一次確認は未確定（候補・重複のみ）。公式名称ラベル・情報パネル対象外。元JSONは変更しない。"
       ],
       "label": {
-        "x": 491.1,
-        "y": 821.6,
+        "x": 589.4,
+        "y": 348.6,
         "text": "渡り廊下（κ館・北西棟間）"
       },
       "panelEnabled": true,
@@ -10482,8 +10482,8 @@
       },
       "labelData": {
         "text": "渡り廊下（κ館・北西棟間）",
-        "x": 491.1,
-        "y": 821.6,
+        "x": 589.4,
+        "y": 348.6,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -10641,8 +10641,8 @@
         "元JSONは facilityStatus=verified, facilityId=mu だが、Phase 2-E/8で建物単位の一次確認は未確定（候補・重複のみ）。公式名称ラベル・情報パネル対象外。元JSONは変更しない。"
       ],
       "label": {
-        "x": 510.3,
-        "y": 787.9,
+        "x": 627,
+        "y": 358.2,
         "text": "渡り廊下（ε館・北西棟間）"
       },
       "panelEnabled": true,
@@ -10757,8 +10757,8 @@
       },
       "labelData": {
         "text": "渡り廊下（ε館・北西棟間）",
-        "x": 510.3,
-        "y": 787.9,
+        "x": 627,
+        "y": 358.2,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -10883,8 +10883,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 379.3,
-        "y": 1291,
+        "x": 107.1,
+        "y": 364.1,
         "text": "南守衛所"
       },
       "panelEnabled": true,
@@ -10987,8 +10987,8 @@
       },
       "labelData": {
         "text": "南守衛所",
-        "x": 379.3,
-        "y": 1291,
+        "x": 107.1,
+        "y": 364.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -11195,8 +11195,8 @@
         "現行公式ページ表記「κ（カッパ）館」と本マスターの表示名「κ館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 508.5,
-        "y": 836.8,
+        "x": 579.3,
+        "y": 369.3,
         "text": "κ館"
       },
       "panelEnabled": true,
@@ -11512,8 +11512,8 @@
       },
       "labelData": {
         "text": "κ館",
-        "x": 508.5,
-        "y": 836.8,
+        "x": 579.3,
+        "y": 369.3,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -11676,8 +11676,8 @@
         "元JSONは facilityStatus=verified, facilityId=mu だが、Phase 2-E/8で建物単位の一次確認は未確定（候補・重複のみ）。公式名称ラベル・情報パネル対象外。元JSONは変更しない。"
       ],
       "label": {
-        "x": 545.8,
-        "y": 725.8,
+        "x": 696.2,
+        "y": 376.1,
         "text": "渡り廊下（ι館・北東棟間）"
       },
       "panelEnabled": true,
@@ -11793,8 +11793,8 @@
       },
       "labelData": {
         "text": "渡り廊下（ι館・北東棟間）",
-        "x": 545.8,
-        "y": 725.8,
+        "x": 696.2,
+        "y": 376.1,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -11950,8 +11950,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 565.2,
-        "y": 692.1,
+        "x": 733.8,
+        "y": 386,
         "text": "渡り廊下（ο館・北東棟間）"
       },
       "panelEnabled": true,
@@ -12066,8 +12066,8 @@
       },
       "labelData": {
         "text": "渡り廊下（ο館・北東棟間）",
-        "x": 565.2,
-        "y": 692.1,
+        "x": 733.8,
+        "y": 386,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -12274,8 +12274,8 @@
         "現行公式ページ表記「ε（エプシロン）館」と本マスターの表示名「ε館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 536.1,
-        "y": 788.3,
+        "x": 633.4,
+        "y": 383.2,
         "text": "ε館"
       },
       "panelEnabled": true,
@@ -12628,8 +12628,8 @@
       },
       "labelData": {
         "text": "ε館",
-        "x": 536.1,
-        "y": 788.3,
+        "x": 633.4,
+        "y": 383.2,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -12836,8 +12836,8 @@
         "現行公式ページ表記「ι（イオタ）館」と本マスターの表示名「ι館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 561.2,
-        "y": 743.7,
+        "x": 683,
+        "y": 395.7,
         "text": "ι館"
       },
       "panelEnabled": true,
@@ -13173,8 +13173,8 @@
       },
       "labelData": {
         "text": "ι館",
-        "x": 561.2,
-        "y": 743.7,
+        "x": 683,
+        "y": 395.7,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -13332,8 +13332,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 599.8,
-        "y": 631,
+        "x": 801.9,
+        "y": 403.3,
         "text": "研究室・講義室棟（λ館北側棟）"
       },
       "panelEnabled": true,
@@ -13453,8 +13453,8 @@
       },
       "labelData": {
         "text": "研究室・講義室棟（λ館北側棟）",
-        "x": 599.8,
-        "y": 631,
+        "x": 801.9,
+        "y": 403.3,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -13671,8 +13671,8 @@
         "現行公式ページ表記「ο（オミクロン）館」と本マスターの表示名「ο館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 590.3,
-        "y": 693,
+        "x": 739.6,
+        "y": 410.4,
         "text": "ο館"
       },
       "panelEnabled": true,
@@ -14035,8 +14035,8 @@
       },
       "labelData": {
         "text": "ο館",
-        "x": 590.3,
-        "y": 693,
+        "x": 739.6,
+        "y": 410.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -14187,8 +14187,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 624.2,
-        "y": 647.8,
+        "x": 792.1,
+        "y": 431.3,
         "text": "渡り廊下（λ館・北側棟間）"
       },
       "panelEnabled": true,
@@ -14302,8 +14302,8 @@
       },
       "labelData": {
         "text": "渡り廊下（λ館・北側棟間）",
-        "x": 624.2,
-        "y": 647.8,
+        "x": 792.1,
+        "y": 431.3,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -14429,8 +14429,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 522.3,
-        "y": 1050.1,
+        "x": 377.1,
+        "y": 438.7,
         "text": "グラウンド洗面所"
       },
       "panelEnabled": true,
@@ -14539,8 +14539,8 @@
       },
       "labelData": {
         "text": "グラウンド洗面所",
-        "x": 522.3,
-        "y": 1050.1,
+        "x": 377.1,
+        "y": 438.7,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -14742,8 +14742,8 @@
         "現行公式ページ表記「Γ（ガンマ）館（体育館）」と本マスターの表示名「Γ館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 695.5,
-        "y": 480.4,
+        "x": 972.3,
+        "y": 456.1,
         "text": "Γ館"
       },
       "panelEnabled": true,
@@ -15138,8 +15138,8 @@
       },
       "labelData": {
         "text": "Γ館",
-        "x": 695.5,
-        "y": 480.4,
+        "x": 972.3,
+        "y": 456.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -15354,8 +15354,8 @@
         "現行公式ページ表記「λ（ラムダ）館」と本マスターの表示名「λ館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 638.1,
-        "y": 657.8,
+        "x": 786.1,
+        "y": 447.3,
         "text": "λ館"
       },
       "panelEnabled": true,
@@ -15702,8 +15702,8 @@
       },
       "labelData": {
         "text": "λ館",
-        "x": 638.1,
-        "y": 657.8,
+        "x": 786.1,
+        "y": 447.3,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -15968,8 +15968,8 @@
         "Μ館は建物形状上B041（西側）とB042（東側）の2ポリゴンに分かれるが、公式には1つのΜ館（メディアセンター）として案内される。"
       ],
       "label": {
-        "x": 636.3,
-        "y": 808.7,
+        "x": 640,
+        "y": 485.3,
         "text": "Μ館"
       },
       "panelEnabled": true,
@@ -16542,8 +16542,8 @@
       },
       "labelData": {
         "text": "Μ館",
-        "x": 636.3,
-        "y": 808.7,
+        "x": 640,
+        "y": 485.3,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -16743,8 +16743,8 @@
         "建物形状上はB041/B042に分割されるため、B042は「Μ館（メディアセンター・東側）」と位置を付して表示する。"
       ],
       "label": {
-        "x": 687.6,
-        "y": 734,
+        "x": 725.6,
+        "y": 515.1,
         "text": "Μ館（メディアセンター・東側）"
       },
       "panelEnabled": true,
@@ -17198,8 +17198,8 @@
       },
       "labelData": {
         "text": "Μ館（メディアセンター・東側）",
-        "x": 687.6,
-        "y": 734,
+        "x": 725.6,
+        "y": 515.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -17352,8 +17352,8 @@
         "Phase 2-E〜10では国際学生寮の単一候補とされていたが、公式バリアフリーマップの「グラウンド倉庫」ラベル・形状・位置に一致するため名称を訂正。国際学生寮はキャンパス北門外側に別途所在し本ポリゴンではない。"
       ],
       "label": {
-        "x": 600,
-        "y": 1056.5,
+        "x": 391.4,
+        "y": 515.4,
         "text": "グラウンド倉庫"
       },
       "panelEnabled": true,
@@ -17562,8 +17562,8 @@
       },
       "labelData": {
         "text": "グラウンド倉庫",
-        "x": 600,
-        "y": 1056.5,
+        "x": 391.4,
+        "y": 515.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -17744,8 +17744,8 @@
         "Phase 2-Eでは番号マーカー16が候補フィル外だったためprovisionalだったが、p2拡大図でB044への一致を確認。"
       ],
       "label": {
-        "x": 656.6,
-        "y": 869.8,
+        "x": 586.4,
+        "y": 520.9,
         "text": "学生ラウンジ"
       },
       "panelEnabled": true,
@@ -17987,8 +17987,8 @@
       },
       "labelData": {
         "text": "学生ラウンジ",
-        "x": 656.6,
-        "y": 869.8,
+        "x": 586.4,
+        "y": 520.9,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -18177,8 +18177,8 @@
         "現行公式ページ表記「Θ（シータ）館」と本マスターの表示名「Θ館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 697.8,
-        "y": 682.8,
+        "x": 777.7,
+        "y": 511.5,
         "text": "Θ館"
       },
       "panelEnabled": true,
@@ -18411,8 +18411,8 @@
       },
       "labelData": {
         "text": "Θ館",
-        "x": 697.8,
-        "y": 682.8,
+        "x": 777.7,
+        "y": 511.5,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -18539,8 +18539,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 736.4,
-        "y": 790.4,
+        "x": 684,
+        "y": 577,
         "text": "α館西側 点状マーカー1"
       },
       "panelEnabled": true,
@@ -18646,8 +18646,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー1",
-        "x": 736.4,
-        "y": 790.4,
+        "x": 684,
+        "y": 577,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -18809,8 +18809,8 @@
         "元JSONは facilityStatus=verified, facilityId=gamma だが、Phase 2-E/8で建物単位の一次確認は未確定（候補・重複のみ）。公式名称ラベル・情報パネル対象外。元JSONは変更しない。"
       ],
       "label": {
-        "x": 811,
-        "y": 519.7,
+        "x": 964.8,
+        "y": 577.8,
         "text": "ローズマリー・ハウス"
       },
       "panelEnabled": true,
@@ -19051,8 +19051,8 @@
       },
       "labelData": {
         "text": "ローズマリー・ハウス",
-        "x": 811,
-        "y": 519.7,
+        "x": 964.8,
+        "y": 577.8,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -19294,8 +19294,8 @@
         "現行公式ページ表記「Ω（オメガ）館」と本マスターの表示名「Ω館」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 712.4,
-        "y": 877,
+        "x": 594.1,
+        "y": 576.6,
         "text": "Ω館"
       },
       "panelEnabled": true,
@@ -19819,8 +19819,8 @@
       },
       "labelData": {
         "text": "Ω館",
-        "x": 712.4,
-        "y": 877,
+        "x": 594.1,
+        "y": 576.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -19989,8 +19989,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 796.6,
-        "y": 576.5,
+        "x": 906.2,
+        "y": 578.9,
         "text": "ソルト・ハウス"
       },
       "panelEnabled": true,
@@ -20316,8 +20316,8 @@
       },
       "labelData": {
         "text": "ソルト・ハウス",
-        "x": 796.6,
-        "y": 576.5,
+        "x": 906.2,
+        "y": 578.9,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -20444,8 +20444,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 742.8,
-        "y": 792.6,
+        "x": 683.6,
+        "y": 583.8,
         "text": "α館西側 点状マーカー2"
       },
       "panelEnabled": true,
@@ -20551,8 +20551,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー2",
-        "x": 742.8,
-        "y": 792.6,
+        "x": 683.6,
+        "y": 583.8,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -20694,8 +20694,8 @@
         "元JSONは facilityStatus=verified, facilityId=gamma だが、Phase 2-E/8で建物単位の一次確認は未確定（候補・重複のみ）。公式名称ラベル・情報パネル対象外。元JSONは変更しない。"
       ],
       "label": {
-        "x": 825.3,
-        "y": 492.8,
+        "x": 994.5,
+        "y": 584.5,
         "text": "渡り廊下（ローズマリー・バジル間）"
       },
       "panelEnabled": true,
@@ -20810,8 +20810,8 @@
       },
       "labelData": {
         "text": "渡り廊下（ローズマリー・バジル間）",
-        "x": 825.3,
-        "y": 492.8,
+        "x": 994.5,
+        "y": 584.5,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -20973,8 +20973,8 @@
         "元JSONは facilityStatus=verified, facilityId=gamma だが、Phase 2-E/8で建物単位の一次確認は未確定（候補・重複のみ）。公式名称ラベル・情報パネル対象外。元JSONは変更しない。"
       ],
       "label": {
-        "x": 836.9,
-        "y": 464.7,
+        "x": 1024.7,
+        "y": 588.3,
         "text": "バジル・ハウス"
       },
       "panelEnabled": true,
@@ -21217,8 +21217,8 @@
       },
       "labelData": {
         "text": "バジル・ハウス",
-        "x": 836.9,
-        "y": 464.7,
+        "x": 1024.7,
+        "y": 588.3,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -21344,8 +21344,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 749.1,
-        "y": 794.8,
+        "x": 683.1,
+        "y": 590.4,
         "text": "α館西側 点状マーカー3"
       },
       "panelEnabled": true,
@@ -21450,8 +21450,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー3",
-        "x": 749.1,
-        "y": 794.8,
+        "x": 683.1,
+        "y": 590.4,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -21588,8 +21588,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 811.1,
-        "y": 569,
+        "x": 917.3,
+        "y": 590.9,
         "text": "渡り廊下（ソルト・ハウス接続）"
       },
       "panelEnabled": true,
@@ -21702,8 +21702,8 @@
       },
       "labelData": {
         "text": "渡り廊下（ソルト・ハウス接続）",
-        "x": 811.1,
-        "y": 569,
+        "x": 917.3,
+        "y": 590.9,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -21829,8 +21829,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 755.4,
-        "y": 797,
+        "x": 682.6,
+        "y": 597.1,
         "text": "α館西側 点状マーカー4"
       },
       "panelEnabled": true,
@@ -21935,8 +21935,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー4",
-        "x": 755.4,
-        "y": 797,
+        "x": 682.6,
+        "y": 597.1,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -22062,8 +22062,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 761.8,
-        "y": 799.2,
+        "x": 682.2,
+        "y": 603.8,
         "text": "α館西側 点状マーカー5"
       },
       "panelEnabled": true,
@@ -22167,8 +22167,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー5",
-        "x": 761.8,
-        "y": 799.2,
+        "x": 682.2,
+        "y": 603.8,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -22376,8 +22376,8 @@
         "現行公式ページ表記「Α（アルファ）館（本館）」と本マスターの表示名「α館（本館）」に表記差（aliasesに記録）。"
       ],
       "label": {
-        "x": 773.8,
-        "y": 784.2,
+        "x": 699.8,
+        "y": 611.5,
         "text": "α館（本館）"
       },
       "panelEnabled": true,
@@ -22693,8 +22693,8 @@
       },
       "labelData": {
         "text": "α館（本館）",
-        "x": 773.8,
-        "y": 784.2,
+        "x": 699.8,
+        "y": 611.5,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -22820,8 +22820,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 768.1,
-        "y": 801.4,
+        "x": 681.7,
+        "y": 610.5,
         "text": "α館西側 点状マーカー6"
       },
       "panelEnabled": true,
@@ -22925,8 +22925,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー6",
-        "x": 768.1,
-        "y": 801.4,
+        "x": 681.7,
+        "y": 610.5,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -23080,8 +23080,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 685.5,
-        "y": 1103.1,
+        "x": 368.9,
+        "y": 610.1,
         "text": "湘誠弓道場"
       },
       "panelEnabled": true,
@@ -23254,8 +23254,8 @@
       },
       "labelData": {
         "text": "湘誠弓道場",
-        "x": 685.5,
-        "y": 1103.1,
+        "x": 368.9,
+        "y": 610.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -23381,8 +23381,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 774.4,
-        "y": 803.6,
+        "x": 681.3,
+        "y": 617.2,
         "text": "α館西側 点状マーカー7"
       },
       "panelEnabled": true,
@@ -23486,8 +23486,8 @@
       },
       "labelData": {
         "text": "α館西側 点状マーカー7",
-        "x": 774.4,
-        "y": 803.6,
+        "x": 681.3,
+        "y": 617.2,
         "kind": "non-building",
         "isFormalName": false,
         "unique": true
@@ -23647,8 +23647,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 863.6,
-        "y": 551.9,
+        "x": 947.6,
+        "y": 637,
         "text": "パプリカ・ハウス"
       },
       "panelEnabled": true,
@@ -23889,8 +23889,8 @@
       },
       "labelData": {
         "text": "パプリカ・ハウス",
-        "x": 863.6,
-        "y": 551.9,
+        "x": 947.6,
+        "y": 637,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -24030,8 +24030,8 @@
       "confirmationDate": null,
       "mismatches": [],
       "label": {
-        "x": 881.7,
-        "y": 525.7,
+        "x": 977.6,
+        "y": 647.6,
         "text": "渡り廊下（パプリカ・ターメリック間）"
       },
       "panelEnabled": true,
@@ -24146,8 +24146,8 @@
       },
       "labelData": {
         "text": "渡り廊下（パプリカ・ターメリック間）",
-        "x": 881.7,
-        "y": 525.7,
+        "x": 977.6,
+        "y": 647.6,
         "kind": "positional",
         "isFormalName": false,
         "unique": true
@@ -24307,8 +24307,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 901.3,
-        "y": 501.3,
+        "x": 1006.3,
+        "y": 660.1,
         "text": "ターメリック・ハウス"
       },
       "panelEnabled": true,
@@ -24549,8 +24549,8 @@
       },
       "labelData": {
         "text": "ターメリック・ハウス",
-        "x": 901.3,
-        "y": 501.3,
+        "x": 1006.3,
+        "y": 660.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -24717,8 +24717,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 856.2,
-        "y": 985,
+        "x": 527.7,
+        "y": 743.8,
         "text": "NTTドコモハウス（ν棟B棟）"
       },
       "panelEnabled": true,
@@ -24961,8 +24961,8 @@
       },
       "labelData": {
         "text": "NTTドコモハウス（ν棟B棟）",
-        "x": 856.2,
-        "y": 985,
+        "x": 527.7,
+        "y": 743.8,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -25117,8 +25117,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 850.5,
-        "y": 1019.9,
+        "x": 492.6,
+        "y": 747.4,
         "text": "IIJハウス（ν棟A棟）"
       },
       "panelEnabled": true,
@@ -25300,8 +25300,8 @@
       },
       "labelData": {
         "text": "IIJハウス（ν棟A棟）",
-        "x": 850.5,
-        "y": 1019.9,
+        "x": 492.6,
+        "y": 747.4,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -25476,8 +25476,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 835.7,
-        "y": 1091.6,
+        "x": 419.5,
+        "y": 752,
         "text": "Ζ館"
       },
       "panelEnabled": true,
@@ -25729,8 +25729,8 @@
       },
       "labelData": {
         "text": "Ζ館",
-        "x": 835.7,
-        "y": 1091.6,
+        "x": 419.5,
+        "y": 752,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -25897,8 +25897,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 979.4,
-        "y": 551.1,
+        "x": 978.8,
+        "y": 748.6,
         "text": "βスタジオ"
       },
       "panelEnabled": true,
@@ -26151,8 +26151,8 @@
       },
       "labelData": {
         "text": "βスタジオ",
-        "x": 979.4,
-        "y": 551.1,
+        "x": 978.8,
+        "y": 748.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -26319,8 +26319,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 889.7,
-        "y": 966.8,
+        "x": 554.1,
+        "y": 771.3,
         "text": "DNPハウス（ν棟C棟）"
       },
       "panelEnabled": true,
@@ -26563,8 +26563,8 @@
       },
       "labelData": {
         "text": "DNPハウス（ν棟C棟）",
-        "x": 889.7,
-        "y": 966.8,
+        "x": 554.1,
+        "y": 771.3,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -26722,8 +26722,8 @@
         "バリアフリーマップp1の文字抽出では「館内ハウス」と読める場合があるが、2026 SFC GUIDEの表記「舘内ハウス」を正式表記として採用。"
       ],
       "label": {
-        "x": 890.6,
-        "y": 1048.6,
+        "x": 475.4,
+        "y": 793.7,
         "text": "舘内ハウス（ν棟D棟）"
       },
       "panelEnabled": true,
@@ -26905,8 +26905,8 @@
       },
       "labelData": {
         "text": "舘内ハウス（ν棟D棟）",
-        "x": 890.6,
-        "y": 1048.6,
+        "x": 475.4,
+        "y": 793.7,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -27073,8 +27073,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1027.3,
-        "y": 574.7,
+        "x": 968.6,
+        "y": 801,
         "text": "βドーム"
       },
       "panelEnabled": true,
@@ -27327,8 +27327,8 @@
       },
       "labelData": {
         "text": "βドーム",
-        "x": 1027.3,
-        "y": 574.7,
+        "x": 968.6,
+        "y": 801,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -27509,8 +27509,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1044.8,
-        "y": 547.3,
+        "x": 999.6,
+        "y": 810.7,
         "text": "β1滞在棟1・DFF-W"
       },
       "panelEnabled": true,
@@ -27794,8 +27794,8 @@
       },
       "labelData": {
         "text": "β1滞在棟1・DFF-W",
-        "x": 1044.8,
-        "y": 547.3,
+        "x": 999.6,
+        "y": 810.7,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -27966,8 +27966,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1026.6,
-        "y": 606.4,
+        "x": 937.8,
+        "y": 808.6,
         "text": "β2滞在棟2・βキッチン"
       },
       "panelEnabled": true,
@@ -28223,8 +28223,8 @@
       },
       "labelData": {
         "text": "β2滞在棟2・βキッチン",
-        "x": 1026.6,
-        "y": 606.4,
+        "x": 937.8,
+        "y": 808.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -28379,8 +28379,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 942.3,
-        "y": 993.2,
+        "x": 542.5,
+        "y": 829,
         "text": "森アトリエ（ν棟E棟）"
       },
       "panelEnabled": true,
@@ -28562,8 +28562,8 @@
       },
       "labelData": {
         "text": "森アトリエ（ν棟E棟）",
-        "x": 942.3,
-        "y": 993.2,
+        "x": 542.5,
+        "y": 829,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -28730,8 +28730,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1096.8,
-        "y": 571.1,
+        "x": 990.3,
+        "y": 867.1,
         "text": "βパビリオン"
       },
       "panelEnabled": true,
@@ -28979,8 +28979,8 @@
       },
       "labelData": {
         "text": "βパビリオン",
-        "x": 1096.8,
-        "y": 571.1,
+        "x": 990.3,
+        "y": 867.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -29150,8 +29150,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1085,
-        "y": 616.5,
+        "x": 943.4,
+        "y": 867.6,
         "text": "β4滞在棟4"
       },
       "panelEnabled": true,
@@ -29405,8 +29405,8 @@
       },
       "labelData": {
         "text": "β4滞在棟4",
-        "x": 1085,
-        "y": 616.5,
+        "x": 943.4,
+        "y": 867.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -29591,8 +29591,8 @@
         "元JSONの建物状態は facilityStatus=provisional, facilityId=null だが、公式番号マーカーとPhase 2-E/8照合ではB076=seminar（セミナーゲストハウス）。元JSONは変更しない。"
       ],
       "label": {
-        "x": 998.8,
-        "y": 953.8,
+        "x": 595.3,
+        "y": 873.1,
         "text": "セミナーゲストハウス"
       },
       "panelEnabled": true,
@@ -29788,8 +29788,8 @@
       },
       "labelData": {
         "text": "セミナーゲストハウス",
-        "x": 998.8,
-        "y": 953.8,
+        "x": 595.3,
+        "y": 873.1,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -29958,8 +29958,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1137.2,
-        "y": 607.4,
+        "x": 965.9,
+        "y": 915.6,
         "text": "β3滞在棟3"
       },
       "panelEnabled": true,
@@ -30207,8 +30207,8 @@
       },
       "labelData": {
         "text": "β3滞在棟3",
-        "x": 1137.2,
-        "y": 607.4,
+        "x": 965.9,
+        "y": 915.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -30325,8 +30325,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1224.1,
-        "y": 705.3,
+        "x": 894.3,
+        "y": 1025.2,
         "text": "構内洗面所"
       },
       "panelEnabled": true,
@@ -30423,8 +30423,8 @@
       },
       "labelData": {
         "text": "構内洗面所",
-        "x": 1224.1,
-        "y": 705.3,
+        "x": 894.3,
+        "y": 1025.2,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -30541,8 +30541,8 @@
       "confirmationDate": "2026-12-21",
       "mismatches": [],
       "label": {
-        "x": 1248.1,
-        "y": 746,
+        "x": 861.4,
+        "y": 1059,
         "text": "北守衛所"
       },
       "panelEnabled": true,
@@ -30637,8 +30637,8 @@
       },
       "labelData": {
         "text": "北守衛所",
-        "x": 1248.1,
-        "y": 746,
+        "x": 861.4,
+        "y": 1059,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -30849,8 +30849,8 @@
         "現行公式キャンパスマップ表記「看護医療学部校舎」と本マスターの表示名「看護医療学部棟」（Phase 8継続）に表記差あり。aliasesに「看護医療学部校舎」「看護医療学部校舎本館」「在宅介護実習棟」を記録。"
       ],
       "label": {
-        "x": 1426.5,
-        "y": 146.8,
+        "x": 1486.4,
+        "y": 1073.6,
         "text": "看護医療学部棟"
       },
       "panelEnabled": true,
@@ -31130,8 +31130,8 @@
       },
       "labelData": {
         "text": "看護医療学部棟",
-        "x": 1426.5,
-        "y": 146.8,
+        "x": 1486.4,
+        "y": 1073.6,
         "kind": "official",
         "isFormalName": true,
         "unique": true
@@ -31166,8 +31166,8 @@
       "map2023MarkerNumber": 2,
       "label": {
         "text": "Ω館",
-        "x": 712.4,
-        "y": 877,
+        "x": 594.1,
+        "y": 576.6,
         "overview": true
       }
     },
@@ -31178,8 +31178,8 @@
       "map2023MarkerNumber": 3,
       "label": {
         "text": "Μ館",
-        "x": 636.3,
-        "y": 808.7,
+        "x": 640,
+        "y": 485.3,
         "overview": true
       }
     },
@@ -31190,8 +31190,8 @@
       "map2023MarkerNumber": 11,
       "label": {
         "text": "τ館",
-        "x": 432.2,
-        "y": 601.9,
+        "x": 785.9,
+        "y": 234,
         "overview": false
       }
     },
@@ -31202,8 +31202,8 @@
       "map2023MarkerNumber": 12,
       "label": {
         "text": "Ψ棟",
-        "x": 430.9,
-        "y": 467.9,
+        "x": 914.8,
+        "y": 197.5,
         "overview": false
       }
     },
@@ -31214,8 +31214,8 @@
       "map2023MarkerNumber": 13,
       "label": {
         "text": "Φ棟",
-        "x": 518.7,
-        "y": 498.2,
+        "x": 908.7,
+        "y": 290.2,
         "overview": false
       }
     },
@@ -31226,8 +31226,8 @@
       "map2023MarkerNumber": 14,
       "label": {
         "text": "Γ館",
-        "x": 695.5,
-        "y": 480.4,
+        "x": 972.3,
+        "y": 456.1,
         "overview": true
       }
     },
@@ -31238,8 +31238,8 @@
       "map2023MarkerNumber": 18,
       "label": {
         "text": "看護医療学部棟",
-        "x": 1426.5,
-        "y": 146.8,
+        "x": 1486.4,
+        "y": 1073.6,
         "overview": true
       }
     },
@@ -31250,8 +31250,8 @@
       "map2023MarkerNumber": 1,
       "label": {
         "text": "α館（本館）",
-        "x": 773.8,
-        "y": 784.2,
+        "x": 699.8,
+        "y": 611.5,
         "overview": true
       }
     },
@@ -31262,8 +31262,8 @@
       "map2023MarkerNumber": 4,
       "label": {
         "text": "κ館",
-        "x": 508.5,
-        "y": 836.8,
+        "x": 579.3,
+        "y": 369.3,
         "overview": false
       }
     },
@@ -31274,8 +31274,8 @@
       "map2023MarkerNumber": 5,
       "label": {
         "text": "ε館",
-        "x": 536.1,
-        "y": 788.3,
+        "x": 633.4,
+        "y": 383.2,
         "overview": false
       }
     },
@@ -31286,8 +31286,8 @@
       "map2023MarkerNumber": 6,
       "label": {
         "text": "ι館",
-        "x": 561.2,
-        "y": 743.7,
+        "x": 683,
+        "y": 395.7,
         "overview": false
       }
     },
@@ -31298,8 +31298,8 @@
       "map2023MarkerNumber": 7,
       "label": {
         "text": "ο館",
-        "x": 590.3,
-        "y": 693,
+        "x": 739.6,
+        "y": 410.4,
         "overview": false
       }
     },
@@ -31310,8 +31310,8 @@
       "map2023MarkerNumber": 8,
       "label": {
         "text": "λ館",
-        "x": 638.1,
-        "y": 657.8,
+        "x": 786.1,
+        "y": 447.3,
         "overview": false
       }
     },
@@ -31322,8 +31322,8 @@
       "map2023MarkerNumber": 9,
       "label": {
         "text": "Θ館",
-        "x": 697.8,
-        "y": 682.8,
+        "x": 777.7,
+        "y": 511.5,
         "overview": false
       }
     },
@@ -31334,8 +31334,8 @@
       "map2023MarkerNumber": 20,
       "label": {
         "text": "セミナーゲストハウス",
-        "x": 998.8,
-        "y": 953.8,
+        "x": 595.3,
+        "y": 873.1,
         "overview": true
       }
     }

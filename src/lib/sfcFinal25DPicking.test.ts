@@ -111,7 +111,7 @@ describe('tap picking (screen → camera → inverse 2.5D → roof footprint)', 
 
   it('does not select when tapping only a building side wall (outside roofs)', () => {
     const front = geometry.buildings[geometry.buildings.length - 1]
-    expect(front.building.bid).toBe('B029')
+    expect(front.building.bid).toBe('B079')
     const pt = findPointInside(
       front.wallPolygons,
       (p) => !pointInRings(p, front.roofPolygons),
@@ -135,7 +135,7 @@ describe('tap picking (screen → camera → inverse 2.5D → roof footprint)', 
 
   it('selects the frontmost building when two roofs overlap', () => {
     // 実データで屋根が重なる2棟（B052 が奥・B051 が手前）の重なり点
-    const overlap: Point = { x: 827.3, y: 499.55 }
+    const overlap: Point = { x: 1001.9, y: 600 }
     const back = geometry.byBid.get('B052')!
     const front = geometry.byBid.get('B051')!
     expect(pointInRings(overlap, back.roofPolygons)).toBe(true)

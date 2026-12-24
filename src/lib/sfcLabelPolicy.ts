@@ -94,9 +94,9 @@ const BETA_VILLAGE: Phase10AreaLabelDefinition = {
   marker2023: 23,
   memberCandidateBuildingIds: betaMembers,
   suppressedBuildingLabelIds: [],
-  anchor: { x: 945.9, y: 554.7 },
+  anchor: { x: 966.5, y: 717.2 },
   anchorBasis:
-    'Phase 2-E候補建物群の重心（候補建物12棟のラベル座標平均。約945.9/554.7）。確定したエリア境界ではなく、βヴィレッジ施設群の代表点。Phase 11では各棟の個別ラベルを維持し、候補ON時のエリア見出しとして重ねて表示する。',
+    'Phase 2-E候補建物群の重心（候補建物12棟のラベル座標平均。約966.5/717.2）。確定したエリア境界ではなく、βヴィレッジ施設群の代表点。Phase 11では各棟の個別ラベルを維持し、候補ON時のエリア見出しとして重ねて表示する。',
   evidence: [
     '公式キャンパスマップ施設一覧No.23「β（ベータ）ヴィレッジ（β1-4、βドーム、βパビリオン、βスタジオ、DFF-W）」',
     'βヴィレッジ公式サイトで7棟（β1・β2・β3・β4・βドーム・βスタジオ・βパビリオン、DFF-W併設）の構成を確認',
@@ -117,9 +117,9 @@ const JUNIOR_HIGH_SCHOOL: Phase10AreaLabelDefinition = {
   marker2023: 24,
   memberCandidateBuildingIds: juniorHighMembers,
   suppressedBuildingLabelIds: [],
-  anchor: { x: 285.9, y: 1088.1 },
+  anchor: { x: 278.3, y: 220.6 },
   anchorBasis:
-    'Phase 2-E候補建物群の重心（候補建物9棟のラベル座標平均。約285.9/1088.1）。確定したエリア境界ではなく、中等部・高等部施設群の代表点。Phase 11では各校舎・体育館の個別ラベルを維持し、候補ON時のエリア見出しとして重ねて表示する。',
+    'Phase 2-E候補建物群の重心（候補建物9棟のラベル座標平均。約278.3/220.6）。確定したエリア境界ではなく、中等部・高等部施設群の代表点。Phase 11では各校舎・体育館の個別ラベルを維持し、候補ON時のエリア見出しとして重ねて表示する。',
   evidence: [
     '公式キャンパスマップ施設一覧No.24「湘南藤沢中等部･高等部」および公式案内図682aの中等部・高等部記載',
     '中等部・高等部公式施設案内・2026 SFC GUIDEで本館、共用棟、南校舎、西校舎、教室棟、第1・2体育館、第3体育館、湘誠弓道場、更衣室棟等を確認',

@@ -25,7 +25,7 @@ describe('sfcFinal25DEntrances generated data', () => {
     const data = FINAL25D_ENTRANCES
     expect(data.meta.schemaVersion).toBe('1.0')
     expect(data.meta.phase).toBe('Phase 20')
-    expect(data.meta.canvas).toEqual({ w: 1626, h: 1462 })
+    expect(data.meta.canvas).toEqual({ w: 1655, h: 1408 })
     expect(data.meta.coordinateSystem).toBe('sfc-final-2.5d screen logical px')
     expect(data.buildings).toHaveLength(80)
     expect(data.entrances).toHaveLength(93)
@@ -83,9 +83,9 @@ describe('sfcFinal25DEntrances generated data', () => {
       expect(entrance.sourceImplementationReady).toBe(false)
       expect(entrance.buildingId).toBeTruthy()
       expect(entrance.x).toBeGreaterThanOrEqual(0)
-      expect(entrance.x).toBeLessThanOrEqual(1626)
+      expect(entrance.x).toBeLessThanOrEqual(1655)
       expect(entrance.y).toBeGreaterThanOrEqual(0)
-      expect(entrance.y).toBeLessThanOrEqual(1462)
+      expect(entrance.y).toBeLessThanOrEqual(1408)
       expect(entrance.plane).toHaveLength(2)
       expect(entrance.review.reviewId).toBe(entrance.reviewId)
       expect(entrance.review.reviewerDecision).toBeNull()
@@ -276,7 +276,7 @@ describe('validateFinal25DEntrances', () => {
     const validated = validateFinal25DEntrances(
       cloneRaw(),
       masterIds,
-      { width: 1626, height: 1462 },
+      { width: 1655, height: 1408 },
       FINAL25D_WALK_NETWORK,
     )
     expect(validated.buildings).toHaveLength(80)
@@ -284,47 +284,47 @@ describe('validateFinal25DEntrances', () => {
   })
 
   it('rejects malformed roots, buildings, statuses, coordinates, and duplicate IDs', () => {
-    expect(() => validateFinal25DEntrances(null, masterIds, { width: 1626, height: 1462 })).toThrow(/object/i)
+    expect(() => validateFinal25DEntrances(null, masterIds, { width: 1655, height: 1408 })).toThrow(/object/i)
 
     const unknownBuilding = cloneRaw()
     unknownBuilding.entrances[0].buildingId = 'B999'
-    expect(() => validateFinal25DEntrances(unknownBuilding, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(unknownBuilding, masterIds, { width: 1655, height: 1408 })).toThrow(
       /building/i,
     )
 
     const missingBuilding = cloneRaw()
     missingBuilding.buildings.pop()
-    expect(() => validateFinal25DEntrances(missingBuilding, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(missingBuilding, masterIds, { width: 1655, height: 1408 })).toThrow(
       /building/i,
     )
 
     const duplicateBuilding = cloneRaw()
     duplicateBuilding.buildings[1].buildingId = duplicateBuilding.buildings[0].buildingId
-    expect(() => validateFinal25DEntrances(duplicateBuilding, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(duplicateBuilding, masterIds, { width: 1655, height: 1408 })).toThrow(
       /duplicate|building/i,
     )
 
     const extraBuilding = cloneRaw()
     extraBuilding.buildings[0].buildingId = 'B999'
-    expect(() => validateFinal25DEntrances(extraBuilding, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(extraBuilding, masterIds, { width: 1655, height: 1408 })).toThrow(
       /building/i,
     )
 
     const badStatus = cloneRaw()
     badStatus.entrances[0].status = 'ready'
-    expect(() => validateFinal25DEntrances(badStatus, masterIds, { width: 1626, height: 1462 })).toThrow(/status/i)
+    expect(() => validateFinal25DEntrances(badStatus, masterIds, { width: 1655, height: 1408 })).toThrow(/status/i)
 
     const badBounds = cloneRaw()
     badBounds.entrances[0].x = 9999
-    expect(() => validateFinal25DEntrances(badBounds, masterIds, { width: 1626, height: 1462 })).toThrow(/bounds/i)
+    expect(() => validateFinal25DEntrances(badBounds, masterIds, { width: 1655, height: 1408 })).toThrow(/bounds/i)
 
     const badPlane = cloneRaw()
     badPlane.entrances[0].plane = ['x', 1]
-    expect(() => validateFinal25DEntrances(badPlane, masterIds, { width: 1626, height: 1462 })).toThrow(/plane/i)
+    expect(() => validateFinal25DEntrances(badPlane, masterIds, { width: 1655, height: 1408 })).toThrow(/plane/i)
 
     const duplicateEntrance = cloneRaw()
     duplicateEntrance.entrances[1].id = duplicateEntrance.entrances[0].id
-    expect(() => validateFinal25DEntrances(duplicateEntrance, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(duplicateEntrance, masterIds, { width: 1655, height: 1408 })).toThrow(
       /duplicate/i,
     )
   })
@@ -332,41 +332,41 @@ describe('validateFinal25DEntrances', () => {
   it('rejects bad indoor shapes, review fields, flags, connection refs, and counts', () => {
     const badIndoor = cloneRaw()
     badIndoor.buildings[0].indoor.exitMode = 'teleport'
-    expect(() => validateFinal25DEntrances(badIndoor, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(badIndoor, masterIds, { width: 1655, height: 1408 })).toThrow(
       /indoor|exitMode/i,
     )
 
     const badMapAvailable = cloneRaw()
     badMapAvailable.buildings[0].indoor.mapAvailable = 'no'
-    expect(() => validateFinal25DEntrances(badMapAvailable, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(badMapAvailable, masterIds, { width: 1655, height: 1408 })).toThrow(
       /indoor|mapAvailable/i,
     )
 
     const badReview = cloneRaw()
     badReview.entrances[0].review.remarks = 123
-    expect(() => validateFinal25DEntrances(badReview, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(badReview, masterIds, { width: 1655, height: 1408 })).toThrow(
       /review|remarks/i,
     )
 
     const badUsable = cloneRaw()
     badUsable.entrances[0].usableForProvisionalEntry = false
-    expect(() => validateFinal25DEntrances(badUsable, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(badUsable, masterIds, { width: 1655, height: 1408 })).toThrow(
       /usable/i,
     )
 
     const badConfirmed = cloneRaw()
     badConfirmed.entrances[0].confirmed = true
-    expect(() => validateFinal25DEntrances(badConfirmed, masterIds, { width: 1626, height: 1462 })).toThrow(
+    expect(() => validateFinal25DEntrances(badConfirmed, masterIds, { width: 1655, height: 1408 })).toThrow(
       /confirmed/i,
     )
 
     const badCounts = cloneRaw()
     badCounts.meta.counts.entrancePointCount = 1
-    expect(() => validateFinal25DEntrances(badCounts, masterIds, { width: 1626, height: 1462 })).toThrow(/count/i)
+    expect(() => validateFinal25DEntrances(badCounts, masterIds, { width: 1655, height: 1408 })).toThrow(/count/i)
 
     const badCounts2 = cloneRaw()
     badCounts2.meta.counts.entrancesWithCandidateNetworkConnection = 0
-    expect(() => validateFinal25DEntrances(badCounts2, masterIds, { width: 1626, height: 1462 })).toThrow(/count/i)
+    expect(() => validateFinal25DEntrances(badCounts2, masterIds, { width: 1655, height: 1408 })).toThrow(/count/i)
   })
 
   it('validates network references and status agreement when network is provided', () => {
@@ -374,14 +374,14 @@ describe('validateFinal25DEntrances', () => {
     unknownEdge.entrances[0].nearestWalkNetworkEdgeId = 'WE999'
     unknownEdge.entrances[0].exteriorConnection.edgeId = 'WE999'
     expect(() =>
-      validateFinal25DEntrances(unknownEdge, masterIds, { width: 1626, height: 1462 }, FINAL25D_WALK_NETWORK),
+      validateFinal25DEntrances(unknownEdge, masterIds, { width: 1655, height: 1408 }, FINAL25D_WALK_NETWORK),
     ).toThrow(/network|edge/i)
 
     const unknownNode = cloneRaw()
     unknownNode.entrances[0].nearestWalkNetworkNodeId = 'WN999'
     unknownNode.entrances[0].exteriorConnection.nodeId = 'WN999'
     expect(() =>
-      validateFinal25DEntrances(unknownNode, masterIds, { width: 1626, height: 1462 }, FINAL25D_WALK_NETWORK),
+      validateFinal25DEntrances(unknownNode, masterIds, { width: 1655, height: 1408 }, FINAL25D_WALK_NETWORK),
     ).toThrow(/network|node/i)
 
     const statusMismatch = cloneRaw()
@@ -392,7 +392,7 @@ describe('validateFinal25DEntrances', () => {
     target.exteriorConnection.edgeStatus = 'unverified'
     target.connectionStatus = 'unverified'
     expect(() =>
-      validateFinal25DEntrances(statusMismatch, masterIds, { width: 1626, height: 1462 }, FINAL25D_WALK_NETWORK),
+      validateFinal25DEntrances(statusMismatch, masterIds, { width: 1655, height: 1408 }, FINAL25D_WALK_NETWORK),
     ).toThrow(/network|status/i)
   })
 })

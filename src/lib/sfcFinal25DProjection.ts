@@ -8,6 +8,8 @@ export type Final25DProjectionParams = {
   theta_deg: number
   tilt: number
   scale: number
+  /** 投影後の画面座標系で追加する時計回り回転（度）。無指定は0。 */
+  rotation_deg?: number
   origin: { ox: number; oy: number }
   canvas: { w: number; h: number }
 }
@@ -16,25 +18,32 @@ export type Final25DScreenPoint = { x: number; y: number }
 export type Final25DWorldPoint = { xw: number; yw: number }
 export type Final25DPlanePoint = { xSvg: number; ySvg: number }
 
-function trig(p: Final25DProjectionParams): { cos: number; sin: number } {
+function trig(p: Final25DProjectionParams): { cos: number; sin: number; rcos: number; rsin: number } {
   const t = (p.theta_deg * Math.PI) / 180
-  return { cos: Math.cos(t), sin: Math.sin(t) }
+  const r = (((p.rotation_deg ?? 0) as number) * Math.PI) / 180
+  return { cos: Math.cos(t), sin: Math.sin(t), rcos: Math.cos(r), rsin: Math.sin(r) }
 }
 
-/** world（x=東, y=北）→ 2.5Dスクリーン座標（並行投影・単一アフィン）。 */
+/** world（x=東, y=北）→ 2.5Dスクリーン座標（並行投影・単一アフィン＋画面回転）。 */
 export function worldToScreen(xw: number, yw: number, p: Final25DProjectionParams): Final25DScreenPoint {
-  const { cos, sin } = trig(p)
+  const { cos, sin, rcos, rsin } = trig(p)
+  const baseX = p.scale * (xw * cos - yw * sin)
+  const baseY = -p.scale * p.tilt * (xw * sin + yw * cos)
   return {
-    x: p.scale * (xw * cos - yw * sin) + p.origin.ox,
-    y: -p.scale * p.tilt * (xw * sin + yw * cos) + p.origin.oy,
+    x: baseX * rcos - baseY * rsin + p.origin.ox,
+    y: baseX * rsin + baseY * rcos + p.origin.oy,
   }
 }
 
 /** 2.5Dスクリーン座標 → world（逆変換）。 */
 export function screenToWorld(x: number, y: number, p: Final25DProjectionParams): Final25DWorldPoint {
-  const { cos, sin } = trig(p)
-  const a = (x - p.origin.ox) / p.scale
-  const b = -(y - p.origin.oy) / (p.scale * p.tilt)
+  const { cos, sin, rcos, rsin } = trig(p)
+  const dx = x - p.origin.ox
+  const dy = y - p.origin.oy
+  const baseX = dx * rcos + dy * rsin
+  const baseY = -dx * rsin + dy * rcos
+  const a = baseX / p.scale
+  const b = -baseY / (p.scale * p.tilt)
   return {
     xw: a * cos + b * sin,
     yw: -a * sin + b * cos,
@@ -65,11 +74,9 @@ export function screenToPlane(x: number, y: number, p: Final25DProjectionParams)
  * 投影式から直接導出する（JSONメタの説明文ではなく順変換式を正とする）。
  */
 export function northScreenAngleRad(p: Final25DProjectionParams): number {
-  const { cos, sin } = trig(p)
-  // world (0,1) のスクリーン方向ベクトル（平行移動成分を除く）
-  const dx = -p.scale * sin
-  const dy = -p.scale * p.tilt * cos
-  return Math.atan2(dx, -dy)
+  const o = worldToScreen(0, 0, p)
+  const n = worldToScreen(0, 1, p)
+  return Math.atan2(n.x - o.x, -(n.y - o.y))
 }
 
 /** パス文字列（絶対M/L/Z）をリング配列に分解する。データはM/L/Zのみ使用。 */

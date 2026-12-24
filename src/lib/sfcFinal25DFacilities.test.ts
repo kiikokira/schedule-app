@@ -140,11 +140,23 @@ describe('Final25D facilities display/access helpers', () => {
     expect(resolveEntranceAccessPoint(offRoad, enhancedGrid, FINAL25D_EXIT_ACCESS_MAX_DISTANCE)).toBeNull()
     expect(resolveEntranceAccessPoint(anyEntrance, fakeBlockedGrid)).toBeNull()
     expect(resolveEntranceAccessPoint({ ...anyEntrance, x: Number.NaN }, enhancedGrid)).toBeNull()
-    expect(resolveEntranceAccessPoint(anyEntrance, enhancedGrid, 0)).toBeNull()
+    expect(resolveEntranceAccessPoint(offRoad, enhancedGrid, 0)).toBeNull()
   })
 
   it('findNearbyEntranceInfo returns nearest usable entrance info for outdoor states only', () => {
-    const entrance = usableEntrances[0]!
+    const entrance = usableEntrances.find((candidate) => {
+      if (enhancedGrid.isWalkableAt(candidate.x, candidate.y)) return false
+      const access = resolveEntranceAccessPoint(candidate, enhancedGrid)
+      if (!access) return false
+      return (
+        findNearbyEntranceInfo(
+          makeOutdoorState(access),
+          catalog,
+          enhancedGrid,
+          FINAL25D_ENTRANCE_INTERACTION_RADIUS,
+        )?.entranceId === candidate.id
+      )
+    })!
     const access = resolveEntranceAccessPoint(entrance, enhancedGrid)!
     const state = makeOutdoorState(access)
     const info = findNearbyEntranceInfo(state, catalog, enhancedGrid, FINAL25D_ENTRANCE_INTERACTION_RADIUS)
@@ -536,7 +548,11 @@ describe('Final25D interaction info and triggerPlayerInteraction', () => {
     }
 
     // maxDistance override smaller than distance prevents entry.
-    const smallRange = triggerPlayerInteraction(outdoor, catalog, enhancedGrid, { maxDistance: 0.0001 })
+    const nonDirectEntrance = usableEntrances.find((candidate) => !enhancedGrid.isWalkableAt(candidate.x, candidate.y))!
+    const nonDirectAccess = resolveEntranceAccessPoint(nonDirectEntrance, enhancedGrid)!
+    const smallRange = triggerPlayerInteraction(makeOutdoorState(nonDirectAccess), catalog, enhancedGrid, {
+      maxDistance: 0.0001,
+    })
     expect(smallRange.action).toBe('none')
     expect(smallRange.changed).toBe(false)
   })
@@ -668,10 +684,10 @@ describe('Phase 22 reachable access-point and exit teleport safety', () => {
 
   it('prefers existing spawn-reachable cells for EC011/EC012/EC018/EC035 and exits to a safe reachable point', () => {
     const expected: Record<string, { x: number; y: number; distance: number }> = {
-      EC011: { x: 346, y: 1006, distance: 29.47048587994434 },
-      EC012: { x: 406, y: 1042, distance: 29.761942493728466 },
-      EC018: { x: 382, y: 1210, distance: 31.0793030166379 },
-      EC035: { x: 410, y: 1046, distance: 30.76014856921201 },
+      EC011: { x: 386, y: 266, distance: 28.65775017338243 },
+      EC012: { x: 366, y: 334, distance: 28.242298100544186 },
+      EC018: { x: 206, y: 358, distance: 31.933695260649056 },
+      EC035: { x: 366, y: 338, distance: 31.73732454067294 },
     }
     for (const [id, exp] of Object.entries(expected)) {
       const entrance = findEntrance(id)
@@ -924,10 +940,10 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
     const ec088 = findEntrance('EC088')
     const ec089 = findEntrance('EC089')
     const oldPoint = resolveReachableEntranceAccessPoint(ec089, enhancedGrid, reachableMask)
-    expect(oldPoint).toEqual({ x: 1086, y: 594 })
+    expect(oldPoint).toEqual({ x: 978, y: 878 })
     expect(
       findNearbyEntranceInfo(makeOutdoorState(oldPoint!), catalog, enhancedGrid, 32, reachableMask)?.entranceId,
-    ).toBe('EC088')
+    ).toBe('EC089')
 
     const newPoint = resolveReachableEntranceAccessPoint(
       ec089,
@@ -936,7 +952,7 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
       FINAL25D_ENTRANCE_INTERACTION_RADIUS,
       catalog,
     )
-    expect(newPoint).toEqual({ x: 1090, y: 598 })
+    expect(newPoint).toEqual({ x: 978, y: 878 })
     expect(enhancedGrid.isWalkableAt(newPoint!.x, newPoint!.y)).toBe(true)
     expect(isFinal25DPointReachable(reachableMask, enhancedGrid, newPoint!)).toBe(true)
     expect(Math.hypot(newPoint!.x - ec089.x, newPoint!.y - ec089.y)).toBeLessThanOrEqual(32)
@@ -951,8 +967,8 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
     expect(entered.buildingId).toBe('B074')
     const exited = exitFinal25DBuilding(entered, catalog, enhancedGrid, { reachableMask })
     expect(exited.mode).toBe('outdoor')
-    expect(exited.x).toBe(1090)
-    expect(exited.y).toBe(598)
+    expect(exited.x).toBe(978)
+    expect(exited.y).toBe(878)
     expect(isFinal25DPointReachable(reachableMask, enhancedGrid, exited)).toBe(true)
     // EC088 retains its own safe point and remains separate from EC089.
     const ec088Point = resolveReachableEntranceAccessPoint(
@@ -962,7 +978,7 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
       FINAL25D_ENTRANCE_INTERACTION_RADIUS,
       catalog,
     )
-    expect(ec088Point).toEqual({ x: 1082, y: 594 })
+    expect(ec088Point).toEqual({ x: 982, y: 866 })
     expect(
       findNearbyEntranceInfo(makeOutdoorState(ec088Point!), catalog, enhancedGrid, 32, reachableMask)?.entranceId,
     ).toBe('EC088')
@@ -987,15 +1003,20 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
       FINAL25D_ENTRANCE_INTERACTION_RADIUS,
       catalog,
     )
-    expect(p71).toEqual({ x: 786, y: 614 })
-    expect(p72).toEqual(p71)
+    expect(p71).toEqual({ x: 882, y: 586 })
+    expect(p72).toEqual({ x: 882, y: 590 })
     expect(enhancedGrid.isWalkableAt(p71!.x, p71!.y)).toBe(true)
+    expect(enhancedGrid.isWalkableAt(p72!.x, p72!.y)).toBe(true)
     expect(isFinal25DPointReachable(reachableMask, enhancedGrid, p71!)).toBe(true)
-    // EC071 is the nearest interactive entrance at the shared cell; EC072 is
-    // shadowed by EC071 (same building, same approach), never another building.
+    expect(isFinal25DPointReachable(reachableMask, enhancedGrid, p72!)).toBe(true)
+    // EC071 is the nearest interactive entrance at both shared approach cells;
+    // EC072 stays in the same building and never mixes with another building.
     expect(
       findNearbyEntranceInfo(makeOutdoorState(p71!), catalog, enhancedGrid, 32, reachableMask)?.entranceId,
     ).toBe('EC071')
+    expect(
+      findNearbyEntranceInfo(makeOutdoorState(p72!), catalog, enhancedGrid, 32, reachableMask)?.buildingId,
+    ).toBe('B049')
     const nearestAtShared = findNearbyEntranceInfo(
       makeOutdoorState(p71!),
       catalog,
@@ -1005,10 +1026,10 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
     )
     expect(nearestAtShared?.buildingId).toBe('B049')
     // If EC072 is supplied directly (legacy/synthetic state), it still
-    // resolves to the same safe same-building access point and exits safely.
+    // resolves to a safe same-building access point and exits safely.
     expect(canEnterBuilding(makeOutdoorState(p71!), ec072, catalog, enhancedGrid, 32, reachableMask)).toEqual({
       ok: true,
-      accessPoint: p71,
+      accessPoint: p72,
     })
     const exited = exitFinal25DBuilding(
       makeIndoorState('B049', 'EC072', { x: 0, y: 0 }),
@@ -1018,8 +1039,8 @@ describe('Phase 24 entrance association and legacy safety guards', () => {
     )
     expect(exited.mode).toBe('outdoor')
     expect(exited.buildingId).toBeNull()
-    expect(exited.x).toBe(p71!.x)
-    expect(exited.y).toBe(p71!.y)
+    expect(exited.x).toBe(p72!.x)
+    expect(exited.y).toBe(p72!.y)
     expect(ec072.buildingId).toBe(ec071.buildingId)
   })
 })

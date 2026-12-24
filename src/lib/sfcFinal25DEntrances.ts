@@ -646,7 +646,7 @@ export function validateFinal25DEntrances(
 export const FINAL25D_ENTRANCES: Final25DEntranceData = validateFinal25DEntrances(
   rawJson as unknown,
   SFC_BUILDING_MASTER.buildings.map((building) => building.buildingId),
-  { width: 1626, height: 1462 },
+  { width: 1655, height: 1408 },
   FINAL25D_WALK_NETWORK,
 )
 

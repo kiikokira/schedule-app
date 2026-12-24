@@ -359,7 +359,7 @@ describe('Phase 7 label style: white fill + black outline', () => {
     drawFinal25DLogicalLabels(
       overviewFake.ctx,
       hostile,
-      { x: 200, y: 0, w: 1180, h: 1462 },
+      { x: 200, y: 0, w: 1400, h: 1462 },
       mapW,
     )
     const overviewTexts = overviewFake.ops.filter(
@@ -381,7 +381,7 @@ describe('Phase 7 label style: white fill + black outline', () => {
     drawFinal25DLogicalLabels(
       detailFake.ctx,
       hostile,
-      { x: 520, y: 0, w: 800, h: 1462 },
+      { x: 500, y: 0, w: 1000, h: 1462 },
       mapW,
     )
     const detailTexts = detailFake.ops.filter(

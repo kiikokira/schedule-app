@@ -37,12 +37,17 @@ describe('2.5D projection (fixed B design)', () => {
     const t = (P.theta_deg * Math.PI) / 180
     const c = Math.cos(t)
     const s = Math.sin(t)
+    const r = ((P.rotation_deg ?? 0) * Math.PI) / 180
+    const rc = Math.cos(r)
+    const rs = Math.sin(r)
     for (const [xw, yw] of [[0, 0], [100, 0], [0, 100], [345.6, 789.1], [-50, 22.7]]) {
       const got = worldToScreen(xw, yw, P)
-      expect(got.x).toBeCloseTo(P.scale * (xw * c - yw * s) + P.origin.ox, 9)
-      expect(got.y).toBeCloseTo(-P.scale * P.tilt * (xw * s + yw * c) + P.origin.oy, 9)
+      const bx = P.scale * (xw * c - yw * s)
+      const by = -P.scale * P.tilt * (xw * s + yw * c)
+      expect(got.x).toBeCloseTo(bx * rc - by * rs + P.origin.ox, 9)
+      expect(got.y).toBeCloseTo(bx * rs + by * rc + P.origin.oy, 9)
     }
-    expect(worldToScreen(0, 0, P)).toEqual({ x: -264.43, y: 1454.41 })
+    expect(worldToScreen(0, 0, P)).toEqual({ x: -206.28, y: -203.7 })
   })
 
   it('inverts screen→world and plane↔world consistently (round trip)', () => {
@@ -81,7 +86,7 @@ describe('2.5D projection (fixed B design)', () => {
     expect(data.buildings).toHaveLength(80)
     expect(rings).toBe(81)
     expect(vertices).toBe(878)
-    expect(maxErr).toBeCloseTo(0.0112, 3)
+    expect(maxErr).toBeCloseTo(0.0119, 3)
     expect(maxErr).toBeLessThan(0.02)
   })
 
@@ -90,8 +95,9 @@ describe('2.5D projection (fixed B design)', () => {
     const n = worldToScreen(0, 1, P)
     const expected = Math.atan2(n.x - o.x, -(n.y - o.y))
     expect(northScreenAngleRad(P)).toBeCloseTo(expected, 10)
-    // 北は画面上向きから約15.25° 右（時計回り）
-    expect((northScreenAngleRad(P) * 180) / Math.PI).toBeCloseTo(15.25, 1)
+    // 公式構内図の標準向き：北は画面右（時計回り90°）
+    expect(P.rotation_deg).toBeCloseTo(74.7565535803123, 9)
+    expect((northScreenAngleRad(P) * 180) / Math.PI).toBeCloseTo(90, 6)
   })
 })
 

@@ -18,8 +18,8 @@
     ],
     "coordinateSystem": "sfc-final-2.5d screen logical px",
     "canvas": {
-      "w": 1626,
-      "h": 1462
+      "w": 1655,
+      "h": 1408
     },
     "statusPolicy": "confirmed entrances remain 0; 93 candidate entrance positions are unchanged from Phase 19 and re-audited in Phase 20. Indoor maps are official floor-plan / official facility-plan schematics, not field-verified; B075 has map data but no verified entrance candidate.",
     "counts": {
@@ -1614,15 +1614,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 215.074,
-      "y": 1062.949,
+      "x": 297.48,
+      "y": 156.01,
       "plane": [
         295.3,
         182.34
       ],
       "exteriorConnection": {
-        "x": 216.514,
-        "y": 1063.481,
+        "x": 297.345,
+        "y": 157.54,
         "edgeId": "WE025",
         "nodeId": "WN015",
         "edgeStatus": "candidate"
@@ -1633,8 +1633,8 @@
       "nearestWalkNetworkNodeId": "WN015",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.79,
-      "distanceToBuildingFootprintPt": 2.08,
+      "distanceToWalkNetworkPt": 1.536,
+      "distanceToBuildingFootprintPt": 3.951,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC001",
@@ -1655,7 +1655,7 @@
         "previousEdgeId": "WE025",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 1.535,
+        "nearestEdgeDistancePx": 1.536,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -1674,15 +1674,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 231.234,
-      "y": 1034.561,
+      "x": 329.118,
+      "y": 164.138,
       "plane": [
         314.78,
         186.46
       ],
       "exteriorConnection": {
-        "x": 231.379,
-        "y": 1034.644,
+        "x": 329.076,
+        "y": 164.3,
         "edgeId": "WE025",
         "nodeId": "WN042",
         "edgeStatus": "candidate"
@@ -1693,8 +1693,8 @@
       "nearestWalkNetworkNodeId": "WN042",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.09,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 0.168,
+      "distanceToBuildingFootprintPt": 3.907,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC002",
@@ -1715,7 +1715,7 @@
         "previousEdgeId": "WE025",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 0.167,
+        "nearestEdgeDistancePx": 0.168,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -1734,15 +1734,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 237.98,
-      "y": 1133.683,
+      "x": 235.257,
+      "y": 196.708,
       "plane": [
         253.33,
         202.97
       ],
       "exteriorConnection": {
-        "x": 240.315,
-        "y": 1134.107,
+        "x": 235.462,
+        "y": 199.072,
         "edgeId": "WE009",
         "nodeId": "WN008",
         "edgeStatus": "candidate"
@@ -1753,8 +1753,8 @@
       "nearestWalkNetworkNodeId": "WN008",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.19,
-      "distanceToBuildingFootprintPt": 2,
+      "distanceToWalkNetworkPt": 2.373,
+      "distanceToBuildingFootprintPt": 3.898,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC003",
@@ -1794,15 +1794,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 469.468,
-      "y": 505.781,
+      "x": 901.931,
+      "y": 254.963,
       "plane": [
         671.1,
         232.5
       ],
       "exteriorConnection": {
-        "x": 469.161,
-        "y": 507.147,
+        "x": 900.533,
+        "y": 255.026,
         "edgeId": "WE240",
         "nodeId": "WN199",
         "edgeStatus": "candidate"
@@ -1813,8 +1813,8 @@
       "nearestWalkNetworkNodeId": "WN199",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.88,
-      "distanceToBuildingFootprintPt": 1.85,
+      "distanceToWalkNetworkPt": 1.4,
+      "distanceToBuildingFootprintPt": 2.984,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC004",
@@ -1854,15 +1854,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 391.624,
-      "y": 751.369,
+      "x": 644.517,
+      "y": 244.429,
       "plane": [
         509.02,
         227.16
       ],
       "exteriorConnection": {
-        "x": 391.369,
-        "y": 751.228,
+        "x": 644.586,
+        "y": 244.145,
         "edgeId": "WE093",
         "nodeId": "WN116",
         "edgeStatus": "candidate"
@@ -1873,8 +1873,8 @@
       "nearestWalkNetworkNodeId": "WN116",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.15,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 0.292,
+      "distanceToBuildingFootprintPt": 3.985,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC005",
@@ -1914,15 +1914,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 382.579,
-      "y": 726.186,
+      "x": 666.436,
+      "y": 229.081,
       "plane": [
         523.87,
         219.38
       ],
       "exteriorConnection": {
-        "x": 383.454,
-        "y": 738.882,
+        "x": 654.416,
+        "y": 233.263,
         "edgeId": "WE132",
         "nodeId": "WN118",
         "edgeStatus": "candidate"
@@ -1933,8 +1933,8 @@
       "nearestWalkNetworkNodeId": "WN118",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.15,
-      "distanceToBuildingFootprintPt": 1.64,
+      "distanceToWalkNetworkPt": 12.727,
+      "distanceToBuildingFootprintPt": 2.6,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC006",
@@ -1955,7 +1955,7 @@
         "previousEdgeId": "WE132",
         "previousEdgeStatus": "unverified",
         "previousConnectionStatus": "unverified",
-        "nearestEdgeDistancePx": 12.726,
+        "nearestEdgeDistancePx": 12.727,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -1974,15 +1974,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 401.503,
-      "y": 732.226,
+      "x": 665.584,
+      "y": 248.926,
       "plane": [
         522.05,
         229.44
       ],
       "exteriorConnection": {
-        "x": 401.617,
-        "y": 732.257,
+        "x": 665.584,
+        "y": 249.045,
         "edgeId": "WE142",
         "nodeId": "WN119",
         "edgeStatus": "candidate"
@@ -1993,8 +1993,8 @@
       "nearestWalkNetworkNodeId": "WN119",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.06,
-      "distanceToBuildingFootprintPt": 4.09,
+      "distanceToWalkNetworkPt": 0.119,
+      "distanceToBuildingFootprintPt": 7.004,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC007",
@@ -2015,7 +2015,7 @@
         "previousEdgeId": "WE142",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 0.118,
+        "nearestEdgeDistancePx": 0.119,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -2034,15 +2034,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 267.925,
-      "y": 1082.621,
+      "x": 292.396,
+      "y": 212.174,
       "plane": [
         288.46,
         210.81
       ],
       "exteriorConnection": {
-        "x": 254.738,
-        "y": 1098.467,
+        "x": 273.64,
+        "y": 203.617,
         "edgeId": "WE025",
         "nodeId": "WN015",
         "edgeStatus": "candidate"
@@ -2053,8 +2053,8 @@
       "nearestWalkNetworkNodeId": "WN015",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 11.76,
-      "distanceToBuildingFootprintPt": 2.49,
+      "distanceToWalkNetworkPt": 20.616,
+      "distanceToBuildingFootprintPt": 4.012,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC008",
@@ -2094,15 +2094,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 297.333,
-      "y": 1003.368,
+      "x": 376.593,
+      "y": 219.71,
       "plane": [
         341.21,
         214.63
       ],
       "exteriorConnection": {
-        "x": 299.155,
-        "y": 1003.207,
+        "x": 377.226,
+        "y": 221.426,
         "edgeId": "WE032",
         "nodeId": "WN034",
         "edgeStatus": "candidate"
@@ -2113,8 +2113,8 @@
       "nearestWalkNetworkNodeId": "WN034",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.92,
-      "distanceToBuildingFootprintPt": 1.48,
+      "distanceToWalkNetworkPt": 1.829,
+      "distanceToBuildingFootprintPt": 2.393,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC009",
@@ -2154,15 +2154,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 334.725,
-      "y": 1038.051,
+      "x": 352.961,
+      "y": 264.906,
       "plane": [
         323.35,
         237.54
       ],
       "exteriorConnection": {
-        "x": 335.179,
-        "y": 1037.183,
+        "x": 353.918,
+        "y": 265.115,
         "edgeId": "WE026",
         "nodeId": "WN030",
         "edgeStatus": "candidate"
@@ -2173,8 +2173,8 @@
       "nearestWalkNetworkNodeId": "WN030",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.59,
-      "distanceToBuildingFootprintPt": 1.99,
+      "distanceToWalkNetworkPt": 0.98,
+      "distanceToBuildingFootprintPt": 3.785,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC010",
@@ -2214,15 +2214,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 338.323,
-      "y": 1034.453,
+      "x": 357.378,
+      "y": 267.431,
       "plane": [
         325.98,
         238.82
       ],
       "exteriorConnection": {
-        "x": 335.333,
-        "y": 1035.52,
+        "x": 355.562,
+        "y": 264.827,
         "edgeId": "WE026",
         "nodeId": "WN030",
         "edgeStatus": "candidate"
@@ -2233,8 +2233,8 @@
       "nearestWalkNetworkNodeId": "WN030",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.64,
-      "distanceToBuildingFootprintPt": 1.15,
+      "distanceToWalkNetworkPt": 3.175,
+      "distanceToBuildingFootprintPt": 1.852,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC011",
@@ -2274,15 +2274,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 377.15,
-      "y": 1049.311,
+      "x": 353.251,
+      "y": 308.799,
       "plane": [
         320.7,
         259.79
       ],
       "exteriorConnection": {
-        "x": 383.214,
-        "y": 1068.859,
+        "x": 335.986,
+        "y": 319.79,
         "edgeId": "WE023",
         "nodeId": "WN027",
         "edgeStatus": "candidate"
@@ -2293,8 +2293,8 @@
       "nearestWalkNetworkNodeId": "WN027",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 12.81,
-      "distanceToBuildingFootprintPt": 1.99,
+      "distanceToWalkNetworkPt": 20.467,
+      "distanceToBuildingFootprintPt": 3.204,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC012",
@@ -2334,15 +2334,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 288.574,
-      "y": 1144.081,
+      "x": 238.527,
+      "y": 248.256,
       "plane": [
         252.07,
         229.1
       ],
       "exteriorConnection": {
-        "x": 285.529,
-        "y": 1143.251,
+        "x": 238.527,
+        "y": 245.099,
         "edgeId": "WE011",
         "nodeId": "WN011",
         "edgeStatus": "candidate"
@@ -2353,8 +2353,8 @@
       "nearestWalkNetworkNodeId": "WN011",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.6,
-      "distanceToBuildingFootprintPt": 0.54,
+      "distanceToWalkNetworkPt": 3.157,
+      "distanceToBuildingFootprintPt": 1.019,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC013",
@@ -2394,15 +2394,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 473.534,
-      "y": 568.894,
+      "x": 842.108,
+      "y": 275.48,
       "plane": [
         631.95,
         242.9
       ],
       "exteriorConnection": {
-        "x": 470.107,
-        "y": 563.461,
+        "x": 846.448,
+        "y": 270.745,
         "edgeId": "WE198",
         "nodeId": "WN169",
         "edgeStatus": "candidate"
@@ -2413,8 +2413,8 @@
       "nearestWalkNetworkNodeId": "WN169",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 3.88,
-      "distanceToBuildingFootprintPt": 2.19,
+      "distanceToWalkNetworkPt": 6.423,
+      "distanceToBuildingFootprintPt": 3.499,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC014",
@@ -2435,7 +2435,7 @@
         "previousEdgeId": "WE198",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 6.424,
+        "nearestEdgeDistancePx": 6.423,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -2454,15 +2454,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 460.274,
-      "y": 639.086,
+      "x": 770.899,
+      "y": 281.141,
       "plane": [
         586.56,
         245.77
       ],
       "exteriorConnection": {
-        "x": 475.151,
-        "y": 651.993,
+        "x": 762.358,
+        "y": 298.888,
         "edgeId": "WE322",
         "nodeId": "WN285",
         "edgeStatus": "candidate"
@@ -2473,8 +2473,8 @@
       "nearestWalkNetworkNodeId": "WN285",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 22.56,
-      "distanceToBuildingFootprintPt": 2.13,
+      "distanceToWalkNetworkPt": 19.695,
+      "distanceToBuildingFootprintPt": 3.663,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC015",
@@ -2514,15 +2514,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 264.819,
-      "y": 1202.74,
+      "x": 175.686,
+      "y": 240.759,
       "plane": [
         212.82,
         225.3
       ],
       "exteriorConnection": {
-        "x": 264.408,
-        "y": 1203.916,
+        "x": 174.443,
+        "y": 240.671,
         "edgeId": "WE005",
         "nodeId": "WN005",
         "edgeStatus": "candidate"
@@ -2533,8 +2533,8 @@
       "nearestWalkNetworkNodeId": "WN005",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.77,
-      "distanceToBuildingFootprintPt": 2.1,
+      "distanceToWalkNetworkPt": 1.246,
+      "distanceToBuildingFootprintPt": 3.381,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC016",
@@ -2574,15 +2574,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 313.224,
-      "y": 1220.271,
+      "x": 171.499,
+      "y": 292.07,
       "plane": [
         206.86,
         251.31
       ],
       "exteriorConnection": {
-        "x": 312.468,
-        "y": 1220.719,
+        "x": 170.867,
+        "y": 291.459,
         "edgeId": "WE005",
         "nodeId": "WN005",
         "edgeStatus": "candidate"
@@ -2593,8 +2593,8 @@
       "nearestWalkNetworkNodeId": "WN005",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.48,
-      "distanceToBuildingFootprintPt": 1.67,
+      "distanceToWalkNetworkPt": 0.879,
+      "distanceToBuildingFootprintPt": 2.697,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC017",
@@ -2634,15 +2634,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 356.13,
-      "y": 1192.776,
+      "x": 209.307,
+      "y": 326.238,
       "plane": [
         228.56,
         268.63
       ],
       "exteriorConnection": {
-        "x": 360.817,
-        "y": 1163.347,
+        "x": 238.934,
+        "y": 323.023,
         "edgeId": "WE007",
         "nodeId": "WN009",
         "edgeStatus": "candidate"
@@ -2653,8 +2653,8 @@
       "nearestWalkNetworkNodeId": "WN009",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 18.25,
-      "distanceToBuildingFootprintPt": 1.46,
+      "distanceToWalkNetworkPt": 29.801,
+      "distanceToBuildingFootprintPt": 2.361,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC018",
@@ -2675,7 +2675,7 @@
         "previousEdgeId": "WE006",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 29.8,
+        "nearestEdgeDistancePx": 29.801,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -2694,15 +2694,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 341.68,
-      "y": 1090.638,
+      "x": 304.052,
+      "y": 285.442,
       "plane": [
         291.1,
         247.95
       ],
       "exteriorConnection": {
-        "x": 341.774,
-        "y": 1090.839,
+        "x": 303.883,
+        "y": 285.585,
         "edgeId": "WE020",
         "nodeId": "WN020",
         "edgeStatus": "candidate"
@@ -2713,8 +2713,8 @@
       "nearestWalkNetworkNodeId": "WN020",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.13,
-      "distanceToBuildingFootprintPt": 1.67,
+      "distanceToWalkNetworkPt": 0.221,
+      "distanceToBuildingFootprintPt": 1.807,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC019",
@@ -2735,7 +2735,7 @@
         "previousEdgeId": "WE020",
         "previousEdgeStatus": "unverified",
         "previousConnectionStatus": "unverified",
-        "nearestEdgeDistancePx": 0.222,
+        "nearestEdgeDistancePx": 0.221,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -2754,15 +2754,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 375.948,
-      "y": 1119.302,
+      "x": 285.407,
+      "y": 326.041,
       "plane": [
         276.69,
         268.53
       ],
       "exteriorConnection": {
-        "x": 376.319,
-        "y": 1119.323,
+        "x": 285.484,
+        "y": 326.404,
         "edgeId": "WE014",
         "nodeId": "WN017",
         "edgeStatus": "candidate"
@@ -2773,8 +2773,8 @@
       "nearestWalkNetworkNodeId": "WN017",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.19,
-      "distanceToBuildingFootprintPt": 1.95,
+      "distanceToWalkNetworkPt": 0.371,
+      "distanceToBuildingFootprintPt": 3.714,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC020",
@@ -2814,15 +2814,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 442.827,
-      "y": 920.252,
+      "x": 495.038,
+      "y": 338.233,
       "plane": [
         408.45,
         274.71
       ],
       "exteriorConnection": {
-        "x": 445.123,
-        "y": 908.778,
+        "x": 506.712,
+        "y": 337.431,
         "edgeId": "WE060",
         "nodeId": "WN057",
         "edgeStatus": "candidate"
@@ -2833,8 +2833,8 @@
       "nearestWalkNetworkNodeId": "WN057",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.41,
-      "distanceToBuildingFootprintPt": 1.75,
+      "distanceToWalkNetworkPt": 11.701,
+      "distanceToBuildingFootprintPt": 3.425,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC021",
@@ -2855,7 +2855,7 @@
         "previousEdgeId": "WE060",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 11.702,
+        "nearestEdgeDistancePx": 11.701,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -2874,15 +2874,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 454.869,
-      "y": 889.793,
+      "x": 527.591,
+      "y": 341.843,
       "plane": [
         428.8,
         276.54
       ],
       "exteriorConnection": {
-        "x": 450.842,
-        "y": 909.922,
+        "x": 507.112,
+        "y": 343.25,
         "edgeId": "WE060",
         "nodeId": "WN057",
         "edgeStatus": "candidate"
@@ -2893,8 +2893,8 @@
       "nearestWalkNetworkNodeId": "WN057",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 12.49,
-      "distanceToBuildingFootprintPt": 2.14,
+      "distanceToWalkNetworkPt": 20.528,
+      "distanceToBuildingFootprintPt": 4.179,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC022",
@@ -2934,15 +2934,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 559.151,
-      "y": 535.706,
+      "x": 896.639,
+      "y": 349.359,
       "plane": [
         661.66,
         280.35
       ],
       "exteriorConnection": {
-        "x": 558.38,
-        "y": 537.95,
+        "x": 894.27,
+        "y": 349.205,
         "edgeId": "WE240",
         "nodeId": "WN183",
         "edgeStatus": "candidate"
@@ -2953,8 +2953,8 @@
       "nearestWalkNetworkNodeId": "WN183",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.47,
-      "distanceToBuildingFootprintPt": 1.13,
+      "distanceToWalkNetworkPt": 2.374,
+      "distanceToBuildingFootprintPt": 1.829,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC023",
@@ -2975,7 +2975,7 @@
         "previousEdgeId": "WE240",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 2.373,
+        "nearestEdgeDistancePx": 2.374,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -2994,15 +2994,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 325.326,
-      "y": 1156.952,
+      "x": 235.772,
+      "y": 287.099,
       "plane": [
         247.82,
         248.79
       ],
       "exteriorConnection": {
-        "x": 325.453,
-        "y": 1147.551,
+        "x": 244.875,
+        "y": 284.75,
         "edgeId": "WE008",
         "nodeId": "WN012",
         "edgeStatus": "unverified"
@@ -3013,8 +3013,8 @@
       "nearestWalkNetworkNodeId": "WN012",
       "nearestWalkNetworkEdgeStatus": "unverified",
       "connectionStatus": "unverified",
-      "distanceToWalkNetworkPt": 6.01,
-      "distanceToBuildingFootprintPt": 1.87,
+      "distanceToWalkNetworkPt": 9.401,
+      "distanceToBuildingFootprintPt": 3.019,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC024",
@@ -3035,7 +3035,7 @@
         "previousEdgeId": "WE008",
         "previousEdgeStatus": "unverified",
         "previousConnectionStatus": "unverified",
-        "nearestEdgeDistancePx": 9.402,
+        "nearestEdgeDistancePx": 9.401,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3054,15 +3054,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 359.522,
-      "y": 1162.622,
+      "x": 239.293,
+      "y": 321.583,
       "plane": [
         247.82,
         266.27
       ],
       "exteriorConnection": {
-        "x": 360.256,
-        "y": 1162.248,
+        "x": 239.847,
+        "y": 322.193,
         "edgeId": "WE007",
         "nodeId": "WN009",
         "edgeStatus": "candidate"
@@ -3073,8 +3073,8 @@
       "nearestWalkNetworkNodeId": "WN009",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.43,
-      "distanceToBuildingFootprintPt": 2.06,
+      "distanceToWalkNetworkPt": 0.824,
+      "distanceToBuildingFootprintPt": 3.321,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC025",
@@ -3114,15 +3114,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 405.839,
-      "y": 1085.247,
+      "x": 326.122,
+      "y": 345.926,
       "plane": [
         301.15,
         278.61
       ],
       "exteriorConnection": {
-        "x": 403.605,
-        "y": 1085.116,
+        "x": 325.662,
+        "y": 343.736,
         "edgeId": "WE023",
         "nodeId": "WN024",
         "edgeStatus": "candidate"
@@ -3133,8 +3133,8 @@
       "nearestWalkNetworkNodeId": "WN024",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.12,
-      "distanceToBuildingFootprintPt": 2.18,
+      "distanceToWalkNetworkPt": 2.238,
+      "distanceToBuildingFootprintPt": 3.735,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC026",
@@ -3174,15 +3174,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 442.388,
-      "y": 847.582,
+      "x": 565.036,
+      "y": 318.702,
       "plane": [
         453.97,
         264.81
       ],
       "exteriorConnection": {
-        "x": 439.576,
-        "y": 858.532,
+        "x": 553.732,
+        "y": 318.867,
         "edgeId": "WE073",
         "nodeId": "WN069",
         "edgeStatus": "candidate"
@@ -3193,8 +3193,8 @@
       "nearestWalkNetworkNodeId": "WN069",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.11,
-      "distanceToBuildingFootprintPt": 1.97,
+      "distanceToWalkNetworkPt": 11.306,
+      "distanceToBuildingFootprintPt": 3.177,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC027",
@@ -3215,7 +3215,7 @@
         "previousEdgeId": "WE073",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 11.305,
+        "nearestEdgeDistancePx": 11.306,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3234,15 +3234,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 456.994,
-      "y": 799.909,
+      "x": 614.871,
+      "y": 320.261,
       "plane": [
         485.38,
         265.6
       ],
       "exteriorConnection": {
-        "x": 457.411,
-        "y": 797.394,
+        "x": 617.407,
+        "y": 320.002,
         "edgeId": "WE096",
         "nodeId": "WN089",
         "edgeStatus": "candidate"
@@ -3253,8 +3253,8 @@
       "nearestWalkNetworkNodeId": "WN089",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.62,
-      "distanceToBuildingFootprintPt": 2.16,
+      "distanceToWalkNetworkPt": 2.549,
+      "distanceToBuildingFootprintPt": 3.496,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC028",
@@ -3294,15 +3294,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 487.486,
-      "y": 765.524,
+      "x": 656.064,
+      "y": 340.639,
       "plane": [
         510.11,
         275.93
       ],
       "exteriorConnection": {
-        "x": 489.336,
-        "y": 757.859,
+        "x": 663.945,
+        "y": 340.409,
         "edgeId": "WE130",
         "nodeId": "WN109",
         "edgeStatus": "candidate"
@@ -3313,8 +3313,8 @@
       "nearestWalkNetworkNodeId": "WN109",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 4.97,
-      "distanceToBuildingFootprintPt": 1.69,
+      "distanceToWalkNetworkPt": 7.884,
+      "distanceToBuildingFootprintPt": 2.731,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC029",
@@ -3335,7 +3335,7 @@
         "previousEdgeId": "WE130",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 7.885,
+        "nearestEdgeDistancePx": 7.884,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3354,15 +3354,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 488.259,
-      "y": 828.792,
+      "x": 595.225,
+      "y": 358.019,
       "plane": [
         470.52,
         284.74
       ],
       "exteriorConnection": {
-        "x": 491.139,
-        "y": 815.357,
+        "x": 608.945,
+        "y": 357.265,
         "edgeId": "WE089",
         "nodeId": "WN087",
         "edgeStatus": "candidate"
@@ -3373,8 +3373,8 @@
       "nearestWalkNetworkNodeId": "WN087",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.3,
-      "distanceToBuildingFootprintPt": 1.73,
+      "distanceToWalkNetworkPt": 13.74,
+      "distanceToBuildingFootprintPt": 3.284,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC030",
@@ -3395,7 +3395,7 @@
         "previousEdgeId": "WE089",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 13.741,
+        "nearestEdgeDistancePx": 13.74,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3414,15 +3414,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 389.668,
-      "y": 1114.049,
+      "x": 294.083,
+      "y": 337.897,
       "plane": [
         281.41,
         274.54
       ],
       "exteriorConnection": {
-        "x": 389.949,
-        "y": 1112.357,
+        "x": 295.789,
+        "y": 337.723,
         "edgeId": "WE019",
         "nodeId": "WN018",
         "edgeStatus": "candidate"
@@ -3433,8 +3433,8 @@
       "nearestWalkNetworkNodeId": "WN018",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.09,
-      "distanceToBuildingFootprintPt": 0.07,
+      "distanceToWalkNetworkPt": 1.715,
+      "distanceToBuildingFootprintPt": 0.11,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC031",
@@ -3474,15 +3474,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 496.944,
-      "y": 751.526,
+      "x": 672.056,
+      "y": 346.084,
       "plane": [
         519.87,
         278.69
       ],
       "exteriorConnection": {
-        "x": 493.887,
-        "y": 759.303,
+        "x": 663.749,
+        "y": 345.18,
         "edgeId": "WE130",
         "nodeId": "WN109",
         "edgeStatus": "candidate"
@@ -3493,8 +3493,8 @@
       "nearestWalkNetworkNodeId": "WN109",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.14,
-      "distanceToBuildingFootprintPt": 1.88,
+      "distanceToWalkNetworkPt": 8.357,
+      "distanceToBuildingFootprintPt": 3.029,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC032",
@@ -3515,7 +3515,7 @@
         "previousEdgeId": "WE130",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 8.356,
+        "nearestEdgeDistancePx": 8.357,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3534,15 +3534,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 511.564,
-      "y": 704.478,
+      "x": 721.293,
+      "y": 347.82,
       "plane": [
         550.89,
         279.57
       ],
       "exteriorConnection": {
-        "x": 509.933,
-        "y": 702.437,
+        "x": 722.833,
+        "y": 345.709,
         "edgeId": "WE153",
         "nodeId": "WN133",
         "edgeStatus": "candidate"
@@ -3553,8 +3553,8 @@
       "nearestWalkNetworkNodeId": "WN133",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.54,
-      "distanceToBuildingFootprintPt": 1.89,
+      "distanceToWalkNetworkPt": 2.613,
+      "distanceToBuildingFootprintPt": 3.06,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC033",
@@ -3594,15 +3594,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 541.53,
-      "y": 669.622,
+      "x": 762.8,
+      "y": 367.567,
       "plane": [
         575.86,
         289.58
       ],
       "exteriorConnection": {
-        "x": 553.672,
-        "y": 660.64,
+        "x": 774.659,
+        "y": 376.92,
         "edgeId": "WE168",
         "nodeId": "WN148",
         "edgeStatus": "candidate"
@@ -3613,8 +3613,8 @@
       "nearestWalkNetworkNodeId": "WN148",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.19,
-      "distanceToBuildingFootprintPt": 1.59,
+      "distanceToWalkNetworkPt": 15.104,
+      "distanceToBuildingFootprintPt": 2.558,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC034",
@@ -3635,7 +3635,7 @@
         "previousEdgeId": "WE168",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 15.103,
+        "nearestEdgeDistancePx": 15.104,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3654,15 +3654,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 402.266,
-      "y": 1075.772,
+      "x": 334.325,
+      "y": 339.988,
       "plane": [
         306.72,
         275.6
       ],
       "exteriorConnection": {
-        "x": 396.947,
-        "y": 1079.874,
+        "x": 328.969,
+        "y": 335.934,
         "edgeId": "WE023",
         "nodeId": "WN024",
         "edgeStatus": "candidate"
@@ -3673,8 +3673,8 @@
       "nearestWalkNetworkNodeId": "WN024",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 3.63,
-      "distanceToBuildingFootprintPt": 2.84,
+      "distanceToWalkNetworkPt": 6.717,
+      "distanceToBuildingFootprintPt": 5.398,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC035",
@@ -3714,15 +3714,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 498.218,
-      "y": 833.888,
+      "x": 592.927,
+      "y": 368.968,
       "plane": [
         468.36,
         290.29
       ],
       "exteriorConnection": {
-        "x": 502.014,
-        "y": 821.535,
+        "x": 605.843,
+        "y": 369.382,
         "edgeId": "WE089",
         "nodeId": "WN087",
         "edgeStatus": "candidate"
@@ -3733,8 +3733,8 @@
       "nearestWalkNetworkNodeId": "WN087",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.14,
-      "distanceToBuildingFootprintPt": 1.41,
+      "distanceToWalkNetworkPt": 12.923,
+      "distanceToBuildingFootprintPt": 2.269,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC036",
@@ -3774,15 +3774,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 502.56,
-      "y": 803.397,
+      "x": 623.487,
+      "y": 365.141,
       "plane": [
         487.93,
         288.35
       ],
       "exteriorConnection": {
-        "x": 499.141,
-        "y": 817.072,
+        "x": 609.394,
+        "y": 365.437,
         "edgeId": "WE089",
         "nodeId": "WN087",
         "edgeStatus": "candidate"
@@ -3793,8 +3793,8 @@
       "nearestWalkNetworkNodeId": "WN087",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.46,
-      "distanceToBuildingFootprintPt": 1.42,
+      "distanceToWalkNetworkPt": 14.096,
+      "distanceToBuildingFootprintPt": 2.291,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC037",
@@ -3834,15 +3834,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 504.44,
-      "y": 869.432,
+      "x": 560.269,
+      "y": 384.316,
       "plane": [
         446.72,
         298.07
       ],
       "exteriorConnection": {
-        "x": 478.836,
-        "y": 859.544,
+        "x": 563.078,
+        "y": 357.013,
         "edgeId": "WE076",
         "nodeId": "WN078",
         "edgeStatus": "candidate"
@@ -3853,8 +3853,8 @@
       "nearestWalkNetworkNodeId": "WN078",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 14.09,
-      "distanceToBuildingFootprintPt": 2.15,
+      "distanceToWalkNetworkPt": 27.447,
+      "distanceToBuildingFootprintPt": 3.464,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC038",
@@ -3894,15 +3894,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 542.221,
-      "y": 847.914,
+      "x": 590.964,
+      "y": 415.11,
       "plane": [
         464.14,
         313.68
       ],
       "exteriorConnection": {
-        "x": 545.589,
-        "y": 834.89,
+        "x": 604.415,
+        "y": 414.935,
         "edgeId": "WE089",
         "nodeId": "WN073",
         "edgeStatus": "candidate"
@@ -3913,8 +3913,8 @@
       "nearestWalkNetworkNodeId": "WN073",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.45,
-      "distanceToBuildingFootprintPt": 1.88,
+      "distanceToWalkNetworkPt": 13.452,
+      "distanceToBuildingFootprintPt": 3.569,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC039",
@@ -3935,7 +3935,7 @@
         "previousEdgeId": "WE089",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 13.453,
+        "nearestEdgeDistancePx": 13.452,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -3954,15 +3954,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 543.271,
-      "y": 733.689,
+      "x": 701.445,
+      "y": 386.091,
       "plane": [
         535.87,
         298.97
       ],
       "exteriorConnection": {
-        "x": 547.113,
-        "y": 719.728,
+        "x": 715.926,
+        "y": 386.127,
         "edgeId": "WE144",
         "nodeId": "WN132",
         "edgeStatus": "candidate"
@@ -3973,8 +3973,8 @@
       "nearestWalkNetworkNodeId": "WN132",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.26,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 14.481,
+      "distanceToBuildingFootprintPt": 3.308,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC040",
@@ -3995,7 +3995,7 @@
         "previousEdgeId": "WE144",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 14.48,
+        "nearestEdgeDistancePx": 14.481,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4014,15 +4014,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 552.855,
-      "y": 738.436,
+      "x": 699.386,
+      "y": 396.586,
       "plane": [
         533.89,
         304.29
       ],
       "exteriorConnection": {
-        "x": 556.638,
-        "y": 726.129,
+        "x": 712.254,
+        "y": 397.001,
         "edgeId": "WE144",
         "nodeId": "WN132",
         "edgeStatus": "candidate"
@@ -4033,8 +4033,8 @@
       "nearestWalkNetworkNodeId": "WN132",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.11,
-      "distanceToBuildingFootprintPt": 1.22,
+      "distanceToWalkNetworkPt": 12.875,
+      "distanceToBuildingFootprintPt": 1.971,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC041",
@@ -4074,15 +4074,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 558.266,
-      "y": 707.851,
+      "x": 730.317,
+      "y": 393.765,
       "plane": [
         553.63,
         302.86
       ],
       "exteriorConnection": {
-        "x": 570.554,
-        "y": 701.324,
+        "x": 739.846,
+        "y": 403.905,
         "edgeId": "WE162",
         "nodeId": "WN136",
         "edgeStatus": "candidate"
@@ -4093,8 +4093,8 @@
       "nearestWalkNetworkNodeId": "WN136",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.43,
-      "distanceToBuildingFootprintPt": 1.39,
+      "distanceToWalkNetworkPt": 13.915,
+      "distanceToBuildingFootprintPt": 2.249,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC042",
@@ -4115,7 +4115,7 @@
         "previousEdgeId": "WE162",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 13.914,
+        "nearestEdgeDistancePx": 13.915,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4134,15 +4134,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 512.909,
-      "y": 808.414,
+      "x": 621.367,
+      "y": 376.445,
       "plane": [
         485.86,
         294.08
       ],
       "exteriorConnection": {
-        "x": 514.597,
-        "y": 794.117,
+        "x": 635.605,
+        "y": 374.314,
         "edgeId": "WE104",
         "nodeId": "WN093",
         "edgeStatus": "candidate"
@@ -4153,8 +4153,8 @@
       "nearestWalkNetworkNodeId": "WN093",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.84,
-      "distanceToBuildingFootprintPt": 1.98,
+      "distanceToWalkNetworkPt": 14.397,
+      "distanceToBuildingFootprintPt": 3.755,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC043",
@@ -4175,7 +4175,7 @@
         "previousEdgeId": "WE089",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 14.396,
+        "nearestEdgeDistancePx": 14.397,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4194,15 +4194,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 557.216,
-      "y": 822.075,
+      "x": 619.835,
+      "y": 422.784,
       "plane": [
         481.9,
         317.57
       ],
       "exteriorConnection": {
-        "x": 553.382,
-        "y": 836.905,
+        "x": 604.52,
+        "y": 422.983,
         "edgeId": "WE089",
         "nodeId": "WN073",
         "edgeStatus": "candidate"
@@ -4213,8 +4213,8 @@
       "nearestWalkNetworkNodeId": "WN073",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 9.63,
-      "distanceToBuildingFootprintPt": 1.97,
+      "distanceToWalkNetworkPt": 15.316,
+      "distanceToBuildingFootprintPt": 3.745,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC044",
@@ -4235,7 +4235,7 @@
         "previousEdgeId": "WE089",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 15.317,
+        "nearestEdgeDistancePx": 15.316,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4254,15 +4254,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 559.52,
-      "y": 773.176,
+      "x": 667.62,
+      "y": 412.151,
       "plane": [
         512.8,
         312.18
       ],
       "exteriorConnection": {
-        "x": 556.455,
-        "y": 781.221,
+        "x": 659.052,
+        "y": 411.309,
         "edgeId": "WE113",
         "nodeId": "WN107",
         "edgeStatus": "candidate"
@@ -4273,8 +4273,8 @@
       "nearestWalkNetworkNodeId": "WN107",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.31,
-      "distanceToBuildingFootprintPt": 1.9,
+      "distanceToWalkNetworkPt": 8.61,
+      "distanceToBuildingFootprintPt": 3.064,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC045",
@@ -4295,7 +4295,7 @@
         "previousEdgeId": "WE113",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 8.609,
+        "nearestEdgeDistancePx": 8.61,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4314,15 +4314,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 596.853,
-      "y": 752.253,
+      "x": 697.622,
+      "y": 442.67,
       "plane": [
         529.8,
         327.65
       ],
       "exteriorConnection": {
-        "x": 599.785,
-        "y": 738.398,
+        "x": 711.761,
+        "y": 441.856,
         "edgeId": "WE144",
         "nodeId": "WN123",
         "edgeStatus": "candidate"
@@ -4333,8 +4333,8 @@
       "nearestWalkNetworkNodeId": "WN123",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.96,
-      "distanceToBuildingFootprintPt": 1.92,
+      "distanceToWalkNetworkPt": 14.163,
+      "distanceToBuildingFootprintPt": 3.649,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC046",
@@ -4355,7 +4355,7 @@
         "previousEdgeId": "WE144",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 14.162,
+        "nearestEdgeDistancePx": 14.163,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4374,15 +4374,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 565.838,
-      "y": 650.878,
+      "x": 787.276,
+      "y": 386.091,
       "plane": [
         590.14,
         298.97
       ],
       "exteriorConnection": {
-        "x": 561.271,
-        "y": 664.259,
+        "x": 773.166,
+        "y": 385.203,
         "edgeId": "WE168",
         "nodeId": "WN148",
         "edgeStatus": "candidate"
@@ -4393,8 +4393,8 @@
       "nearestWalkNetworkNodeId": "WN148",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.4,
-      "distanceToBuildingFootprintPt": 3.28,
+      "distanceToWalkNetworkPt": 14.138,
+      "distanceToBuildingFootprintPt": 6.487,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC047",
@@ -4415,7 +4415,7 @@
         "previousEdgeId": "WE168",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 14.139,
+        "nearestEdgeDistancePx": 14.138,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4434,15 +4434,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 575.009,
-      "y": 655.939,
+      "x": 784.805,
+      "y": 396.271,
       "plane": [
         587.92,
         304.13
       ],
       "exteriorConnection": {
-        "x": 571.032,
-        "y": 667.59,
+        "x": 772.518,
+        "y": 395.498,
         "edgeId": "WE168",
         "nodeId": "WN144",
         "edgeStatus": "candidate"
@@ -4453,8 +4453,8 @@
       "nearestWalkNetworkNodeId": "WN144",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.64,
-      "distanceToBuildingFootprintPt": 1.65,
+      "distanceToWalkNetworkPt": 12.311,
+      "distanceToBuildingFootprintPt": 2.667,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC048",
@@ -4494,15 +4494,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 591.66,
-      "y": 622.449,
+      "x": 821.495,
+      "y": 403.53,
       "plane": [
         610.65,
         307.81
       ],
       "exteriorConnection": {
-        "x": 591.853,
-        "y": 607.193,
+        "x": 836.264,
+        "y": 399.705,
         "edgeId": "WE186",
         "nodeId": "WN163",
         "edgeStatus": "candidate"
@@ -4513,8 +4513,8 @@
       "nearestWalkNetworkNodeId": "WN163",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 9.78,
-      "distanceToBuildingFootprintPt": 2.07,
+      "distanceToWalkNetworkPt": 15.256,
+      "distanceToBuildingFootprintPt": 2.784,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC049",
@@ -4535,7 +4535,7 @@
         "previousEdgeId": "WE186",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 15.257,
+        "nearestEdgeDistancePx": 15.256,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4554,15 +4554,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 567.371,
-      "y": 712.63,
+      "x": 728.1,
+      "y": 403.807,
       "plane": [
         551.58,
         307.95
       ],
       "exteriorConnection": {
-        "x": 570.554,
-        "y": 701.324,
+        "x": 739.846,
+        "y": 403.905,
         "edgeId": "WE162",
         "nodeId": "WN136",
         "edgeStatus": "candidate"
@@ -4573,8 +4573,8 @@
       "nearestWalkNetworkNodeId": "WN136",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.42,
-      "distanceToBuildingFootprintPt": 2.17,
+      "distanceToWalkNetworkPt": 11.746,
+      "distanceToBuildingFootprintPt": 4.124,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC050",
@@ -4614,15 +4614,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 586.972,
-      "y": 725.113,
+      "x": 721.209,
+      "y": 426,
       "plane": [
         545.79,
         319.2
       ],
       "exteriorConnection": {
-        "x": 583.922,
-        "y": 733.856,
+        "x": 711.973,
+        "y": 425.357,
         "edgeId": "WE144",
         "nodeId": "WN123",
         "edgeStatus": "candidate"
@@ -4633,8 +4633,8 @@
       "nearestWalkNetworkNodeId": "WN123",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.74,
-      "distanceToBuildingFootprintPt": 2.02,
+      "distanceToWalkNetworkPt": 9.259,
+      "distanceToBuildingFootprintPt": 3.254,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC051",
@@ -4655,7 +4655,7 @@
         "previousEdgeId": "WE144",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 9.26,
+        "nearestEdgeDistancePx": 9.259,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4674,15 +4674,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 611.848,
-      "y": 726.415,
+      "x": 726.494,
+      "y": 450.344,
       "plane": [
         547.56,
         331.54
       ],
       "exteriorConnection": {
-        "x": 608.904,
-        "y": 740.328,
+        "x": 712.297,
+        "y": 451.161,
         "edgeId": "WE144",
         "nodeId": "WN123",
         "edgeStatus": "candidate"
@@ -4693,8 +4693,8 @@
       "nearestWalkNetworkNodeId": "WN123",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.99,
-      "distanceToBuildingFootprintPt": 1.88,
+      "distanceToWalkNetworkPt": 14.22,
+      "distanceToBuildingFootprintPt": 3.569,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC052",
@@ -4715,7 +4715,7 @@
         "previousEdgeId": "WE144",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 14.221,
+        "nearestEdgeDistancePx": 14.22,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4734,15 +4734,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 616.88,
-      "y": 663.758,
+      "x": 788.269,
+      "y": 438.724,
       "plane": [
         587.37,
         325.65
       ],
       "exteriorConnection": {
-        "x": 618.474,
-        "y": 671.789,
+        "x": 780.94,
+        "y": 442.374,
         "edgeId": "WE165",
         "nodeId": "WN146",
         "edgeStatus": "candidate"
@@ -4753,8 +4753,8 @@
       "nearestWalkNetworkNodeId": "WN146",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.21,
-      "distanceToBuildingFootprintPt": 1.64,
+      "distanceToWalkNetworkPt": 8.188,
+      "distanceToBuildingFootprintPt": 2.648,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC053",
@@ -4794,15 +4794,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 648.126,
-      "y": 459.582,
+      "x": 993.477,
+      "y": 415.189,
       "plane": [
         718.64,
         313.72
       ],
       "exteriorConnection": {
-        "x": 646.719,
-        "y": 458.754,
+        "x": 993.906,
+        "y": 413.614,
         "edgeId": "WE268",
         "nodeId": "WN241",
         "edgeStatus": "candidate"
@@ -4813,8 +4813,8 @@
       "nearestWalkNetworkNodeId": "WN241",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.86,
-      "distanceToBuildingFootprintPt": 2.19,
+      "distanceToWalkNetworkPt": 1.633,
+      "distanceToBuildingFootprintPt": 4.172,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC054",
@@ -4854,15 +4854,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 657.228,
-      "y": 494.838,
+      "x": 961.854,
+      "y": 433.24,
       "plane": [
         697.48,
         322.87
       ],
       "exteriorConnection": {
-        "x": 656.401,
-        "y": 497.635,
+        "x": 958.938,
+        "y": 433.178,
         "edgeId": "WE241",
         "nodeId": "WN218",
         "edgeStatus": "candidate"
@@ -4873,8 +4873,8 @@
       "nearestWalkNetworkNodeId": "WN218",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.82,
-      "distanceToBuildingFootprintPt": 2.06,
+      "distanceToWalkNetworkPt": 2.917,
+      "distanceToBuildingFootprintPt": 3.331,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC055",
@@ -4914,15 +4914,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 746.918,
-      "y": 492.325,
+      "x": 987.861,
+      "y": 519.113,
       "plane": [
         708.38,
         366.4
       ],
       "exteriorConnection": {
-        "x": 747.152,
-        "y": 492.459,
+        "x": 987.793,
+        "y": 519.375,
         "edgeId": "WE254",
         "nodeId": "WN236",
         "edgeStatus": "candidate"
@@ -4933,8 +4933,8 @@
       "nearestWalkNetworkNodeId": "WN236",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.14,
-      "distanceToBuildingFootprintPt": 2.2,
+      "distanceToWalkNetworkPt": 0.271,
+      "distanceToBuildingFootprintPt": 4.174,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC056",
@@ -4955,7 +4955,7 @@
         "previousEdgeId": "WE254",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 0.27,
+        "nearestEdgeDistancePx": 0.271,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -4974,15 +4974,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 626.602,
-      "y": 668.225,
+      "x": 786.516,
+      "y": 449.278,
       "plane": [
         585.58,
         331
       ],
       "exteriorConnection": {
-        "x": 618.474,
-        "y": 671.789,
+        "x": 780.94,
+        "y": 442.374,
         "edgeId": "WE165",
         "nodeId": "WN146",
         "edgeStatus": "candidate"
@@ -4993,8 +4993,8 @@
       "nearestWalkNetworkNodeId": "WN146",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 4.66,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 8.875,
+      "distanceToBuildingFootprintPt": 3.889,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC057",
@@ -5034,15 +5034,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 646.847,
-      "y": 680.592,
+      "x": 779.907,
+      "y": 472.063,
       "plane": [
         579.93,
         342.55
       ],
       "exteriorConnection": {
-        "x": 640.518,
-        "y": 692.19,
+        "x": 767.053,
+        "y": 469.006,
         "edgeId": "WE163",
         "nodeId": "WN140",
         "edgeStatus": "candidate"
@@ -5053,8 +5053,8 @@
       "nearestWalkNetworkNodeId": "WN140",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.08,
-      "distanceToBuildingFootprintPt": 1.48,
+      "distanceToWalkNetworkPt": 13.213,
+      "distanceToBuildingFootprintPt": 2.393,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC058",
@@ -5075,7 +5075,7 @@
         "previousEdgeId": "WE163",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 13.212,
+        "nearestEdgeDistancePx": 13.213,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5094,15 +5094,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 674.506,
-      "y": 784.234,
+      "x": 687.183,
+      "y": 525.998,
       "plane": [
         517.82,
         369.89
       ],
       "exteriorConnection": {
-        "x": 678.207,
-        "y": 778.979,
+        "x": 693.227,
+        "y": 528.188,
         "edgeId": "WE137",
         "nodeId": "WN117",
         "edgeStatus": "candidate"
@@ -5113,8 +5113,8 @@
       "nearestWalkNetworkNodeId": "WN117",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 3.84,
-      "distanceToBuildingFootprintPt": 1.79,
+      "distanceToWalkNetworkPt": 6.429,
+      "distanceToBuildingFootprintPt": 2.881,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC059",
@@ -5135,7 +5135,7 @@
         "previousEdgeId": "WE137",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 6.427,
+        "nearestEdgeDistancePx": 6.429,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5154,15 +5154,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 683.021,
-      "y": 772.345,
+      "x": 700.893,
+      "y": 531.088,
       "plane": [
         526.16,
         372.47
       ],
       "exteriorConnection": {
-        "x": 680.805,
-        "y": 779.756,
+        "x": 693.161,
+        "y": 530.899,
         "edgeId": "WE137",
         "nodeId": "WN117",
         "edgeStatus": "candidate"
@@ -5173,8 +5173,8 @@
       "nearestWalkNetworkNodeId": "WN117",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 4.33,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 7.735,
+      "distanceToBuildingFootprintPt": 3.311,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC060",
@@ -5214,15 +5214,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 565.914,
-      "y": 1076.253,
+      "x": 376.887,
+      "y": 498.005,
       "plane": [
         323.43,
         355.7
       ],
       "exteriorConnection": {
-        "x": 515.878,
-        "y": 1058.089,
+        "x": 381.264,
+        "y": 444.954,
         "edgeId": "WE028",
         "nodeId": "WN031",
         "edgeStatus": "candidate"
@@ -5233,8 +5233,8 @@
       "nearestWalkNetworkNodeId": "WN031",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 27.24,
-      "distanceToBuildingFootprintPt": 3.4,
+      "distanceToWalkNetworkPt": 53.231,
+      "distanceToBuildingFootprintPt": 5.325,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC061",
@@ -5274,15 +5274,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 634.32,
-      "y": 872.274,
+      "x": 591.675,
+      "y": 510.374,
       "plane": [
         458.44,
         361.97
       ],
       "exteriorConnection": {
-        "x": 643.373,
-        "y": 864.737,
+        "x": 601.327,
+        "y": 517.127,
         "edgeId": "WE084",
         "nodeId": "WN079",
         "edgeStatus": "candidate"
@@ -5293,8 +5293,8 @@
       "nearestWalkNetworkNodeId": "WN079",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 6.43,
-      "distanceToBuildingFootprintPt": 3.91,
+      "distanceToWalkNetworkPt": 11.78,
+      "distanceToBuildingFootprintPt": 7.427,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC062",
@@ -5334,15 +5334,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 633.733,
-      "y": 878.556,
+      "x": 585.46,
+      "y": 511.459,
       "plane": [
         454.44,
         362.52
       ],
       "exteriorConnection": {
-        "x": 646.222,
-        "y": 868.159,
+        "x": 598.775,
+        "y": 520.774,
         "edgeId": "WE084",
         "nodeId": "WN079",
         "edgeStatus": "candidate"
@@ -5353,8 +5353,8 @@
       "nearestWalkNetworkNodeId": "WN079",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.87,
-      "distanceToBuildingFootprintPt": 2.54,
+      "distanceToWalkNetworkPt": 16.25,
+      "distanceToBuildingFootprintPt": 4.824,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC063",
@@ -5375,7 +5375,7 @@
         "previousEdgeId": "WE084",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 16.251,
+        "nearestEdgeDistancePx": 16.25,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5394,15 +5394,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 681.613,
-      "y": 702.704,
+      "x": 767.714,
+      "y": 511.42,
       "plane": [
         569.68,
         362.5
       ],
       "exteriorConnection": {
-        "x": 679.484,
-        "y": 711.764,
+        "x": 758.413,
+        "y": 511.748,
         "edgeId": "WE158",
         "nodeId": "WN142",
         "edgeStatus": "candidate"
@@ -5413,8 +5413,8 @@
       "nearestWalkNetworkNodeId": "WN142",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.87,
-      "distanceToBuildingFootprintPt": 1.91,
+      "distanceToWalkNetworkPt": 9.307,
+      "distanceToBuildingFootprintPt": 3.085,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC064",
@@ -5435,7 +5435,7 @@
         "previousEdgeId": "WE158",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 9.306,
+        "nearestEdgeDistancePx": 9.307,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5454,15 +5454,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 707.48,
-      "y": 654.601,
+      "x": 820.925,
+      "y": 523.73,
       "plane": [
         602.53,
         368.74
       ],
       "exteriorConnection": {
-        "x": 692.949,
-        "y": 649.705,
+        "x": 821.829,
+        "y": 508.422,
         "edgeId": "WE171",
         "nodeId": "WN156",
         "edgeStatus": "candidate"
@@ -5473,8 +5473,8 @@
       "nearestWalkNetworkNodeId": "WN156",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.82,
-      "distanceToBuildingFootprintPt": 2.29,
+      "distanceToWalkNetworkPt": 15.334,
+      "distanceToBuildingFootprintPt": 3.173,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC065",
@@ -5514,15 +5514,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 753.612,
-      "y": 720.015,
+      "x": 769.941,
+      "y": 585.437,
       "plane": [
         566.31,
         400.02
       ],
       "exteriorConnection": {
-        "x": 757.099,
-        "y": 725.863,
+        "x": 765.216,
+        "y": 590.339,
         "edgeId": "WE161",
         "nodeId": "WN134",
         "edgeStatus": "candidate"
@@ -5533,8 +5533,8 @@
       "nearestWalkNetworkNodeId": "WN134",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 4.04,
-      "distanceToBuildingFootprintPt": 1.98,
+      "distanceToWalkNetworkPt": 6.808,
+      "distanceToBuildingFootprintPt": 3.349,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC066",
@@ -5555,7 +5555,7 @@
         "previousEdgeId": "WE161",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 6.809,
+        "nearestEdgeDistancePx": 6.808,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5574,15 +5574,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 691.768,
-      "y": 858.498,
+      "x": 620.071,
+      "y": 562.178,
       "plane": [
         473.05,
         388.23
       ],
       "exteriorConnection": {
-        "x": 678.562,
-        "y": 851.352,
+        "x": 623.494,
+        "y": 547.558,
         "edgeId": "WE095",
         "nodeId": "WN085",
         "edgeStatus": "candidate"
@@ -5593,8 +5593,8 @@
       "nearestWalkNetworkNodeId": "WN085",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.86,
-      "distanceToBuildingFootprintPt": 1.79,
+      "distanceToWalkNetworkPt": 15.015,
+      "distanceToBuildingFootprintPt": 3.397,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC067",
@@ -5615,7 +5615,7 @@
         "previousEdgeId": "WE095",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 15.016,
+        "nearestEdgeDistancePx": 15.015,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5634,15 +5634,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 716.176,
-      "y": 828.127,
+      "x": 655.79,
+      "y": 577.743,
       "plane": [
         494.63,
         396.12
       ],
       "exteriorConnection": {
-        "x": 718.458,
-        "y": 814.359,
+        "x": 669.674,
+        "y": 576.327,
         "edgeId": "WE110",
         "nodeId": "WN102",
         "edgeStatus": "candidate"
@@ -5653,8 +5653,8 @@
       "nearestWalkNetworkNodeId": "WN102",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.87,
-      "distanceToBuildingFootprintPt": 2.15,
+      "distanceToWalkNetworkPt": 13.956,
+      "distanceToBuildingFootprintPt": 3.468,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC068",
@@ -5694,15 +5694,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 742.898,
-      "y": 875.332,
+      "x": 617.272,
+      "y": 615.936,
       "plane": [
         467.81,
         415.48
       ],
       "exteriorConnection": {
-        "x": 779.189,
-        "y": 899.301,
+        "x": 603.688,
+        "y": 657.252,
         "edgeId": "WE081",
         "nodeId": "WN063",
         "edgeStatus": "candidate"
@@ -5713,8 +5713,8 @@
       "nearestWalkNetworkNodeId": "WN063",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 21.92,
-      "distanceToBuildingFootprintPt": 1.45,
+      "distanceToWalkNetworkPt": 43.492,
+      "distanceToBuildingFootprintPt": 2.758,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC069",
@@ -5754,15 +5754,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 748.002,
-      "y": 868.682,
+      "x": 625.03,
+      "y": 619.112,
       "plane": [
         472.51,
         417.09
       ],
       "exteriorConnection": {
-        "x": 783.797,
-        "y": 892.324,
+        "x": 611.631,
+        "y": 659.863,
         "edgeId": "WE081",
         "nodeId": "WN088",
         "edgeStatus": "candidate"
@@ -5773,8 +5773,8 @@
       "nearestWalkNetworkNodeId": "WN088",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 22.85,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 42.898,
+      "distanceToBuildingFootprintPt": 3.894,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC070",
@@ -5814,27 +5814,27 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 786.122,
-      "y": 609.571,
+      "x": 885.047,
+      "y": 587.765,
       "plane": [
         638.94,
         401.2
       ],
       "exteriorConnection": {
-        "x": 780.606,
-        "y": 619.049,
-        "edgeId": "WE582",
+        "x": 874.452,
+        "y": 584.934,
+        "edgeId": "WE693",
         "nodeId": "WN538",
         "edgeStatus": "candidate"
       },
       "interiorConnection": null,
       "direction": null,
-      "nearestWalkNetworkEdgeId": "WE582",
+      "nearestWalkNetworkEdgeId": "WE693",
       "nearestWalkNetworkNodeId": "WN538",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 8.32,
-      "distanceToBuildingFootprintPt": 1.52,
+      "distanceToWalkNetworkPt": 10.966,
+      "distanceToBuildingFootprintPt": 2.566,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC071",
@@ -5855,7 +5855,7 @@
         "previousEdgeId": "WE206",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 10.967,
+        "nearestEdgeDistancePx": 10.966,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5874,27 +5874,27 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 792.452,
-      "y": 600.972,
+      "x": 895.009,
+      "y": 591.612,
       "plane": [
         644.99,
         403.15
       ],
       "exteriorConnection": {
-        "x": 781.596,
-        "y": 619.626,
-        "edgeId": "WE582",
+        "x": 874.157,
+        "y": 586.04,
+        "edgeId": "WE693",
         "nodeId": "WN538",
         "edgeStatus": "candidate"
       },
       "interiorConnection": null,
       "direction": null,
-      "nearestWalkNetworkEdgeId": "WE582",
+      "nearestWalkNetworkEdgeId": "WE693",
       "nearestWalkNetworkNodeId": "WN538",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 13.89,
-      "distanceToBuildingFootprintPt": 1.63,
+      "distanceToWalkNetworkPt": 21.584,
+      "distanceToBuildingFootprintPt": 2.743,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC072",
@@ -5915,7 +5915,7 @@
         "previousEdgeId": "WE206",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 21.583,
+        "nearestEdgeDistancePx": 21.584,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -5934,15 +5934,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 735.784,
-      "y": 783.262,
+      "x": 704.233,
+      "y": 584.865,
       "plane": [
         524.8,
         399.73
       ],
       "exteriorConnection": {
-        "x": 722.607,
-        "y": 775.621,
+        "x": 708.141,
+        "y": 570.143,
         "edgeId": "WE139",
         "nodeId": "WN117",
         "edgeStatus": "candidate"
@@ -5953,8 +5953,8 @@
       "nearestWalkNetworkNodeId": "WN117",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.83,
-      "distanceToBuildingFootprintPt": 2,
+      "distanceToWalkNetworkPt": 15.232,
+      "distanceToBuildingFootprintPt": 3.806,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC073",
@@ -5994,15 +5994,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 737.787,
-      "y": 796.544,
+      "x": 691.944,
+      "y": 590.29,
       "plane": [
         516.68,
         402.48
       ],
       "exteriorConnection": {
-        "x": 736.701,
-        "y": 800.086,
+        "x": 688.242,
+        "y": 590.173,
         "edgeId": "WE127",
         "nodeId": "WN114",
         "edgeStatus": "candidate"
@@ -6013,8 +6013,8 @@
       "nearestWalkNetworkNodeId": "WN114",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 2.31,
-      "distanceToBuildingFootprintPt": 1.85,
+      "distanceToWalkNetworkPt": 3.704,
+      "distanceToBuildingFootprintPt": 2.979,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC074",
@@ -6054,15 +6054,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "automatic",
       "doorTypeLabelJa": "自動ドア（白抜き矢印）",
-      "x": 758.078,
-      "y": 755.699,
+      "x": 736.687,
+      "y": 599.128,
       "plane": [
         544.4,
         406.96
       ],
       "exteriorConnection": {
-        "x": 753.577,
-        "y": 750.008,
+        "x": 740.994,
+        "y": 593.289,
         "edgeId": "WE149",
         "nodeId": "WN130",
         "edgeStatus": "candidate"
@@ -6073,8 +6073,8 @@
       "nearestWalkNetworkNodeId": "WN130",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 4.29,
-      "distanceToBuildingFootprintPt": 1.6,
+      "distanceToWalkNetworkPt": 7.256,
+      "distanceToBuildingFootprintPt": 2.585,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC075",
@@ -6114,15 +6114,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 775.086,
-      "y": 722.698,
+      "x": 772.999,
+      "y": 606.861,
       "plane": [
         566.86,
         410.88
       ],
       "exteriorConnection": {
-        "x": 773.599,
-        "y": 718.356,
+        "x": 776.797,
+        "y": 604.285,
         "edgeId": "WE161",
         "nodeId": "WN145",
         "edgeStatus": "candidate"
@@ -6133,8 +6133,8 @@
       "nearestWalkNetworkNodeId": "WN145",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 2.85,
-      "distanceToBuildingFootprintPt": 4.14,
+      "distanceToWalkNetworkPt": 4.59,
+      "distanceToBuildingFootprintPt": 6.678,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC076",
@@ -6155,7 +6155,7 @@
         "previousEdgeId": "WE161",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 4.589,
+        "nearestEdgeDistancePx": 4.59,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -6174,15 +6174,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 789.785,
-      "y": 803.969,
+      "x": 698.452,
+      "y": 642.41,
       "plane": [
         517.43,
         428.9
       ],
       "exteriorConnection": {
-        "x": 782.978,
-        "y": 814.69,
+        "x": 686.318,
+        "y": 638.662,
         "edgeId": "WE108",
         "nodeId": "WN108",
         "edgeStatus": "candidate"
@@ -6193,8 +6193,8 @@
       "nearestWalkNetworkNodeId": "WN108",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 7.67,
-      "distanceToBuildingFootprintPt": 2.86,
+      "distanceToWalkNetworkPt": 12.7,
+      "distanceToBuildingFootprintPt": 5.434,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC077",
@@ -6215,7 +6215,7 @@
         "previousEdgeId": "WE108",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 12.699,
+        "nearestEdgeDistancePx": 12.7,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -6234,15 +6234,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 864.418,
-      "y": 1011.871,
+      "x": 517.487,
+      "y": 769.08,
       "plane": [
         394.83,
         493.11
       ],
       "exteriorConnection": {
-        "x": 863.867,
-        "y": 1013.316,
+        "x": 515.947,
+        "y": 768.929,
         "edgeId": "WE054",
         "nodeId": "WN055",
         "edgeStatus": "candidate"
@@ -6253,8 +6253,8 @@
       "nearestWalkNetworkNodeId": "WN055",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.95,
-      "distanceToBuildingFootprintPt": 2.27,
+      "distanceToWalkNetworkPt": 1.547,
+      "distanceToBuildingFootprintPt": 3.73,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC078",
@@ -6294,15 +6294,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 859.606,
-      "y": 1023.226,
+      "x": 505.266,
+      "y": 767.423,
       "plane": [
         387.21,
         492.27
       ],
       "exteriorConnection": {
-        "x": 863.445,
-        "y": 1013.155,
+        "x": 515.992,
+        "y": 768.478,
         "edgeId": "WE054",
         "nodeId": "WN055",
         "edgeStatus": "candidate"
@@ -6313,8 +6313,8 @@
       "nearestWalkNetworkNodeId": "WN055",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.79,
-      "distanceToBuildingFootprintPt": 2.33,
+      "distanceToWalkNetworkPt": 10.778,
+      "distanceToBuildingFootprintPt": 3.53,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC079",
@@ -6354,15 +6354,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 823.258,
-      "y": 1124.198,
+      "x": 398.29,
+      "y": 758.9,
       "plane": [
         320.12,
         487.95
       ],
       "exteriorConnection": {
-        "x": 812.9,
-        "y": 1125.065,
+        "x": 394.731,
+        "y": 749.135,
         "edgeId": "WE027",
         "nodeId": "WN025",
         "edgeStatus": "candidate"
@@ -6373,8 +6373,8 @@
       "nearestWalkNetworkNodeId": "WN025",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 5.21,
-      "distanceToBuildingFootprintPt": 2.08,
+      "distanceToWalkNetworkPt": 10.393,
+      "distanceToBuildingFootprintPt": 4.001,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC080",
@@ -6395,7 +6395,7 @@
         "previousEdgeId": "WE027",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 10.394,
+        "nearestEdgeDistancePx": 10.393,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -6414,15 +6414,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 994.542,
-      "y": 568.881,
+      "x": 979.104,
+      "y": 778.154,
       "plane": [
         686.12,
         497.71
       ],
       "exteriorConnection": {
-        "x": 994.181,
-        "y": 570.008,
+        "x": 977.921,
+        "y": 778.102,
         "edgeId": "WE236",
         "nodeId": "WN208",
         "edgeStatus": "candidate"
@@ -6433,8 +6433,8 @@
       "nearestWalkNetworkNodeId": "WN208",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.74,
-      "distanceToBuildingFootprintPt": 2.39,
+      "distanceToWalkNetworkPt": 1.184,
+      "distanceToBuildingFootprintPt": 3.885,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC081",
@@ -6474,15 +6474,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 888.953,
-      "y": 993.643,
+      "x": 541.525,
+      "y": 787.959,
       "plane": [
         408.81,
         502.68
       ],
       "exteriorConnection": {
-        "x": 887.702,
-        "y": 993.133,
+        "x": 541.688,
+        "y": 786.617,
         "edgeId": "WE057",
         "nodeId": "WN056",
         "edgeStatus": "candidate"
@@ -6493,8 +6493,8 @@
       "nearestWalkNetworkNodeId": "WN056",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.71,
-      "distanceToBuildingFootprintPt": 2.33,
+      "distanceToWalkNetworkPt": 1.352,
+      "distanceToBuildingFootprintPt": 3.599,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC082",
@@ -6515,7 +6515,7 @@
         "previousEdgeId": "WE057",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 1.351,
+        "nearestEdgeDistancePx": 1.352,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -6534,15 +6534,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 895.309,
-      "y": 1075.891,
+      "x": 463.842,
+      "y": 815.715,
       "plane": [
         357.9,
         516.75
       ],
       "exteriorConnection": {
-        "x": 894.109,
-        "y": 1074.789,
+        "x": 464.59,
+        "y": 814.269,
         "edgeId": "WE037",
         "nodeId": "WN051",
         "edgeStatus": "candidate"
@@ -6553,8 +6553,8 @@
       "nearestWalkNetworkNodeId": "WN051",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.9,
-      "distanceToBuildingFootprintPt": 2.24,
+      "distanceToWalkNetworkPt": 1.628,
+      "distanceToBuildingFootprintPt": 3.653,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC083",
@@ -6575,7 +6575,7 @@
         "previousEdgeId": "WE037",
         "previousEdgeStatus": "candidate",
         "previousConnectionStatus": "candidate",
-        "nearestEdgeDistancePx": 1.629,
+        "nearestEdgeDistancePx": 1.628,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -6594,15 +6594,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1005.065,
-      "y": 585.792,
+      "x": 965.554,
+      "y": 792.753,
       "plane": [
         676.61,
         505.11
       ],
       "exteriorConnection": {
-        "x": 1000.121,
-        "y": 584.351,
+        "x": 965.645,
+        "y": 787.604,
         "edgeId": "WE225",
         "nodeId": "WN206",
         "edgeStatus": "candidate"
@@ -6613,8 +6613,8 @@
       "nearestWalkNetworkNodeId": "WN206",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 2.64,
-      "distanceToBuildingFootprintPt": 1.92,
+      "distanceToWalkNetworkPt": 5.15,
+      "distanceToBuildingFootprintPt": 3.813,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC084",
@@ -6654,15 +6654,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1010.477,
-      "y": 557.376,
+      "x": 994.393,
+      "y": 790.504,
       "plane": [
         694.99,
         503.97
       ],
       "exteriorConnection": {
-        "x": 1007.697,
-        "y": 558.184,
+        "x": 992.882,
+        "y": 788.035,
         "edgeId": "WE263",
         "nodeId": "WN210",
         "edgeStatus": "candidate"
@@ -6673,8 +6673,8 @@
       "nearestWalkNetworkNodeId": "WN210",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 1.47,
-      "distanceToBuildingFootprintPt": 2.11,
+      "distanceToWalkNetworkPt": 2.895,
+      "distanceToBuildingFootprintPt": 3.544,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC085",
@@ -6714,15 +6714,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1015.861,
-      "y": 630.436,
+      "x": 925.32,
+      "y": 814.907,
       "plane": [
         649.74,
         516.34
       ],
       "exteriorConnection": {
-        "x": 1015.799,
-        "y": 630.809,
+        "x": 924.944,
+        "y": 814.945,
         "edgeId": "WE212",
         "nodeId": "WN174",
         "edgeStatus": "candidate"
@@ -6733,8 +6733,8 @@
       "nearestWalkNetworkNodeId": "WN174",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.24,
-      "distanceToBuildingFootprintPt": 2.23,
+      "distanceToWalkNetworkPt": 0.378,
+      "distanceToBuildingFootprintPt": 3.556,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC086",
@@ -6774,15 +6774,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 943.173,
-      "y": 1024.274,
+      "x": 526.226,
+      "y": 848.325,
       "plane": [
         395.24,
         533.28
       ],
       "exteriorConnection": {
-        "x": 942.116,
-        "y": 1023.297,
+        "x": 526.891,
+        "y": 847.048,
         "edgeId": "WE056",
         "nodeId": "WN051",
         "edgeStatus": "candidate"
@@ -6793,8 +6793,8 @@
       "nearestWalkNetworkNodeId": "WN051",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.8,
-      "distanceToBuildingFootprintPt": 2.17,
+      "distanceToWalkNetworkPt": 1.44,
+      "distanceToBuildingFootprintPt": 3.492,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC087",
@@ -6834,15 +6834,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1081.948,
-      "y": 591.107,
+      "x": 980.64,
+      "y": 868.329,
       "plane": [
         681.27,
         543.42
       ],
       "exteriorConnection": {
-        "x": 1081.564,
-        "y": 591.725,
+        "x": 979.943,
+        "y": 868.121,
         "edgeId": "WE234",
         "nodeId": "WN200",
         "edgeStatus": "candidate"
@@ -6853,8 +6853,8 @@
       "nearestWalkNetworkNodeId": "WN200",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.43,
-      "distanceToBuildingFootprintPt": 3.55,
+      "distanceToWalkNetworkPt": 0.727,
+      "distanceToBuildingFootprintPt": 5.973,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC088",
@@ -6875,7 +6875,7 @@
         "previousEdgeId": "WE234",
         "previousEdgeStatus": "unverified",
         "previousConnectionStatus": "unverified",
-        "nearestEdgeDistancePx": 0.728,
+        "nearestEdgeDistancePx": 0.727,
         "sourceIds": [
           "SRC-OFFICIAL-MAP-2023"
         ]
@@ -6894,15 +6894,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1090.966,
-      "y": 592.379,
+      "x": 981.784,
+      "y": 877.364,
       "plane": [
         681.41,
         548
       ],
       "exteriorConnection": {
-        "x": 1088.638,
-        "y": 596.124,
+        "x": 977.559,
+        "y": 876.102,
         "edgeId": "WE234",
         "nodeId": "WN200",
         "edgeStatus": "candidate"
@@ -6913,8 +6913,8 @@
       "nearestWalkNetworkNodeId": "WN200",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 2.6,
-      "distanceToBuildingFootprintPt": 2.05,
+      "distanceToWalkNetworkPt": 4.409,
+      "distanceToBuildingFootprintPt": 2.585,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC089",
@@ -6954,15 +6954,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1001.643,
-      "y": 950.622,
+      "x": 612.661,
+      "y": 885.373,
       "plane": [
         447.5,
         552.06
       ],
       "exteriorConnection": {
-        "x": 1002.41,
-        "y": 951.062,
+        "x": 612.438,
+        "y": 886.229,
         "edgeId": "WE074",
         "nodeId": "WN068",
         "edgeStatus": "candidate"
@@ -6973,8 +6973,8 @@
       "nearestWalkNetworkNodeId": "WN068",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.47,
-      "distanceToBuildingFootprintPt": 3.7,
+      "distanceToWalkNetworkPt": 0.884,
+      "distanceToBuildingFootprintPt": 6.688,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC090",
@@ -7014,15 +7014,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1018.817,
-      "y": 943.501,
+      "x": 624.046,
+      "y": 900.07,
       "plane": [
         453.75,
         559.51
       ],
       "exteriorConnection": {
-        "x": 1014.842,
-        "y": 939.254,
+        "x": 627.099,
+        "y": 895.118,
         "edgeId": "WE074",
         "nodeId": "WN075",
         "edgeStatus": "candidate"
@@ -7033,8 +7033,8 @@
       "nearestWalkNetworkNodeId": "WN075",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 3.37,
-      "distanceToBuildingFootprintPt": 1.64,
+      "distanceToWalkNetworkPt": 5.817,
+      "distanceToBuildingFootprintPt": 2.746,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC091",
@@ -7074,15 +7074,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1161.414,
-      "y": 619.96,
+      "x": 973.696,
+      "y": 952.584,
       "plane": [
         671.44,
         586.13
       ],
       "exteriorConnection": {
-        "x": 1160.236,
-        "y": 620.996,
+        "x": 972.387,
+        "y": 951.72,
         "edgeId": "WE212",
         "nodeId": "WN204",
         "edgeStatus": "candidate"
@@ -7093,8 +7093,8 @@
       "nearestWalkNetworkNodeId": "WN204",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 0.86,
-      "distanceToBuildingFootprintPt": 1.68,
+      "distanceToWalkNetworkPt": 1.569,
+      "distanceToBuildingFootprintPt": 3.116,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC092",
@@ -7134,15 +7134,15 @@
       "usableForProvisionalEntry": true,
       "doorType": "manual",
       "doorTypeLabelJa": "手動ドア（黒矢印）",
-      "x": 1500.688,
-      "y": 187.626,
+      "x": 1480.021,
+      "y": 1166.252,
       "plane": [
         977.79,
         694.44
       ],
       "exteriorConnection": {
-        "x": 1504.055,
-        "y": 194.273,
+        "x": 1474.493,
+        "y": 1171.248,
         "edgeId": "WE293",
         "nodeId": "WN254",
         "edgeStatus": "candidate"
@@ -7153,8 +7153,8 @@
       "nearestWalkNetworkNodeId": "WN254",
       "nearestWalkNetworkEdgeStatus": "candidate",
       "connectionStatus": "candidate",
-      "distanceToWalkNetworkPt": 4.49,
-      "distanceToBuildingFootprintPt": 2.15,
+      "distanceToWalkNetworkPt": 7.451,
+      "distanceToBuildingFootprintPt": 3.601,
       "connectedToWalkNetwork": false,
       "sourceImplementationReady": false,
       "source": "phase6b-walk-tracing/entrance-candidates.json#EC093",

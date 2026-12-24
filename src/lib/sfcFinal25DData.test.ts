@@ -92,12 +92,13 @@ describe('SFC final 2.5D data loading / integrity', () => {
   it('loads and validates the bundled final JSON (buildings, roofs, projection, labels, layers)', () => {
     expect(typeof FINAL25D_DATA_VERSION).toBe('string')
     expect(data.meta.version).toBe('Phase 3-C')
-    expect(data.meta.canvas).toEqual({ w: 1626, h: 1462 })
+    expect(data.meta.canvas).toEqual({ w: 1655, h: 1408 })
     const params = data.meta.projection.params
     expect(params.theta_deg).toBe(-12)
     expect(params.tilt).toBe(0.78)
     expect(params.scale).toBe(2)
-    expect(params.origin).toEqual({ ox: -264.43, oy: 1454.41 })
+    expect(params.rotation_deg).toBeCloseTo(74.7565535803123, 9)
+    expect(params.origin).toEqual({ ox: -206.28, oy: -203.7 })
     expect(data.meta.projection.inverse).toContain('xw')
     expect(data.meta.projection.forward).toContain('screenX')
 
