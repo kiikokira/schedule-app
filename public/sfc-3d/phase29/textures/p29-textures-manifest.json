@@ -1,0 +1,44 @@
+{
+  "schema": "phase29-sfc-textures-v1",
+  "generatedAt": "2026-12-24",
+  "sourcePolicy": "All Phase29 textures are original project-generated Pillow/numpy work. No Street View, Google Maps, SNS or third-party photos were downloaded or used.",
+  "license": "Project-generated own work (CC0-compatible); GSI DEM5A geometry remains PDL1.0 with attribution.",
+  "files": {
+    "p29_alpha_facade.jpg": {
+      "bytes": 44597,
+      "sha256": "f08dcac5400912fa19df838d30dd5731c0885a5d674da47061a86ccde34ff61a"
+    },
+    "p29_mu_facade.jpg": {
+      "bytes": 49735,
+      "sha256": "ee42e62cb3743766be26eb601832400490d9563d7edd2d224aa8fcd2800d3724"
+    },
+    "p29_mu_glass.jpg": {
+      "bytes": 43104,
+      "sha256": "97e28de1c51ac8a7c667eab78e2e4f85d44cc35d6d5a3bb98349e0ff5e21ae2c"
+    },
+    "p29_omega_facade.jpg": {
+      "bytes": 48822,
+      "sha256": "542f68ae90c22bcf3c24137f0b1fb341749f2500f3a87e5e66a36b765465123f"
+    },
+    "p29_paving.jpg": {
+      "bytes": 29650,
+      "sha256": "74b065fb874887e918f923f40d31040eb14cce603ce59f2e9bfb6a615e084cad"
+    },
+    "p29_roof.jpg": {
+      "bytes": 25752,
+      "sha256": "2a3333d7b43807fc8408e35daacc475a14b7d7c5077d6ca01c3667d21cd8f7dd"
+    },
+    "p29_sign.jpg": {
+      "bytes": 27637,
+      "sha256": "f79ad927300b5e1401193f32681a5a302a24caeee22234968cf7c2307d3f63cf"
+    },
+    "p29_stair_concrete.jpg": {
+      "bytes": 35595,
+      "sha256": "5171bb77bb2592f8f127163fec0715fc1ef03e16f412ee7f7dc1d418713fee04"
+    },
+    "p29_water.jpg": {
+      "bytes": 48803,
+      "sha256": "eaa9516d808eae27a8b4ab30bc0725b91fd056adf234362fa098bc925da46e2d"
+    }
+  }
+}

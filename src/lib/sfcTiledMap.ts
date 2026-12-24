@@ -1,7 +1,7 @@
 // Tiled JSON（subset）→ ゲーム用マップ要素への変換。加算のみ、既存マップの置換はしない。
 // 対応範囲: orthogonal / tilelayer(data配列) / objectgroup(point・rect・polygon)。
 // 既存Scene型との互換: { mapW, mapH, blockers, hotspots, labels, spawn } を返す。
-// 既定の表示はlegacy維持のため、本モジュールは ?sfcmap=tiled 時のみ使う。
+// 既定はGSI表示で使う。`?sfcmap=legacy` 時のみlegacy表示になる。
 
 export type TiledRect = { x: number; y: number; w: number; h: number }
 export type TiledBlocker = { kind: 'rect'; x: number; y: number; w: number; h: number }

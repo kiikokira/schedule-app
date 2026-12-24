@@ -1,0 +1,252 @@
+// SFC 2.5D（Phase 3-C B案確定）の投影・カメラ・ポリゴン判定（DOM/Canvas非依存の純粋関数）。
+// 投影パラメータは完成済みJSON（sfc-final-2.5d.json）の meta.projection.params をそのまま使う。
+// 形状・位置・回転・tilt・scale をアプリ側で変更してはならない。表示フィットはカメラ側で行う。
+
+export type Point = { x: number; y: number }
+
+export type Final25DProjectionParams = {
+  theta_deg: number
+  tilt: number
+  scale: number
+  origin: { ox: number; oy: number }
+  canvas: { w: number; h: number }
+}
+
+export type Final25DScreenPoint = { x: number; y: number }
+export type Final25DWorldPoint = { xw: number; yw: number }
+export type Final25DPlanePoint = { xSvg: number; ySvg: number }
+
+function trig(p: Final25DProjectionParams): { cos: number; sin: number } {
+  const t = (p.theta_deg * Math.PI) / 180
+  return { cos: Math.cos(t), sin: Math.sin(t) }
+}
+
+/** world（x=東, y=北）→ 2.5Dスクリーン座標（並行投影・単一アフィン）。 */
+export function worldToScreen(xw: number, yw: number, p: Final25DProjectionParams): Final25DScreenPoint {
+  const { cos, sin } = trig(p)
+  return {
+    x: p.scale * (xw * cos - yw * sin) + p.origin.ox,
+    y: -p.scale * p.tilt * (xw * sin + yw * cos) + p.origin.oy,
+  }
+}
+
+/** 2.5Dスクリーン座標 → world（逆変換）。 */
+export function screenToWorld(x: number, y: number, p: Final25DProjectionParams): Final25DWorldPoint {
+  const { cos, sin } = trig(p)
+  const a = (x - p.origin.ox) / p.scale
+  const b = -(y - p.origin.oy) / (p.scale * p.tilt)
+  return {
+    xw: a * cos + b * sin,
+    yw: -a * sin + b * cos,
+  }
+}
+
+/** クリーンSVG平面座標（y下向き）→ world。xw = y_svg, yw = x_svg。 */
+export function planeToWorld(xSvg: number, ySvg: number): Final25DWorldPoint {
+  return { xw: ySvg, yw: xSvg }
+}
+
+/** world → クリーンSVG平面座標。x_svg = yw, y_svg = xw。 */
+export function worldToPlane(w: Final25DWorldPoint): Final25DPlanePoint {
+  return { xSvg: w.yw, ySvg: w.xw }
+}
+
+export function planeToScreen(xSvg: number, ySvg: number, p: Final25DProjectionParams): Final25DScreenPoint {
+  const w = planeToWorld(xSvg, ySvg)
+  return worldToScreen(w.xw, w.yw, p)
+}
+
+export function screenToPlane(x: number, y: number, p: Final25DProjectionParams): Final25DPlanePoint {
+  return worldToPlane(screenToWorld(x, y, p))
+}
+
+/**
+ * 画面上の北方向（world +yw）の角度（rad）。スクリーン上向きを0とし、時計回りが正。
+ * 投影式から直接導出する（JSONメタの説明文ではなく順変換式を正とする）。
+ */
+export function northScreenAngleRad(p: Final25DProjectionParams): number {
+  const { cos, sin } = trig(p)
+  // world (0,1) のスクリーン方向ベクトル（平行移動成分を除く）
+  const dx = -p.scale * sin
+  const dy = -p.scale * p.tilt * cos
+  return Math.atan2(dx, -dy)
+}
+
+/** パス文字列（絶対M/L/Z）をリング配列に分解する。データはM/L/Zのみ使用。 */
+export function parsePathRings(d: string): Point[][] {
+  const rings: Point[][] = []
+  const parts = d.split(/(?=[Mm])/)
+  for (const part of parts) {
+    const pts: Point[] = []
+    for (const m of part.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)) {
+      pts.push({ x: Number(m[1]), y: Number(m[2]) })
+    }
+    if (pts.length > 0) rings.push(pts)
+  }
+  return rings
+}
+
+/** 単一リングに対する even-odd の内外判定。 */
+export function pointInRing(pt: Point, ring: readonly Point[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i].x
+    const yi = ring[i].y
+    const xj = ring[j].x
+    const yj = ring[j].y
+    if (yi > pt.y !== yj > pt.y) {
+      const xCross = ((xj - xi) * (pt.y - yi)) / (yj - yi) + xi
+      if (pt.x < xCross) inside = !inside
+    }
+  }
+  return inside
+}
+
+/** 複数リング（even-odd）の内外判定。穴あき・複数パーツをそのまま扱う。 */
+export function pointInRings(pt: Point, rings: readonly Point[][]): boolean {
+  let inside = false
+  for (const ring of rings) {
+    if (ring.length >= 3 && pointInRing(pt, ring)) inside = !inside
+  }
+  return inside
+}
+
+// ---------------------------------------------------------------------------
+// カメラ（表示フィット・パン・ズーム）。カメラは投影パラメータを変更しない。
+// scale は「論理マップpx（1626x1462系）あたりのCSS px」。
+// ---------------------------------------------------------------------------
+
+export type Final25DViewport = { width: number; height: number }
+export type Final25DCamera = { cx: number; cy: number; scale: number; fitScale: number }
+
+export const FINAL25D_FIT_PADDING = 8
+export const FINAL25D_MAX_ZOOM_FACTOR = 4
+/**
+ * これ以下（fit比）は全体表示用 overview、超えると詳細表示用 detail。
+ * production JSON は 4/7 ラベル、Phase 9 の全80棟ラベルでは overview/detail とも80候補を
+ * 描画時にビューポート外除外・重なり回避して配置する。
+ */
+export const FINAL25D_DETAIL_ZOOM_THRESHOLD = 1.6
+
+function clamp(v: number, lo: number, hi: number): number {
+  if (v < lo) return lo
+  if (v > hi) return hi
+  return v
+}
+
+export function computeFitScale(
+  mapW: number,
+  mapH: number,
+  viewport: Final25DViewport,
+  padding = FINAL25D_FIT_PADDING,
+): number {
+  const vw = Math.max(1, viewport.width - padding * 2)
+  const vh = Math.max(1, viewport.height - padding * 2)
+  return Math.min(vw / mapW, vh / mapH)
+}
+
+/** キャンパス全体（看護医療学部棟を含む 1626x1462 の全範囲）が収まる初期カメラ。 */
+export function fitCamera(
+  mapW: number,
+  mapH: number,
+  viewport: Final25DViewport,
+  padding = FINAL25D_FIT_PADDING,
+): Final25DCamera {
+  const fitScale = computeFitScale(mapW, mapH, viewport, padding)
+  return { cx: mapW / 2, cy: mapH / 2, scale: fitScale, fitScale }
+}
+
+/** 縮小率の下限（fit）・上限（fit*4）と、地図が画面から大きくはみ出さない中心範囲を適用する。 */
+export function clampCamera(
+  cam: Final25DCamera,
+  mapW: number,
+  mapH: number,
+  viewport: Final25DViewport,
+  padding = FINAL25D_FIT_PADDING,
+): Final25DCamera {
+  const fitScale = computeFitScale(mapW, mapH, viewport, padding)
+  const rawScale = Number.isFinite(cam.scale) && cam.scale > 0 ? cam.scale : fitScale
+  const scale = clamp(rawScale, fitScale, fitScale * FINAL25D_MAX_ZOOM_FACTOR)
+  const halfW = viewport.width / (2 * scale)
+  const halfH = viewport.height / (2 * scale)
+  const cx = mapW <= halfW * 2 ? mapW / 2 : clamp(Number.isFinite(cam.cx) ? cam.cx : mapW / 2, halfW, mapW - halfW)
+  const cy = mapH <= halfH * 2 ? mapH / 2 : clamp(Number.isFinite(cam.cy) ? cam.cy : mapH / 2, halfH, mapH - halfH)
+  return { cx, cy, scale, fitScale }
+}
+
+export function mapToCanvas(cam: Final25DCamera, viewport: Final25DViewport, p: Point): Point {
+  return {
+    x: (p.x - cam.cx) * cam.scale + viewport.width / 2,
+    y: (p.y - cam.cy) * cam.scale + viewport.height / 2,
+  }
+}
+
+export function canvasToMap(cam: Final25DCamera, viewport: Final25DViewport, p: Point): Point {
+  return {
+    x: cam.cx + (p.x - viewport.width / 2) / cam.scale,
+    y: cam.cy + (p.y - viewport.height / 2) / cam.scale,
+  }
+}
+
+export function panCamera(
+  cam: Final25DCamera,
+  dxCss: number,
+  dyCss: number,
+  mapW: number,
+  mapH: number,
+  viewport: Final25DViewport,
+  padding = FINAL25D_FIT_PADDING,
+): Final25DCamera {
+  return clampCamera(
+    { ...cam, cx: cam.cx - dxCss / cam.scale, cy: cam.cy - dyCss / cam.scale },
+    mapW,
+    mapH,
+    viewport,
+    padding,
+  )
+}
+
+/** anchorCss（ビューポート左上原点）の下の地図点を固定したまま拡大縮小する。 */
+export function zoomCameraAt(
+  cam: Final25DCamera,
+  factor: number,
+  anchorCss: Point,
+  mapW: number,
+  mapH: number,
+  viewport: Final25DViewport,
+  padding = FINAL25D_FIT_PADDING,
+): Final25DCamera {
+  if (!Number.isFinite(factor) || factor <= 0) return clampCamera(cam, mapW, mapH, viewport, padding)
+  const fitScale = computeFitScale(mapW, mapH, viewport, padding)
+  const scale = clamp(cam.scale * factor, fitScale, fitScale * FINAL25D_MAX_ZOOM_FACTOR)
+  const anchorMap = canvasToMap(cam, viewport, anchorCss)
+  const cx = anchorMap.x - (anchorCss.x - viewport.width / 2) / scale
+  const cy = anchorMap.y - (anchorCss.y - viewport.height / 2) / scale
+  return clampCamera({ cx, cy, scale, fitScale }, mapW, mapH, viewport, padding)
+}
+
+/** 画面サイズ変更時：fit表示中は再フィット、それ以外は中心を維持してクランプし直す。 */
+export function resizeCamera(
+  cam: Final25DCamera,
+  wasFit: boolean,
+  mapW: number,
+  mapH: number,
+  viewport: Final25DViewport,
+  padding = FINAL25D_FIT_PADDING,
+): Final25DCamera {
+  if (wasFit) return fitCamera(mapW, mapH, viewport, padding)
+  const fitScale = computeFitScale(mapW, mapH, viewport, padding)
+  return clampCamera({ ...cam, fitScale }, mapW, mapH, viewport, padding)
+}
+
+export function labelDensityForCamera(cam: Final25DCamera): 'overview' | 'detail' {
+  return cam.scale <= cam.fitScale * FINAL25D_DETAIL_ZOOM_THRESHOLD ? 'overview' : 'detail'
+}
+
+/** 全体表示は labels.overview、拡大時は labels.detail（production JSON では4/7件、Phase 9 は各80件）。 */
+export function labelsForCamera<T>(
+  labels: { detail: readonly T[]; overview: readonly T[] },
+  cam: Final25DCamera,
+): readonly T[] {
+  return labelDensityForCamera(cam) === 'overview' ? labels.overview : labels.detail
+}

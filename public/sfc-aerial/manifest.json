@@ -1,0 +1,106 @@
+{
+  "schema": "phase25-sfc-aerial-assets-v1",
+  "generatedAt": "2026-12-24",
+  "georeference": {
+    "source": "artifacts/sfc-map-phase25/research/georef-fit.json",
+    "matrixRows": [
+      [
+        4.052031425921461e-10,
+        -3.468219200300887e-08
+      ],
+      [
+        3.6385797113572954e-08,
+        4.5504802833815083e-10
+      ],
+      [
+        0.887284314692749,
+        0.3947957811725613
+      ]
+    ],
+    "rmseMeters": 7.369,
+    "calibrationPointCount": 16
+  },
+  "image": {
+    "orientation": "north-up (image +x = east metres, +y = south; north is up)",
+    "full": {
+      "file": "aerial-full.webp",
+      "width": 2048,
+      "height": 2167,
+      "localBounds": {
+        "eastMin": -903.731,
+        "eastMax": 903.731,
+        "northMin": -956.063,
+        "northMax": 956.063
+      }
+    },
+    "campusDetail": {
+      "file": "aerial-campus-detail.webp",
+      "width": 2048,
+      "height": 2867,
+      "localBounds": {
+        "eastMin": -753.494,
+        "eastMax": 56.008,
+        "northMin": -803.657,
+        "northMax": 329.616
+      },
+      "sourcePlaneRect": {
+        "xMin": 120,
+        "yMin": 120,
+        "xMax": 1080,
+        "yMax": 760
+      }
+    }
+  },
+  "aerialSource": {
+    "name": "国土地理院 地理院タイル（全国最新写真（シームレス））",
+    "tileUrlTemplate": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
+    "zoom": 18,
+    "tileRange": {
+      "xMin": 232595,
+      "xMax": 232611,
+      "yMin": 103477,
+      "yMax": 103494
+    },
+    "tileCount": 306,
+    "acquisitionDate": "2026-12-24",
+    "imageryDate": "unknown (GSI seamlessphoto tile vintage not stated per tile)",
+    "license": "国土地理院コンテンツ利用規約（公共データ利用規約 PDL1.0）",
+    "termsUrl": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+    "attribution": "出典：地理院タイル（全国最新写真（シームレス））を加工して作成",
+    "processing": "z18 tiles composited and resampled via Phase 25 plane→WebMercator affine; edited (composited/resampled/cropped)."
+  },
+  "terrainSource": {
+    "name": "国土地理院 標高タイル（DEM5A）",
+    "tileUrlTemplate": "https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/{z}/{x}/{y}.png",
+    "zoom": 15,
+    "tileRange": {
+      "xMin": 29073,
+      "xMax": 29077,
+      "yMin": 12933,
+      "yMax": 12937
+    },
+    "tileCount": 25,
+    "acquisitionDate": "2026-12-24",
+    "license": "国土地理院コンテンツ利用規約（公共データ利用規約 PDL1.0）",
+    "termsUrl": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+    "attribution": "出典：地理院タイル（DEM5A）を加工して作成",
+    "note": "標高はDEM5Aタイルを双線形補間した概略値。測量成果ではない。"
+  },
+  "assets": {
+    "aerial-full.webp": {
+      "bytes": 1403530,
+      "sha256": "d7df26961d25d7351ce8e6389b7ee41ba4a0f1c7d7f1fdeb38c50b405a5dadbb"
+    },
+    "aerial-campus-detail.webp": {
+      "bytes": 1187586,
+      "sha256": "c3f1303ff0c8056ea5b7147513983d9ac125e84a70b36876099651bea6759577"
+    },
+    "terrain.json": {
+      "bytes": 53627,
+      "sha256": "6667b95acbc322fd43b97ab63c6fad9f140fe570bf609a89b74c6407c9aa5c3b"
+    }
+  },
+  "licenceFiles": [
+    "artifacts/sfc-map-phase25/phase25-license-audit.json"
+  ]
+}

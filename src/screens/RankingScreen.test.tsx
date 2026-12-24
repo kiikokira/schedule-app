@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import RankingScreen from './RankingScreen'
 import { db } from '../db/database'
 import { todayStr } from '../lib/progress'
@@ -12,6 +12,11 @@ describe('RankingScreen', () => {
     await db.books.clear()
     await db.records.clear()
     await db.availability.clear()
+    // RPGタブ既定はGSI表示のため、本ファイルのRPG assertionsは ?sfcmap=legacy 経路で検証する。
+    window.history.pushState({}, '', '/?sfcmap=legacy')
+  })
+  afterEach(() => {
+    window.history.pushState({}, '', '/')
   })
   it('初期読了ページを加味した計画が達成時に達成表示になる（TodayPlanと同一）', async () => {
     const now = new Date().toISOString()

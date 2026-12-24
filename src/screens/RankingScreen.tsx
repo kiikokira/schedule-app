@@ -153,6 +153,13 @@ export default function RankingScreen({ onBack, today: todayProp, onOpenStage }:
   const showLeague = playMode !== 'rpg'
   const showRpg = playMode !== 'league'
   const [tab, setTab] = useState<'national' | 'league' | 'rpg'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const sfcmap = params.get('sfcmap')
+      if (sfcmap === 'aerial' || sfcmap === 'firstperson' || (sfcmap === 'final25d' && params.get('bridge') === '1')) {
+        return 'rpg'
+      }
+    }
     return playMode === 'league' ? 'league' : playMode === 'rpg' ? 'rpg' : 'national'
   })
   const [emblemBroken, setEmblemBroken] = useState(false)

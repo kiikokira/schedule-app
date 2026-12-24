@@ -1,0 +1,911 @@
+/// <reference types="vite/client" />
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import mapRaw from '../../public/maps/sfc-final-2.5d.json?raw'
+import {
+  LABEL_KIND_STYLES,
+  drawFinal25DBase,
+  drawFinal25DLabels,
+  drawFinal25DLogicalLabels,
+  final25DLabelFontSizePx,
+  findPlacedLabelAt,
+  layoutFinal25DLabels,
+  type Final25DRect,
+} from './sfcFinal25DArt'
+import {
+  OFFICIAL_FACILITY_NAMES,
+  buildPhase10Labels,
+  validateFinal25DMapData,
+  type Final25DLabel,
+} from './sfcFinal25DData'
+import { PHASE10_POLICY } from './sfcLabelPolicy'
+import {
+  FINAL25D_MAX_ZOOM_FACTOR,
+  computeFitScale,
+  type Final25DCamera,
+  type Final25DViewport,
+} from './sfcFinal25DProjection'
+
+const data = validateFinal25DMapData(JSON.parse(mapRaw) as unknown)
+
+type FillOp = {
+  type: 'fill'
+  fillStyle: string
+  alpha: number
+}
+type StrokeOp = {
+  type: 'stroke'
+  strokeStyle: string
+  alpha: number
+  lineWidth: number
+}
+type RectOp = {
+  type: 'rect'
+  fillStyle: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+type TextOp = {
+  type: 'fillText' | 'strokeText'
+  text: string
+  fillStyle: string
+  strokeStyle: string
+  lineWidth: number
+  x: number
+  y: number
+  font: string
+}
+type PathOp =
+  | { type: 'moveTo'; x: number; y: number }
+  | { type: 'lineTo'; x: number; y: number }
+  | { type: 'arc'; x: number; y: number; radius: number }
+type Op = FillOp | StrokeOp | RectOp | TextOp | PathOp
+
+type FakeCtxState = {
+  fillStyle: string
+  strokeStyle: string
+  lineWidth: number
+  lineJoin: string
+  globalAlpha: number
+  globalCompositeOperation: string
+  font: string
+  textAlign: string
+  textBaseline: string
+  save: () => void
+  restore: () => void
+  beginPath: () => void
+  moveTo: (x: number, y: number) => void
+  lineTo: (x: number, y: number) => void
+  arc: (x: number, y: number, radius: number, start: number, end: number) => void
+  closePath: () => void
+  fillRect: (x: number, y: number, w: number, h: number) => void
+  fill: (path?: unknown) => void
+  stroke: (path?: unknown) => void
+  measureText: (text: string) => { width: number }
+  strokeText: (text: string, x: number, y: number) => void
+  fillText: (text: string, x: number, y: number) => void
+}
+
+function createFakeCtx(): { ctx: CanvasRenderingContext2D; ops: Op[] } {
+  const ops: Op[] = []
+  const state: FakeCtxState = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineJoin: 'miter',
+    globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
+    font: '',
+    textAlign: 'start',
+    textBaseline: 'alphabetic',
+    save: () => {},
+    restore: () => {},
+    beginPath: () => {},
+    moveTo(x, y) {
+      ops.push({ type: 'moveTo', x, y })
+    },
+    lineTo(x, y) {
+      ops.push({ type: 'lineTo', x, y })
+    },
+    arc(x, y, radius) {
+      ops.push({ type: 'arc', x, y, radius })
+    },
+    closePath: () => {},
+    fillRect(x, y, w, h) {
+      ops.push({ type: 'rect', fillStyle: this.fillStyle, x, y, w, h })
+    },
+    fill(_path?: unknown) {
+      ops.push({ type: 'fill', fillStyle: this.fillStyle, alpha: this.globalAlpha })
+    },
+    stroke(_path?: unknown) {
+      ops.push({
+        type: 'stroke',
+        strokeStyle: this.strokeStyle,
+        alpha: this.globalAlpha,
+        lineWidth: this.lineWidth,
+      })
+    },
+    measureText(text: string) {
+      const m = /(\d+(?:\.\d+)?)px/.exec(this.font)
+      const fontSize = m ? Number(m[1]) : 16
+      return { width: [...text].length * fontSize * 0.85 }
+    },
+    strokeText(text: string, x: number, y: number) {
+      ops.push({
+        type: 'strokeText',
+        text,
+        fillStyle: this.fillStyle,
+        strokeStyle: this.strokeStyle,
+        lineWidth: this.lineWidth,
+        x,
+        y,
+        font: this.font,
+      })
+    },
+    fillText(text: string, x: number, y: number) {
+      ops.push({
+        type: 'fillText',
+        text,
+        fillStyle: this.fillStyle,
+        strokeStyle: this.strokeStyle,
+        lineWidth: this.lineWidth,
+        x,
+        y,
+        font: this.font,
+      })
+    },
+  }
+  return { ctx: state as unknown as CanvasRenderingContext2D, ops }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('drawFinal25DBase production JSON rendering', () => {
+  it('draws the production layer counts with equipment OFF (1334 fills, 81 roof strokes)', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBase(ctx, data, { showEquipment: false })
+
+    const rects = ops.filter((o): o is RectOp => o.type === 'rect')
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    const strokes = ops.filter((o): o is StrokeOp => o.type === 'stroke')
+
+    // background 1 rect
+    expect(rects).toHaveLength(1)
+    expect(rects[0]).toMatchObject({
+      fillStyle: data.ground.background.fill,
+      x: data.ground.background.rect[0],
+      y: data.ground.background.rect[1],
+      w: data.ground.background.rect[2],
+      h: data.ground.background.rect[3],
+    })
+
+    // ground 304 (green 3 + roads 295 + paths 0 + water 2 + sports 4)
+    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 1334
+    expect(fills).toHaveLength(1334)
+    expect(strokes).toHaveLength(81)
+
+    // Ground layer order: green -> roads -> water -> sports (paths is empty)
+    expect(fills.slice(0, 3).map((f) => f.fillStyle)).toEqual(
+      data.ground.green_areas.map((s) => s.fill),
+    )
+    expect(fills.slice(3, 3 + 295).map((f) => f.fillStyle)).toEqual(
+      data.ground.roads.map((s) => s.fill),
+    )
+    expect(fills.slice(298, 300).map((f) => f.fillStyle)).toEqual(
+      data.ground.water.map((s) => s.fill),
+    )
+    expect(fills.slice(300, 304).map((f) => f.fillStyle)).toEqual(
+      data.ground.sports_facilities.map((s) => s.fill),
+    )
+    // Real JSON road / water fills are present in the draw stream
+    expect(fills[3].fillStyle).toBe(data.ground.roads[0].fill)
+    expect(fills[298].fillStyle).toBe(data.ground.water[0].fill)
+
+    // Shadows drawn after ground, before buildings, with uniform alpha/color
+    const shadowFills = fills.slice(304, 385)
+    expect(shadowFills).toHaveLength(81)
+    for (const f of shadowFills) {
+      expect(f.fillStyle).toBe(data.shadows.color)
+      expect(f.alpha).toBeCloseTo(data.shadows.opacity, 6)
+    }
+
+    // Buildings drawn from JSON with walls -> bands -> roofs per building
+    const firstBuilding = data.buildings[0]
+    const buildingFills = fills.slice(385)
+    expect(buildingFills).toHaveLength(949)
+    const wallIndex = buildingFills.findIndex((f) => f.fillStyle === firstBuilding.colors.wall)
+    const bandIndex = buildingFills.findIndex(
+      (f, i) => i > wallIndex && f.fillStyle === firstBuilding.colors.band,
+    )
+    const roofIndex = buildingFills.findIndex(
+      (f, i) => i > bandIndex && f.fillStyle === firstBuilding.colors.roof,
+    )
+    expect(wallIndex).toBeGreaterThanOrEqual(0)
+    expect(bandIndex).toBeGreaterThan(wallIndex)
+    expect(roofIndex).toBeGreaterThan(bandIndex)
+
+    // Roofs carry the JSON stroke color/width; the first stroke is the first roof,
+    // immediately preceded by its roof fill (walls/bands/roofs order per building).
+    const firstStrokeIndex = ops.findIndex((o) => o.type === 'stroke')
+    expect(firstStrokeIndex).toBeGreaterThan(0)
+    expect(ops[firstStrokeIndex]).toMatchObject({
+      type: 'stroke',
+      strokeStyle: firstBuilding.colors.stroke,
+      lineWidth: firstBuilding.colors.strokeWidth,
+    })
+    expect(ops[firstStrokeIndex - 1]).toMatchObject({
+      type: 'fill',
+      fillStyle: firstBuilding.colors.roof,
+    })
+  })
+
+  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 2496 fills)', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBase(ctx, data, { showEquipment: true })
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    expect(fills).toHaveLength(2496)
+    expect(fills.slice(0, 1334)).toHaveLength(1334)
+
+    const accessibility = data.equipmentLayers.accessibility.paths
+    const direction = data.equipmentLayers.direction_markers.paths
+    const facilities = data.equipmentLayers.facilities.items
+    expect(accessibility).toHaveLength(1087)
+    expect(direction).toHaveLength(46)
+    expect(facilities).toHaveLength(29)
+
+    expect(fills.slice(1334, 1334 + 1087).map((f) => f.fillStyle)).toEqual(
+      accessibility.map((s) => s.fill),
+    )
+    expect(fills.slice(2421, 2421 + 46).map((f) => f.fillStyle)).toEqual(
+      direction.map((s) => s.fill),
+    )
+    expect(fills.slice(2467, 2496).map((f) => f.fillStyle)).toEqual(
+      facilities.map((item) => item.fill),
+    )
+    expect(fills[1334].fillStyle).toBe(accessibility[0].fill)
+    expect(fills[2421].fillStyle).toBe(direction[0].fill)
+    expect(fills[2467].fillStyle).toBe(facilities[0].fill)
+  })
+})
+
+describe('Phase 7 label style: white fill + black outline', () => {
+  const viewport: Final25DViewport = { width: 1626, height: 1462 }
+  const overviewCam: Final25DCamera = { cx: 813, cy: 731, scale: 1, fitScale: 1 }
+  const detailCam: Final25DCamera = { cx: 813, cy: 731, scale: 2, fitScale: 1 }
+
+  function withHostileColors(labels: readonly Final25DLabel[]): Final25DLabel[] {
+    return labels.map((l) => ({ ...l, fill: '#ff0000', halo: '#00ff00' }))
+  }
+
+  it('drawFinal25DLabels draws only verified overview (4) labels with #ffffff fill / #000000 stroke', () => {
+    const { ctx, ops } = createFakeCtx()
+    const labels = {
+      detail: withHostileColors(data.labels.detail),
+      overview: withHostileColors(data.labels.overview),
+    }
+    drawFinal25DLabels(ctx, labels, overviewCam, viewport)
+
+    const textOps = ops.filter((o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText')
+    const strokeTexts = textOps.filter((o) => o.type === 'strokeText')
+    const fillTexts = textOps.filter((o) => o.type === 'fillText')
+    expect(strokeTexts).toHaveLength(4)
+    expect(fillTexts).toHaveLength(4)
+    expect(new Set(fillTexts.map((o) => o.text))).toEqual(
+      new Set(data.labels.overview.map((l) => l.text)),
+    )
+    expect(new Set(strokeTexts.map((o) => o.text))).toEqual(
+      new Set(data.labels.overview.map((l) => l.text)),
+    )
+    for (const op of textOps) {
+      expect(op.strokeStyle).toBe('#000000')
+      expect(op.lineWidth).toBeGreaterThan(0)
+    }
+    for (const op of fillTexts) {
+      expect(op.fillStyle).toBe('#ffffff')
+    }
+    // Only official verified names are drawn; no B### IDs
+    for (const op of fillTexts) {
+      expect(Object.values(OFFICIAL_FACILITY_NAMES)).toContain(op.text)
+      expect(op.text).not.toMatch(/B\d{3}/)
+    }
+  })
+
+  it('drawFinal25DLabels draws only verified detail (7) labels with #ffffff fill / #000000 stroke', () => {
+    const { ctx, ops } = createFakeCtx()
+    const labels = {
+      detail: withHostileColors(data.labels.detail),
+      overview: withHostileColors(data.labels.overview),
+    }
+    // 全7ラベルが画面内に入る十分なビューポート（ビューポート外除外の影響を受けない）
+    drawFinal25DLabels(ctx, labels, detailCam, { width: 3200, height: 2400 })
+
+    const textOps = ops.filter((o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText')
+    const fillTexts = textOps.filter((o) => o.type === 'fillText')
+    const strokeTexts = textOps.filter((o) => o.type === 'strokeText')
+    expect(strokeTexts).toHaveLength(7)
+    expect(fillTexts).toHaveLength(7)
+    expect(new Set(fillTexts.map((o) => o.text))).toEqual(
+      new Set(data.labels.detail.map((l) => l.text)),
+    )
+    expect(new Set(strokeTexts.map((o) => o.text))).toEqual(
+      new Set(data.labels.detail.map((l) => l.text)),
+    )
+    for (const op of textOps) {
+      expect(op.strokeStyle).toBe('#000000')
+      expect(op.lineWidth).toBeGreaterThan(0)
+    }
+    for (const op of fillTexts) {
+      expect(op.fillStyle).toBe('#ffffff')
+    }
+    for (const op of fillTexts) {
+      expect(Object.values(OFFICIAL_FACILITY_NAMES)).toContain(op.text)
+      expect(op.text).not.toMatch(/B\d{3}/)
+    }
+  })
+
+  it('drawFinal25DLogicalLabels uses overview (4) for wide views and detail (7) for zoomed views, ignoring JSON colors', () => {
+    const mapW = data.meta.canvas.w
+
+    const overviewFake = createFakeCtx()
+    const hostile = {
+      detail: withHostileColors(data.labels.detail),
+      overview: withHostileColors(data.labels.overview),
+    }
+    drawFinal25DLogicalLabels(
+      overviewFake.ctx,
+      hostile,
+      { x: 200, y: 0, w: 1180, h: 1462 },
+      mapW,
+    )
+    const overviewTexts = overviewFake.ops.filter(
+      (o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText',
+    )
+    const overviewFills = overviewTexts.filter((o) => o.type === 'fillText')
+    expect(overviewFills).toHaveLength(4)
+    expect(new Set(overviewFills.map((o) => o.text))).toEqual(
+      new Set(data.labels.overview.map((l) => l.text)),
+    )
+    for (const op of overviewTexts) {
+      expect(op.strokeStyle).toBe('#000000')
+    }
+    for (const op of overviewFills) {
+      expect(op.fillStyle).toBe('#ffffff')
+    }
+
+    const detailFake = createFakeCtx()
+    drawFinal25DLogicalLabels(
+      detailFake.ctx,
+      hostile,
+      { x: 520, y: 0, w: 800, h: 1462 },
+      mapW,
+    )
+    const detailTexts = detailFake.ops.filter(
+      (o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText',
+    )
+    const detailFills = detailTexts.filter((o) => o.type === 'fillText')
+    expect(detailFills).toHaveLength(7)
+    expect(new Set(detailFills.map((o) => o.text))).toEqual(
+      new Set(data.labels.detail.map((l) => l.text)),
+    )
+    for (const op of detailTexts) {
+      expect(op.strokeStyle).toBe('#000000')
+      expect(op.text).not.toMatch(/B\d{3}/)
+      expect(Object.values(OFFICIAL_FACILITY_NAMES)).toContain(op.text)
+    }
+    for (const op of detailFills) {
+      expect(op.fillStyle).toBe('#ffffff')
+    }
+  })
+
+})
+
+describe('Phase 10 label kinds: styles, drawing, obstacles, overview placement, selection priority', () => {
+  const phone: Final25DViewport = { width: 390, height: 844 }
+  const desktop: Final25DViewport = { width: 1440, height: 900 }
+  const mapW = 1626
+  const mapH = 1462
+  const measure = (text: string, fs: number): number => [...text].length * fs * 0.85
+  const oneEmMeasure = (text: string, fontSizePx: number): number =>
+    [...text].length * fontSizePx
+
+  function fitCam(viewport: Final25DViewport): Final25DCamera {
+    const fitScale = computeFitScale(mapW, mapH, viewport)
+    return { cx: mapW / 2, cy: mapH / 2, scale: fitScale, fitScale }
+  }
+
+  function detailCamFor(label: Final25DLabel, viewport: Final25DViewport): Final25DCamera {
+    const fitScale = computeFitScale(mapW, mapH, viewport)
+    return { cx: label.x, cy: label.y, scale: fitScale * FINAL25D_MAX_ZOOM_FACTOR, fitScale }
+  }
+
+  function textOps(ops: Op[]): TextOp[] {
+    return ops.filter((o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText')
+  }
+
+  function boxesIntersect(a: Final25DRect, b: Final25DRect): boolean {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  }
+
+  it('defines official/candidate/candidate-group/area/selected/unknown styles with the exact Phase 10 palette', () => {
+    expect(LABEL_KIND_STYLES.official).toEqual({
+      fill: '#ffffff',
+      stroke: '#000000',
+      fontWeight: 700,
+      fontSizeScale: 1,
+    })
+    expect(LABEL_KIND_STYLES.unknown).toEqual(LABEL_KIND_STYLES.official)
+    expect(LABEL_KIND_STYLES.candidate).toEqual({
+      fill: '#fde68a',
+      stroke: '#000000',
+      fontWeight: 700,
+      fontSizeScale: 0.94,
+    })
+    expect(LABEL_KIND_STYLES['candidate-group']).toEqual({
+      fill: '#fde68a',
+      stroke: '#000000',
+      fontWeight: 700,
+      fontSizeScale: 0.9,
+    })
+    expect(LABEL_KIND_STYLES.area).toEqual({
+      fill: '#bae6fd',
+      stroke: '#000000',
+      fontWeight: 700,
+      fontSizeScale: 0.88,
+    })
+    expect(LABEL_KIND_STYLES.selected).toEqual({
+      fill: '#fef08a',
+      stroke: '#000000',
+      fontWeight: 800,
+      fontSizeScale: 0.96,
+    })
+  })
+
+  it('applies per-kind font scale while keeping the 1-arg official signature and 12-18px clamp', () => {
+    const cam: Final25DCamera = { cx: 813, cy: 731, scale: 0.5, fitScale: 0.5 }
+    const official = final25DLabelFontSizePx(cam)
+    expect(final25DLabelFontSizePx(cam, 'official')).toBe(official)
+    expect(final25DLabelFontSizePx(cam, 'unknown')).toBe(official)
+    expect(official).toBe(15)
+    const candidate = final25DLabelFontSizePx(cam, 'candidate')
+    const candidateGroup = final25DLabelFontSizePx(cam, 'candidate-group')
+    const area = final25DLabelFontSizePx(cam, 'area')
+    const selected = final25DLabelFontSizePx(cam, 'selected')
+    for (const size of [official, candidate, candidateGroup, area, selected]) {
+      expect(size).toBeGreaterThanOrEqual(12)
+      expect(size).toBeLessThanOrEqual(18)
+    }
+    expect(candidate).toBeLessThan(official)
+    expect(candidateGroup).toBeLessThan(candidate)
+    expect(area).toBeLessThan(official)
+    expect(area).toBeLessThan(candidate)
+    expect(selected).toBeLessThan(official)
+    expect(selected).toBeGreaterThan(area)
+
+    // 低倍率・高倍率でも 12..18 にクランプされる
+    const low: Final25DCamera = { cx: 813, cy: 731, scale: 0.1, fitScale: 0.1 }
+    const high: Final25DCamera = { cx: 813, cy: 731, scale: 4, fitScale: 0.45 }
+    for (const kind of [
+      undefined,
+      'official',
+      'candidate',
+      'candidate-group',
+      'area',
+      'selected',
+      'unknown',
+    ] as const) {
+      expect(final25DLabelFontSizePx(low, kind)).toBe(12)
+      expect(final25DLabelFontSizePx(high, kind)).toBe(18)
+    }
+  })
+
+  it('draws each labelKind with its own fill/stroke/weight and ignores hostile input JSON colors', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true, selectedBuildingId: 'B046' })
+    const byKind = (kind: string): Final25DLabel => {
+      const found = labels.detail.find((l) => l.labelKind === kind)
+      expect(found, `label kind ${kind}`).toBeDefined()
+      return { ...found!, fill: '#ff0000', halo: '#00ff00', fontWeight: 100 }
+    }
+    const cases: { kind: 'official' | 'candidate' | 'area' | 'selected'; fill: string; weight: number }[] = [
+      { kind: 'official', fill: '#ffffff', weight: 700 },
+      { kind: 'candidate', fill: '#fde68a', weight: 700 },
+      { kind: 'area', fill: '#bae6fd', weight: 700 },
+      { kind: 'selected', fill: '#fef08a', weight: 800 },
+    ]
+    for (const c of cases) {
+      const label = byKind(c.kind)
+      const cam = detailCamFor(label, phone)
+      const fake = createFakeCtx()
+      const placed = drawFinal25DLabels(
+        fake.ctx,
+        { detail: [label], overview: [label] },
+        cam,
+        phone,
+      )
+      expect(placed).toHaveLength(1)
+      const ops = textOps(fake.ops)
+      const stroke = ops.find((o) => o.type === 'strokeText')!
+      const fill = ops.find((o) => o.type === 'fillText')!
+      expect(stroke.strokeStyle).toBe('#000000')
+      expect(stroke.lineWidth).toBeGreaterThanOrEqual(2)
+      expect(fill.fillStyle).toBe(c.fill)
+      expect(fill.font).toContain(`${c.weight} `)
+    }
+  })
+
+  it('OFF draws only official labels (white fill, black stroke) from the 51 confirmed candidates, no 名称確認中, no duplicates', () => {
+    const labels = buildPhase10Labels()
+    expect(labels.detail).toHaveLength(51)
+    const hostile = {
+      detail: labels.detail.map((l) => ({ ...l, fill: '#ff0000', halo: '#00ff00' })),
+      overview: labels.overview.map((l) => ({ ...l, fill: '#ff0000', halo: '#00ff00' })),
+    }
+    const cam = fitCam(desktop)
+    const fake = createFakeCtx()
+    const placed = drawFinal25DLabels(fake.ctx, hostile, cam, desktop)
+    expect(placed.length).toBeGreaterThan(0)
+    expect(placed.length).toBeLessThanOrEqual(51)
+    const ops = textOps(fake.ops)
+    const fills = ops.filter((o) => o.type === 'fillText')
+    const strokes = ops.filter((o) => o.type === 'strokeText')
+    expect(fills).toHaveLength(placed.length)
+    expect(strokes).toHaveLength(placed.length)
+    for (const op of fills) expect(op.fillStyle).toBe('#ffffff')
+    for (const op of strokes) expect(op.strokeStyle).toBe('#000000')
+    const texts = fills.map((o) => o.text)
+    expect(new Set(texts).size).toBe(placed.length)
+    for (const text of texts) {
+      expect(text).not.toContain('名称確認中')
+      expect(text).not.toMatch(/B\d{3}/)
+    }
+    for (const item of placed) expect(item.label.labelKind).toBe('official')
+  })
+
+  it('ON has 75 label candidates (official 51 + positional 22 + areas 2) and draws collision-free styled labels without forbidden text', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    expect(labels.detail).toHaveLength(75)
+    const uniqueDetailTexts = labels.detail.map((l) => l.text)
+    expect(new Set(uniqueDetailTexts).size).toBe(75)
+    for (const expected of [
+      'Δ館（西棟）',
+      '渡り廊下（共用棟・本館間）',
+      'ソルト・ハウス',
+      'βヴィレッジ',
+      '中等部・高等部',
+    ]) {
+      expect(uniqueDetailTexts).toContain(expected)
+    }
+    const cam: Final25DCamera = { cx: mapW / 2, cy: mapH / 2, scale: 1.5, fitScale: 0.45 }
+    const viewport: Final25DViewport = { width: 2800, height: 2500 }
+    const fake = createFakeCtx()
+    const placed = drawFinal25DLabels(fake.ctx, labels, cam, viewport)
+    expect(placed.length).toBeGreaterThan(0)
+    expect(placed.length).toBeLessThanOrEqual(75)
+    const fills = textOps(fake.ops).filter((o) => o.type === 'fillText')
+    expect(fills).toHaveLength(placed.length)
+    const texts = fills.map((o) => o.text)
+    expect(new Set(texts).size).toBe(placed.length)
+    for (const text of texts) {
+      expect(text).not.toContain('名称確認中')
+      expect(text).not.toMatch(/B\d{3}/)
+    }
+    const shownKinds = new Set(placed.map((p) => p.label.labelKind))
+    expect(shownKinds.has('official')).toBe(true)
+    expect(shownKinds.has('candidate') || shownKinds.has('area')).toBe(true)
+    for (const op of fills) {
+      const item = placed.find((p) => p.label.text === op.text)!
+      const style = LABEL_KIND_STYLES[item.label.labelKind ?? 'official']
+      expect(op.fillStyle).toBe(style.fill)
+      expect(op.strokeStyle).toBe('#000000')
+    }
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        expect(boxesIntersect(placed[i].box, placed[j].box)).toBe(false)
+      }
+    }
+  })
+
+  function expectPlacementInvariants(
+    placed: readonly ReturnType<typeof layoutFinal25DLabels>[number][],
+    viewport: Final25DViewport,
+  ): void {
+    for (const item of placed) {
+      expect(item.displacementPx).toBeLessThanOrEqual(48)
+      expect(item.displacementPx).toBeCloseTo(
+        Math.hypot(item.sx - item.anchorX, item.sy - item.anchorY),
+        9,
+      )
+      expect(item.box.left).toBeGreaterThanOrEqual(0)
+      expect(item.box.right).toBeLessThanOrEqual(viewport.width)
+      expect(item.box.top).toBeGreaterThanOrEqual(0)
+      expect(item.box.bottom).toBeLessThanOrEqual(viewport.height)
+      expect(item.fontSizePx).toBeGreaterThanOrEqual(12)
+      expect(item.fontSizePx).toBeLessThanOrEqual(18)
+    }
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        expect(boxesIntersect(placed[i].box, placed[j].box)).toBe(false)
+      }
+    }
+  }
+
+  it('desktop overview 1440x900 places a collision-free subset of confirmed labels within the 48px displacement cap', () => {
+    const labels = buildPhase10Labels()
+    const cam = fitCam(desktop)
+    const fake = createFakeCtx()
+    const placed = drawFinal25DLabels(fake.ctx, labels, cam, desktop)
+    expect(placed.length).toBeGreaterThan(0)
+    expect(placed.length).toBeLessThanOrEqual(51)
+    expect(placed.every((p) => p.label.labelKind === 'official')).toBe(true)
+    expectPlacementInvariants(placed, desktop)
+  })
+
+  it('mobile portrait overview places only a collision-free subset within 48px of anchors, fully inside, never misassociated', () => {
+    const labels = buildPhase10Labels()
+    const cam = fitCam(phone)
+    const fake = createFakeCtx()
+    const placed = drawFinal25DLabels(fake.ctx, labels, cam, phone)
+    expect(placed.length).toBeGreaterThan(0)
+    expect(placed.length).toBeLessThanOrEqual(51)
+    expect(placed.every((p) => p.label.labelKind === 'official')).toBe(true)
+    expectPlacementInvariants(placed, phone)
+  })
+
+  it('mobile landscape overview ON: no clipped labels, displacement <=48px, area omissions allowed', () => {
+    const landscape: Final25DViewport = { width: 844, height: 390 }
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    const cam = fitCam(landscape)
+    const fake = createFakeCtx()
+    const placed = drawFinal25DLabels(fake.ctx, labels, cam, landscape)
+    expect(placed.length).toBeGreaterThan(0)
+    expectPlacementInvariants(placed, landscape)
+    // 欠けた文字を描かない: 描画されたテキストはすべて配置済みラベルと一致する
+    const fills = textOps(fake.ops).filter((o) => o.type === 'fillText')
+    expect(fills.map((o) => o.text).sort()).toEqual(placed.map((p) => p.label.text).sort())
+  })
+
+  it('rejects any candidate box overlapping an obstacle: shifts out when possible, otherwise omits', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    const baseLabel = labels.detail.find((l) => l.labelKind === 'official')!
+    const cam: Final25DCamera = { cx: baseLabel.x, cy: baseLabel.y, scale: 1.5, fitScale: 0.45 }
+    const viewport: Final25DViewport = { width: 1200, height: 900 }
+    const basePlaced = layoutFinal25DLabels([baseLabel], cam, viewport, {
+      measure,
+      density: 'detail',
+    })
+    expect(basePlaced).toHaveLength(1)
+    const baseBox = basePlaced[0].box
+
+    // 基準ボックスだけを障害物にすると、別シフトへ逃げて配置される
+    const shifted = layoutFinal25DLabels([baseLabel], cam, viewport, {
+      measure,
+      density: 'detail',
+      obstacles: [baseBox],
+    })
+    expect(shifted).toHaveLength(1)
+    expect(boxesIntersect(shifted[0].box, baseBox)).toBe(false)
+
+    // 全シフトを覆う障害物では省略される
+    const huge: Final25DRect = { left: 0, top: 0, right: viewport.width, bottom: viewport.height }
+    const omitted = layoutFinal25DLabels([baseLabel], cam, viewport, {
+      measure,
+      density: 'detail',
+      obstacles: [huge],
+    })
+    expect(omitted).toEqual([])
+  })
+
+  it('never places a box overlapping given UI obstacles and never overlaps placed labels', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    const viewport: Final25DViewport = { width: 1440, height: 900 }
+    const cam = fitCam(viewport)
+    const obstacles: Final25DRect[] = [
+      { left: 0, top: 0, right: 260, bottom: 190 },
+      { left: 1120, top: 0, right: 1440, bottom: 150 },
+      { left: 0, top: 620, right: 1440, bottom: 900 },
+    ]
+    const placed = layoutFinal25DLabels(labels.overview, cam, viewport, {
+      measure,
+      density: 'overview',
+      obstacles,
+    })
+    expect(placed.length).toBeGreaterThan(0)
+    for (const item of placed) {
+      for (const rect of obstacles) expect(boxesIntersect(item.box, rect)).toBe(false)
+    }
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        expect(boxesIntersect(placed[i].box, placed[j].box)).toBe(false)
+      }
+    }
+  })
+
+  it('keeps a near-top label fully inside via a downward shift within the displacement cap', () => {
+    const labels = buildPhase10Labels()
+    const baseLabel = labels.detail[0]
+    const cam: Final25DCamera = { cx: 0, cy: 0, scale: 1, fitScale: 1 }
+
+    // 画面上端付近: base は上端ではみ出すが、下方向シフト +1 で完全内包できる。
+    const nearTop: Final25DLabel = { ...baseLabel, buildingId: 'B901', x: 0, y: -412 }
+    const placedTop = layoutFinal25DLabels([nearTop], cam, phone, {
+      measure: oneEmMeasure,
+      density: 'detail',
+    })
+    expect(placedTop).toHaveLength(1)
+    expect(placedTop[0].sy).toBeGreaterThan(10)
+    expectPlacementInvariants(placedTop, phone)
+  })
+
+  it('clamps a near-left label horizontally so its box is fully inside the viewport', () => {
+    const labels = buildPhase10Labels()
+    const cam: Final25DCamera = { cx: 0, cy: 0, scale: 1, fitScale: 1 }
+    // anchor x = 195-140 = 55px（左端付近）。長い文言はクランプで枠全体が画面内に収まる。
+    const nearLeft: Final25DLabel = {
+      ...labels.detail[0],
+      buildingId: 'B902',
+      text: '国際学生寮（候補）',
+      x: -140,
+      y: 0,
+    }
+    const placedLeft = layoutFinal25DLabels([nearLeft], cam, phone, {
+      measure: oneEmMeasure,
+      density: 'detail',
+    })
+    expect(placedLeft).toHaveLength(1)
+    expect(placedLeft[0].anchorX).toBeCloseTo(55, 9)
+    expect(placedLeft[0].sx).toBeGreaterThan(placedLeft[0].anchorX)
+    expectPlacementInvariants(placedLeft, phone)
+  })
+
+  it('omits a label that cannot fit fully inside within 48px at the bottom edge (never draws clipped text)', () => {
+    const labels = buildPhase10Labels()
+    const cam: Final25DCamera = { cx: 0, cy: 0, scale: 1, fitScale: 1 }
+    // anchor y = 422+458 = 880px（画面外）。-1段でも下端に収まらず、-2段は48px上限超えのため省略。
+    const nearBottom: Final25DLabel = { ...labels.detail[0], buildingId: 'B903', x: 0, y: 458 }
+    const placed = layoutFinal25DLabels([nearBottom], cam, phone, {
+      measure: oneEmMeasure,
+      density: 'detail',
+    })
+    expect(placed).toEqual([])
+  })
+
+  it('draws a leader line plus anchor dot for a displaced label, and none for an undisplaced label', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    const baseLabel = labels.detail.find((l) => l.labelKind === 'official')!
+    const cam: Final25DCamera = { cx: baseLabel.x, cy: baseLabel.y, scale: 1.5, fitScale: 0.45 }
+    const viewport: Final25DViewport = { width: 1200, height: 900 }
+
+    // 基準位置のまま: リーダーラインなし
+    const plain = createFakeCtx()
+    const placedPlain = drawFinal25DLabels(plain.ctx, { detail: [baseLabel], overview: [baseLabel] }, cam, viewport)
+    expect(placedPlain).toHaveLength(1)
+    expect(placedPlain[0].displacementPx).toBeCloseTo(0, 9)
+    expect(plain.ops.filter((o) => o.type === 'arc')).toEqual([])
+    expect(plain.ops.filter((o) => o.type === 'lineTo')).toEqual([])
+
+    // 基準ボックスを障害物にすると1段ずれて配置され、リーダーライン＋アンカードットが出る
+    const obstacles: Final25DRect[] = [placedPlain[0].box]
+    const shiftedFake = createFakeCtx()
+    const placedShifted = drawFinal25DLabels(
+      shiftedFake.ctx,
+      { detail: [baseLabel], overview: [baseLabel] },
+      cam,
+      viewport,
+      { obstacles },
+    )
+    expect(placedShifted).toHaveLength(1)
+    expect(placedShifted[0].displacementPx).toBeGreaterThan(placedShifted[0].fontSizePx * 0.9)
+    expect(placedShifted[0].displacementPx).toBeLessThanOrEqual(48)
+    const arcs = shiftedFake.ops.filter((o) => o.type === 'arc')
+    const lineTos = shiftedFake.ops.filter((o) => o.type === 'lineTo')
+    expect(arcs).toHaveLength(1)
+    expect(arcs[0]).toMatchObject({
+      x: placedShifted[0].anchorX,
+      y: placedShifted[0].anchorY,
+      radius: 2,
+    })
+    expect(lineTos).toHaveLength(1)
+    expect(lineTos[0]).toMatchObject({ x: placedShifted[0].anchorX, y: placedShifted[0].anchorY })
+    // ヒットテストはラベル箱のみ（リーダーライン上の点はヒットしない）
+    expect(findPlacedLabelAt(placedShifted, { x: placedShifted[0].anchorX, y: placedShifted[0].anchorY })).toBeNull()
+  })
+
+  it('skips labels whose base box is completely outside the viewport', () => {
+    const labels = buildPhase10Labels()
+    const offscreen: Final25DLabel = {
+      ...labels.detail[0],
+      buildingId: 'B999',
+      x: -100000,
+      y: -100000,
+    }
+    const cam: Final25DCamera = { cx: 813, cy: 731, scale: 0.5, fitScale: 0.5 }
+    expect(layoutFinal25DLabels([offscreen], cam, phone, { measure, density: 'detail' })).toEqual([])
+  })
+
+  it('moves the selected building label first for confirmed, candidate, multi-candidate and unconfirmed selections', () => {
+    const multiId = PHASE10_POLICY.multiCandidateBuildingIds[0]
+    const unconfirmedId = PHASE10_POLICY.unconfirmedBuildingIds[0]
+    const probe = buildPhase10Labels({ showCandidateLabels: true })
+    const multiExpected = probe.detail.find((l) => l.buildingId === multiId)!
+    const cases: { id: string; expectedText: string; expectedKind: string }[] = [
+      { id: 'B008', expectedText: 'Δ館（西棟）', expectedKind: 'official' },
+      { id: 'B067', expectedText: 'βスタジオ', expectedKind: 'official' },
+      { id: multiId, expectedText: multiExpected.text, expectedKind: 'candidate' },
+      { id: unconfirmedId, expectedText: '選択中', expectedKind: 'selected' },
+    ]
+    for (const c of cases) {
+      const labels = buildPhase10Labels({
+        showCandidateLabels: true,
+        selectedBuildingId: c.id,
+      })
+      const selectedLabels = labels.detail.filter((l) => l.buildingId === c.id)
+      expect(selectedLabels).toHaveLength(1)
+      expect(selectedLabels[0].text).toBe(c.expectedText)
+      expect(selectedLabels[0].labelKind).toBe(c.expectedKind)
+      if (c.expectedText === '選択中') {
+        expect(labels.detail.filter((l) => l.text === '選択中')).toHaveLength(1)
+      }
+      const target = selectedLabels[0]
+      const cam = detailCamFor(target, phone)
+      const fake = createFakeCtx()
+      const placed = drawFinal25DLabels(fake.ctx, labels, cam, phone, {
+        selectedBuildingId: c.id,
+      })
+      expect(placed.length).toBeGreaterThan(0)
+      expect(placed[0].label.buildingId).toBe(c.id)
+      expect(placed[0].label.text).toBe(c.expectedText)
+      const fills = textOps(fake.ops).filter((o) => o.type === 'fillText')
+      expect(fills.map((o) => o.text)).toContain(c.expectedText)
+      for (const op of fills) expect(op.text).not.toContain('名称確認中')
+    }
+  })
+
+  it('max zoom: every Phase 11 ON label is placed when centered individually at the real mobile max zoom', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    expect(labels.detail).toHaveLength(75)
+    const viewport: Final25DViewport = { width: 390, height: 844 }
+    const fitScale = computeFitScale(1626, 1462, viewport)
+    const maxScale = fitScale * FINAL25D_MAX_ZOOM_FACTOR
+    for (const label of labels.detail) {
+      const cam: Final25DCamera = { cx: label.x, cy: label.y, scale: maxScale, fitScale }
+      // 現実条件: そのラベルを画面中央に寄せた状態で単独配置できること（detailズーム/パンで到達可能）。
+      const placed = layoutFinal25DLabels([label], cam, viewport, {
+        measure: oneEmMeasure,
+        density: 'detail',
+      })
+      expect(placed, `label ${label.text} should be placed at max zoom when centered`).toHaveLength(1)
+      expect(placed[0].fontSizePx).toBeGreaterThanOrEqual(12)
+      expect(placed[0].fontSizePx).toBeLessThanOrEqual(18)
+      expectPlacementInvariants(placed, viewport)
+    }
+  })
+
+  it('findPlacedLabelAt returns the label inside its box and null outside', () => {
+    const labels = buildPhase10Labels({ showCandidateLabels: true })
+    const fitScale = computeFitScale(1626, 1462, phone)
+    const cam: Final25DCamera = {
+      cx: 813,
+      cy: 731,
+      scale: fitScale * FINAL25D_MAX_ZOOM_FACTOR,
+      fitScale,
+    }
+    const placed = layoutFinal25DLabels(labels.detail, cam, phone, {
+      measure,
+      density: 'detail',
+    })
+    expect(placed.length).toBeGreaterThan(0)
+    for (const item of placed) {
+      const center = { x: (item.box.left + item.box.right) / 2, y: (item.box.top + item.box.bottom) / 2 }
+      expect(findPlacedLabelAt(placed, center)).toBe(item)
+    }
+    expect(findPlacedLabelAt(placed, { x: -99999, y: -99999 })).toBeNull()
+    const first = placed[0]
+    expect(
+      findPlacedLabelAt(placed, { x: first.box.right + 0.01, y: (first.box.top + first.box.bottom) / 2 }),
+    ).toBeNull()
+  })
+})

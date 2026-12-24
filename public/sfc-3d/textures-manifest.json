@@ -1,0 +1,143 @@
+{
+  "schema": "phase25-sfc-procedural-textures-v1",
+  "generatedAt": "2026-12-24",
+  "origin": "Originally generated in-house by scripts/phase25/make_building_textures.py using PIL. No third-party photographs or textures.",
+  "license": "Project-generated procedural texture (no external copyright; treat as CC0-compatible own work)",
+  "measurementStatus": "NOT_MEASURED: visual approximation only; window count, floor count, facade material and colour are generic/derived from map colour classes, not field-verified.",
+  "wallTextures": [
+    {
+      "file": "facade-0.jpg",
+      "sourceColor": "#b7bab4",
+      "width": 512,
+      "height": 512,
+      "sha256": "2f9d9e59987c3127e245c41851cfbb0e7062b85cdb6228e45c188c147a3df04e"
+    },
+    {
+      "file": "facade-1.jpg",
+      "sourceColor": "#bab09e",
+      "width": 512,
+      "height": 512,
+      "sha256": "3ce86ff8a95a041c24d133432ab5b4bf0a95af593c854aaaa01f5e2721ffedcb"
+    },
+    {
+      "file": "facade-2.jpg",
+      "sourceColor": "#bbbcb5",
+      "width": 512,
+      "height": 512,
+      "sha256": "61ce664ea25d4cc6e6f4ae542c1621ca274be2cd214ce4036abd89f7bd5d545a"
+    },
+    {
+      "file": "facade-3.jpg",
+      "sourceColor": "#c0b59f",
+      "width": 512,
+      "height": 512,
+      "sha256": "19b67b245a58646ae5bc4d344bf5d998b91848b1d15d6b85ebabf0b40e1f39e6"
+    },
+    {
+      "file": "facade-4.jpg",
+      "sourceColor": "#c3b6a0",
+      "width": 512,
+      "height": 512,
+      "sha256": "b0d0bcdd6d308b497b6c7cfcb4f4717bc198ae1fbc7052ee71e4a5c82a50daef"
+    },
+    {
+      "file": "facade-5.jpg",
+      "sourceColor": "#c6bba7",
+      "width": 512,
+      "height": 512,
+      "sha256": "4cff63656868f4eb1e179410ca9000a27dd81819363d13db81bf9eabaf42de2c"
+    },
+    {
+      "file": "facade-6.jpg",
+      "sourceColor": "#c7b8a1",
+      "width": 512,
+      "height": 512,
+      "sha256": "939fb60d886f32158420d2accedad33554263356719cec1c32c06ceb83c16c7e"
+    },
+    {
+      "file": "facade-7.jpg",
+      "sourceColor": "#cfbfa6",
+      "width": 512,
+      "height": 512,
+      "sha256": "9fa895ed25df3eb600f0462081da622371504c62c041d702c7c922e96263ae90"
+    }
+  ],
+  "roofTextures": [
+    {
+      "file": "roof-0.jpg",
+      "sourceColor": "#87969e",
+      "width": 512,
+      "height": 512,
+      "sha256": "a3b3cc43f9529e8f124876cf681b5d7636f69ae6c1e09860eda5676999315768"
+    },
+    {
+      "file": "roof-1.jpg",
+      "sourceColor": "#8d8271",
+      "width": 512,
+      "height": 512,
+      "sha256": "c8c60978ac03ca2408e3f4f3ee57dbe5cfb620ff55cc1dd17211fc2ee48c7716"
+    },
+    {
+      "file": "roof-2.jpg",
+      "sourceColor": "#8f9aa0",
+      "width": 512,
+      "height": 512,
+      "sha256": "06376484cde48bf0a0165120abb5e7c0c10b3b438578e16d394c237085eaa95d"
+    },
+    {
+      "file": "roof-3.jpg",
+      "sourceColor": "#998b74",
+      "width": 512,
+      "height": 512,
+      "sha256": "b872933202f39586377ad2f810c886549b0b29e276c877e371de37e9d10c98a4"
+    },
+    {
+      "file": "roof-4.jpg",
+      "sourceColor": "#a08d75",
+      "width": 512,
+      "height": 512,
+      "sha256": "5619fc383e5de3a435dd27781b90c276c57642f2c65e0c9903c7a61fe1052f1c"
+    },
+    {
+      "file": "roof-5.jpg",
+      "sourceColor": "#a69783",
+      "width": 512,
+      "height": 512,
+      "sha256": "5eb92674b4315387d72522333bcd63a5b008bc11d5c41d4135f385bc10f346c9"
+    },
+    {
+      "file": "roof-6.jpg",
+      "sourceColor": "#a89177",
+      "width": 512,
+      "height": 512,
+      "sha256": "3b8aed017a5d2b0049186b900f9474c1caa3a17c10b7c0fc391f8dcc59fb8d9b"
+    },
+    {
+      "file": "roof-7.jpg",
+      "sourceColor": "#b7a081",
+      "width": 512,
+      "height": 512,
+      "sha256": "70398a63470ef8102aa8b12ef62bc6b282f7429870e7ca7bb07086507fe3808c"
+    }
+  ],
+  "wallColorToIndex": {
+    "#b7bab4": 0,
+    "#bab09e": 1,
+    "#bbbcb5": 2,
+    "#c0b59f": 3,
+    "#c3b6a0": 4,
+    "#c6bba7": 5,
+    "#c7b8a1": 6,
+    "#cfbfa6": 7
+  },
+  "roofColorToIndex": {
+    "#87969e": 0,
+    "#8d8271": 1,
+    "#8f9aa0": 2,
+    "#998b74": 3,
+    "#a08d75": 4,
+    "#a69783": 5,
+    "#a89177": 6,
+    "#b7a081": 7
+  }
+}

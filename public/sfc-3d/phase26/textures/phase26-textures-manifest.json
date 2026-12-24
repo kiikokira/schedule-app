@@ -1,0 +1,618 @@
+{
+  "schema": "phase26-sfc-assets-v1",
+  "generatedAt": "2026-12-24",
+  "sourcePolicy": "All Phase 26 textures are project-generated original work (no third-party photos). Terrain = GSI DEM5A (PDL1.0, attribution required). Ground vector polygons derived from existing protected sfc-final-2.5d.json.",
+  "license": "Project-generated textures (CC0-compatible own work); GSI DEM5A/PDL1.0",
+  "surfaces": {
+    "asphalt": {
+      "file": "surface_asphalt.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 6.0,
+      "repeatMetersY": 6.0
+    },
+    "concrete": {
+      "file": "surface_concrete.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 4.0,
+      "repeatMetersY": 4.0
+    },
+    "pavers": {
+      "file": "surface_pavers.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 4.0,
+      "repeatMetersY": 4.0
+    },
+    "grass": {
+      "file": "surface_grass.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 5.0,
+      "repeatMetersY": 5.0
+    },
+    "forest": {
+      "file": "surface_forest.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 6.0,
+      "repeatMetersY": 6.0
+    },
+    "soil": {
+      "file": "surface_soil.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 5.0,
+      "repeatMetersY": 5.0
+    },
+    "track": {
+      "file": "surface_track.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 4.0,
+      "repeatMetersY": 4.0
+    },
+    "clay": {
+      "file": "surface_clay.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 5.0,
+      "repeatMetersY": 5.0
+    },
+    "turf": {
+      "file": "surface_turf.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0
+    },
+    "water": {
+      "file": "surface_water.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 10.0,
+      "repeatMetersY": 10.0
+    },
+    "ground": {
+      "file": "surface_ground.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 6.0,
+      "repeatMetersY": 6.0
+    }
+  },
+  "facades": [
+    {
+      "id": "punch_0",
+      "file": "facade_punch_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#b7bab4"
+    },
+    {
+      "id": "punch_1",
+      "file": "facade_punch_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#bab09e"
+    },
+    {
+      "id": "punch_2",
+      "file": "facade_punch_2.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#bbbcb5"
+    },
+    {
+      "id": "punch_3",
+      "file": "facade_punch_3.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#c0b59f"
+    },
+    {
+      "id": "punch_4",
+      "file": "facade_punch_4.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#c3b6a0"
+    },
+    {
+      "id": "punch_5",
+      "file": "facade_punch_5.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#c6bba7"
+    },
+    {
+      "id": "punch_6",
+      "file": "facade_punch_6.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#c7b8a1"
+    },
+    {
+      "id": "punch_7",
+      "file": "facade_punch_7.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "punched_windows",
+      "baseColor": "#cfbfa6"
+    },
+    {
+      "id": "ribbon_0",
+      "file": "facade_ribbon_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "ribbon_windows",
+      "baseColor": "#c9c5bc"
+    },
+    {
+      "id": "ribbon_1",
+      "file": "facade_ribbon_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "ribbon_windows",
+      "baseColor": "#b9b5ab"
+    },
+    {
+      "id": "ribbon_2",
+      "file": "facade_ribbon_2.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "ribbon_windows",
+      "baseColor": "#d1c7b5"
+    },
+    {
+      "id": "ribbon_3",
+      "file": "facade_ribbon_3.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "ribbon_windows",
+      "baseColor": "#aeb4b8"
+    },
+    {
+      "id": "curtain_0",
+      "file": "facade_curtain_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "glass_curtain",
+      "baseColor": "#6f8793"
+    },
+    {
+      "id": "curtain_1",
+      "file": "facade_curtain_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "glass_curtain",
+      "baseColor": "#6f8793"
+    },
+    {
+      "id": "curtain_2",
+      "file": "facade_curtain_2.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "glass_curtain",
+      "baseColor": "#6f8793"
+    },
+    {
+      "id": "curtain_3",
+      "file": "facade_curtain_3.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 14.0,
+      "style": "glass_curtain",
+      "baseColor": "#6f8793"
+    },
+    {
+      "id": "panel_0",
+      "file": "facade_panel_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 12.0,
+      "style": "metal_panel",
+      "baseColor": "#b9bbb8"
+    },
+    {
+      "id": "panel_1",
+      "file": "facade_panel_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 12.0,
+      "style": "metal_panel",
+      "baseColor": "#c6c1b6"
+    },
+    {
+      "id": "panel_2",
+      "file": "facade_panel_2.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 16.0,
+      "repeatMetersY": 12.0,
+      "style": "metal_panel",
+      "baseColor": "#a9b0b2"
+    },
+    {
+      "id": "wood_0",
+      "file": "facade_wood_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 12.0,
+      "repeatMetersY": 12.0,
+      "style": "wood_slat",
+      "baseColor": "#c7b8a1"
+    },
+    {
+      "id": "wood_1",
+      "file": "facade_wood_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 12.0,
+      "repeatMetersY": 12.0,
+      "style": "wood_slat",
+      "baseColor": "#bab09e"
+    },
+    {
+      "id": "gym_0",
+      "file": "facade_gym_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 20.0,
+      "repeatMetersY": 10.0,
+      "style": "gymnasium_concrete",
+      "baseColor": "#c2c0b8"
+    },
+    {
+      "id": "gym_1",
+      "file": "facade_gym_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 20.0,
+      "repeatMetersY": 10.0,
+      "style": "gymnasium_concrete",
+      "baseColor": "#b4b8b7"
+    }
+  ],
+  "roofs": [
+    {
+      "id": "roof_0",
+      "file": "roof_phase26_0.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#87969e"
+    },
+    {
+      "id": "roof_1",
+      "file": "roof_phase26_1.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#8d8271"
+    },
+    {
+      "id": "roof_2",
+      "file": "roof_phase26_2.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#8f9aa0"
+    },
+    {
+      "id": "roof_3",
+      "file": "roof_phase26_3.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#998b74"
+    },
+    {
+      "id": "roof_4",
+      "file": "roof_phase26_4.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#a08d75"
+    },
+    {
+      "id": "roof_5",
+      "file": "roof_phase26_5.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#a69783"
+    },
+    {
+      "id": "roof_6",
+      "file": "roof_phase26_6.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#a89177"
+    },
+    {
+      "id": "roof_7",
+      "file": "roof_phase26_7.jpg",
+      "width": 512,
+      "height": 512,
+      "repeatMetersX": 8.0,
+      "repeatMetersY": 8.0,
+      "baseColor": "#b7a081"
+    }
+  ],
+  "trim": {
+    "id": "trim",
+    "file": "trim_concrete.jpg",
+    "width": 256,
+    "height": 256,
+    "repeatMetersX": 4.0,
+    "repeatMetersY": 4.0,
+    "baseColor": "#8a8984"
+  },
+  "terrain": {
+    "file": "terrain-phase26.json",
+    "sha256": "533d7f0de80ab84a65b0bd9ef52a6ade527f5343ed95b649ba28454b7496c853",
+    "cols": 161,
+    "rows": 225,
+    "elevationMeters": {
+      "min": 13.07,
+      "max": 41.59,
+      "mean": 27.49
+    },
+    "slope": {
+      "maxMeters": 4.161,
+      "p95Meters": 1.124,
+      "meanMeters": 0.319
+    },
+    "source": {
+      "name": "国土地理院 標高タイル（DEM5A）",
+      "tileUrlTemplate": "https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/{z}/{x}/{y}.png",
+      "termsUrl": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+      "license": "国土地理院コンテンツ利用規約（公共データ利用規約 PDL1.0）",
+      "attribution": "出典：地理院タイル（DEM5A）を加工して作成",
+      "acquisitionDate": "2026-12-24",
+      "zoom": 15,
+      "tileRange": {
+        "xMin": 29073,
+        "xMax": 29077,
+        "yMin": 12933,
+        "yMax": 12937
+      },
+      "note": "標高はDEM5Aを補間・軽度平滑化した概略値。測量成果ではない。"
+    }
+  },
+  "groundSurfaces": {
+    "file": "ground-surfaces-phase26.json",
+    "sha256": "0ff3c033dd1a8e0a20bff3e9fb47e9c447f8cda744f337b0171ed3ce14aefc0a",
+    "counts": {
+      "green_areas": 3,
+      "roads": 295,
+      "paths": 0,
+      "water": 2,
+      "sports_facilities": 4
+    },
+    "triangulationFailureCount": 0
+  },
+  "files": {
+    "facade_curtain_0.jpg": {
+      "bytes": 44281,
+      "sha256": "df35b8c8996007e172faeec18133965d3fc4d29079fca2a10fae751547f2a634"
+    },
+    "facade_curtain_1.jpg": {
+      "bytes": 44118,
+      "sha256": "44b33bb99ec5fb6632bbf5f2fc5975188ca457fc9df0ed87347281d6df5ebf1b"
+    },
+    "facade_curtain_2.jpg": {
+      "bytes": 44336,
+      "sha256": "c9ae76db9e8d9a491abc29325bdba1a44084596b2ad117ec08f41f743cafaa08"
+    },
+    "facade_curtain_3.jpg": {
+      "bytes": 42395,
+      "sha256": "dd1d40cca6659b50a123b38afd529a0f0adbbaa348095663a83b5557e92726a0"
+    },
+    "facade_gym_0.jpg": {
+      "bytes": 42547,
+      "sha256": "029e16f5a9fb86af9e5e727a4d0ac5d3c55f9b9bb025387cb2661021b5d533c4"
+    },
+    "facade_gym_1.jpg": {
+      "bytes": 42318,
+      "sha256": "3afb7c9cad7867bbe58670da8b83064647799bd0f1d0aea109e9c0a4024cfa6d"
+    },
+    "facade_panel_0.jpg": {
+      "bytes": 46444,
+      "sha256": "62395b4b8f34d37a67bf4669aff51588bd2abe182d14332e3a7978c54bc2c4db"
+    },
+    "facade_panel_1.jpg": {
+      "bytes": 46826,
+      "sha256": "c9e4b4fcf9c5defba2746ef86ec3a517909b737843a97228aace9ff68ea8f5ea"
+    },
+    "facade_panel_2.jpg": {
+      "bytes": 46130,
+      "sha256": "261765d6d4050050e328f0e448330808bd34c08ba9c282513192eebb4224ab5a"
+    },
+    "facade_punch_0.jpg": {
+      "bytes": 54923,
+      "sha256": "a0875bd7af418f0813ab629813f9621f58c51d20a0c4230244c234e1d455626b"
+    },
+    "facade_punch_1.jpg": {
+      "bytes": 56536,
+      "sha256": "c0c8d944325dc44ed93bb66c138a9527e7e7659d72397f6eed766304588126e2"
+    },
+    "facade_punch_2.jpg": {
+      "bytes": 55334,
+      "sha256": "7ee7fd3ad3ad865b8b60b6d6d3a74a3eeee4e57304bb399989fbe81334c5e95c"
+    },
+    "facade_punch_3.jpg": {
+      "bytes": 56546,
+      "sha256": "fd9a0c4ad476d451222560dbaa89ef992fd55fa5ae7784d37f1e1148e77740cd"
+    },
+    "facade_punch_4.jpg": {
+      "bytes": 56226,
+      "sha256": "adf98fb49ec0d9b99653d57702b1527450bb778867c03fdd45aa89ad91620fc4"
+    },
+    "facade_punch_5.jpg": {
+      "bytes": 56708,
+      "sha256": "5efd8d3d9f14387b50087c3af09a1e18809f91e9039c10d5a42b818464e5d2fb"
+    },
+    "facade_punch_6.jpg": {
+      "bytes": 56538,
+      "sha256": "f4d9b67d7c8fb488e2a86f651e48a66d6ab50b4734d72539cc5bbe263be4f9ba"
+    },
+    "facade_punch_7.jpg": {
+      "bytes": 57214,
+      "sha256": "b34e7a34ae8ef3b2e2d44c6aa84c52cf95ed2942c40604df9752477b3b8dffc7"
+    },
+    "facade_ribbon_0.jpg": {
+      "bytes": 50062,
+      "sha256": "076485b3515e2f9a1c148218fb71ece5f35099d178b017546a2b059c1505a322"
+    },
+    "facade_ribbon_1.jpg": {
+      "bytes": 49132,
+      "sha256": "096da5c0bf9615e341a2b174de6e362b5d475b2f85d6b1bb7e5633efabdb34f3"
+    },
+    "facade_ribbon_2.jpg": {
+      "bytes": 50239,
+      "sha256": "af20026a04ef570ac3272dd88cfbbcb7cd2d974aa6a1f12b91430dad3d345530"
+    },
+    "facade_ribbon_3.jpg": {
+      "bytes": 47862,
+      "sha256": "bdecf0af95c86fa17eb96dd4aae1759ec42f095e710735f0acc362267eee8597"
+    },
+    "facade_wood_0.jpg": {
+      "bytes": 69521,
+      "sha256": "5bec9e17286da137b7cb0b714a337250627aee9c7e72e07d3d84707e9eedc16a"
+    },
+    "facade_wood_1.jpg": {
+      "bytes": 68405,
+      "sha256": "530dcfb79446c0461fb9be961be7324b8568800de22746cd4608eece481135cb"
+    },
+    "roof_phase26_0.jpg": {
+      "bytes": 44811,
+      "sha256": "a2e9333aaaca3cd42d3eaf1de46de7edae75a3b18c37a6cec066f658ce027787"
+    },
+    "roof_phase26_1.jpg": {
+      "bytes": 44740,
+      "sha256": "9308e6575426794ee7fa406de7cd2991b516c515aa73b3ea1f2e742cc3ec84aa"
+    },
+    "roof_phase26_2.jpg": {
+      "bytes": 44863,
+      "sha256": "b831ec4ca77e71c3f45ccd8ca37095ddda502fa5c8a75417ba453f8c6d063db9"
+    },
+    "roof_phase26_3.jpg": {
+      "bytes": 44791,
+      "sha256": "3274cac5ed35ada6f02ea5bf4e1be22042980e694eb52e6c77f3825215a0f723"
+    },
+    "roof_phase26_4.jpg": {
+      "bytes": 44885,
+      "sha256": "e0d143722dee37290483cfc10f1c40327f899fc0acec640d9f262a35fb1deaaf"
+    },
+    "roof_phase26_5.jpg": {
+      "bytes": 45040,
+      "sha256": "6bd91900a60ce1a5ddd12d0bb29a3727b90f725ae4a3db29458e23a95270666c"
+    },
+    "roof_phase26_6.jpg": {
+      "bytes": 45315,
+      "sha256": "e990012c0716d15a9e021dadada950c5f47222dbc8de551887b65097cc36c9db"
+    },
+    "roof_phase26_7.jpg": {
+      "bytes": 45247,
+      "sha256": "d5f563b2e689cc11a486ba8b48270d1af30eb4d9fdf2acb9af02c286834e9337"
+    },
+    "surface_asphalt.jpg": {
+      "bytes": 81594,
+      "sha256": "fab0330ad48e1b787554a70e8751b19058a228a60225dec7319b52bf535fadf5"
+    },
+    "surface_clay.jpg": {
+      "bytes": 43650,
+      "sha256": "9d287e42aea03e77b7a4e2e51b0ae9987662ee52f9352242d16a991132508e56"
+    },
+    "surface_concrete.jpg": {
+      "bytes": 27628,
+      "sha256": "027c5ed318fb00aef2c678a8e462528daa51d30f7cb7af49ec1edd6adea892ab"
+    },
+    "surface_forest.jpg": {
+      "bytes": 55558,
+      "sha256": "32641d36634e6a3e762d193c10045070b5308d8fadc4eb21f5bbf2e82ff78128"
+    },
+    "surface_grass.jpg": {
+      "bytes": 63256,
+      "sha256": "957f67a79fb72223eb9b69d6dab10a9a721738372a7892056e386d9ee2b8cdc7"
+    },
+    "surface_ground.jpg": {
+      "bytes": 57348,
+      "sha256": "f1272a0846f77072ce17ac9f498678df50c0eeefdbaebceba9c7125f52d74a3f"
+    },
+    "surface_pavers.jpg": {
+      "bytes": 41010,
+      "sha256": "2c6b03a3e2520f4b1f9600fa8853ec2e0b8b39aa3cd66c1c54da0a635d513c77"
+    },
+    "surface_soil.jpg": {
+      "bytes": 66321,
+      "sha256": "347dab46ee886812642f96655cb153a2c15feffeb16e14231cee6d8cfe86d7c7"
+    },
+    "surface_track.jpg": {
+      "bytes": 59293,
+      "sha256": "7d96454a8a1861b53897c7014279bd3556570ccb51648ed7c97408eec95b29e1"
+    },
+    "surface_turf.jpg": {
+      "bytes": 45639,
+      "sha256": "a621d90b22d243f0251ab518b6154e795773b5fed2bd1ecf257e7588c4867b5a"
+    },
+    "surface_water.jpg": {
+      "bytes": 20822,
+      "sha256": "5e6ddb666259c33c8c2d9c941d1bca814cb514359fceb020a5fe21bbddf2587b"
+    },
+    "trim_concrete.jpg": {
+      "bytes": 8343,
+      "sha256": "06a9f26fea3fed90c1e982cda575d57cf80ab63e6a5f09883bdcd5e52fb8d8ec"
+    }
+  }
+}

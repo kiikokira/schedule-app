@@ -9,6 +9,7 @@ import {
 } from '../lib/sfcCampusSprite'
 import {
   clampCamera,
+  clampZoom,
   hudInset,
   findPath,
   isWalkable,
@@ -143,6 +144,9 @@ export default function SfcCampusCanvas({
   const wrapperRef = useRef<HTMLDivElement | null>(null)
 
   const dragRef = useRef<DragState | null>(null)
+  const zoomRef = useRef<number>(scene.zoom)
+  const pinchRef = useRef<{ d0: number; z0: number } | null>(null)
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>())
   const posRef = useRef<Point>({ x: scene.spawn.x, y: scene.spawn.y })
   const camRef = useRef<Point>({ x: scene.spawn.x, y: scene.spawn.y })
   const dirRef = useRef<Direction>('down')
@@ -193,6 +197,9 @@ export default function SfcCampusCanvas({
     const start = startAt ?? scene.spawn
     posRef.current = { x: start.x, y: start.y }
     camRef.current = { x: start.x, y: start.y }
+    zoomRef.current = scene.zoom
+    pinchRef.current = null
+    pointersRef.current.clear()
     pathRef.current = []
     pendingHotspotRef.current = null
     nearbyIdRef.current = null
@@ -208,21 +215,30 @@ export default function SfcCampusCanvas({
       canvas.width = Math.round(cssW * dpr)
       canvas.height = Math.round(cssH * dpr)
       sizeRef.current = { w: cssW, h: cssH }
-      viewRef.current = { w: cssW / scene.zoom, h: cssH / scene.zoom }
+      // ピンチズームは範囲外に戻らないようクランプする（最小＝集中域幅に画面幅が収まる下限、最大3）。
+      zoomRef.current = clampZoom(zoomRef.current, cssW)
+      viewRef.current = { w: cssW / zoomRef.current, h: cssH / zoomRef.current }
       dprRef.current = dpr
     }
     resize()
 
     const ro = new ResizeObserver(resize)
     ro.observe(wrapper)
+    window.addEventListener('resize', resize)
+    window.addEventListener('orientationchange', resize)
+    const visualViewport = (window as unknown as { visualViewport?: { addEventListener: (t: string, l: () => void) => void; removeEventListener: (t: string, l: () => void) => void } }).visualViewport
+    if (visualViewport && typeof visualViewport.addEventListener === 'function') {
+      visualViewport.addEventListener('resize', resize)
+    }
 
     const targetAt = (clientX: number, clientY: number): Point => {
       const rect = canvas.getBoundingClientRect()
       const view = viewRef.current
+      const zoom = zoomRef.current
       const topLeft = { x: camRef.current.x - view.w / 2, y: camRef.current.y - view.h / 2 }
       return {
-        x: topLeft.x + (clientX - rect.left) / scene.zoom,
-        y: topLeft.y + (clientY - rect.top) / scene.zoom,
+        x: topLeft.x + (clientX - rect.left) / zoom,
+        y: topLeft.y + (clientY - rect.top) / zoom,
       }
     }
 
@@ -255,8 +271,35 @@ export default function SfcCampusCanvas({
       padRef.current = { dx: 0, dy: 0 }
     }
 
+    const pinchDistance = (): number => {
+      const pts = [...pointersRef.current.values()]
+      if (pts.length < 2) return 0
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+    }
+
     const onPointerDown = (event: PointerEvent): void => {
       if (pausedRef.current) return
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (pointersRef.current.size === 2) {
+        // canvas上の2本指ピンチ開始。ドラッグ移動（スティック）は止め、タップ扱いにしない。
+        const d0 = pinchDistance()
+        pinchRef.current = { d0: d0 > 0 ? d0 : 1, z0: zoomRef.current }
+        dragRef.current = null
+        padRef.current = { dx: 0, dy: 0 }
+        pathRef.current = []
+        pendingHotspotRef.current = null
+        try {
+          canvas.setPointerCapture(event.pointerId)
+        } catch {
+          // jsdom 等では無視する。
+        }
+        event.preventDefault()
+        return
+      }
+      if (pointersRef.current.size > 2) {
+        event.preventDefault()
+        return
+      }
       const rect = canvas.getBoundingClientRect()
       dragRef.current = {
         id: event.pointerId,
@@ -277,6 +320,23 @@ export default function SfcCampusCanvas({
     }
 
     const onPointerMove = (event: PointerEvent): void => {
+      if (pointersRef.current.has(event.pointerId)) {
+        pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      }
+      const pinch = pinchRef.current
+      if (pinch && pointersRef.current.size === 2) {
+        // ピンチ操作による拡大縮小（D-pad・タップ・追従は変えない。PC用ホイールは追加しない）。
+        const d = pinchDistance()
+        if (d > 0 && pinch.d0 > 0) {
+          const cssW = sizeRef.current.w > 0 ? sizeRef.current.w : 320
+          const next = clampZoom((pinch.z0 * d) / pinch.d0, cssW)
+          zoomRef.current = next
+          const size = sizeRef.current
+          viewRef.current = { w: size.w / next, h: size.h / next }
+        }
+        event.preventDefault()
+        return
+      }
       const drag = dragRef.current
       if (!drag || drag.id !== event.pointerId) return
       const vx = event.clientX - drag.anchorClient.x
@@ -288,6 +348,38 @@ export default function SfcCampusCanvas({
     }
 
     const onPointerUp = (event: PointerEvent): void => {
+      const wasPinch = pinchRef.current !== null
+      pointersRef.current.delete(event.pointerId)
+      if (wasPinch) {
+        if (pointersRef.current.size >= 2) {
+          const d0 = pinchDistance()
+          pinchRef.current = { d0: d0 > 0 ? d0 : 1, z0: zoomRef.current }
+        } else {
+          pinchRef.current = null
+          if (pointersRef.current.size === 1) {
+            // ピンチから1本に戻ったときは残りの指を基準にドラッグを張り直し、跳ねを防ぐ。
+            const [restId, rest] = [...pointersRef.current.entries()][0]
+            const rect = canvas.getBoundingClientRect()
+            dragRef.current = {
+              id: restId,
+              anchorClient: { x: rest.x, y: rest.y },
+              anchorCanvas: { x: rest.x - rect.left, y: rest.y - rect.top },
+              downAt: performance.now(),
+              moved: 0,
+            }
+            padRef.current = { dx: 0, dy: 0 }
+            pathRef.current = []
+          } else {
+            resetDrag()
+          }
+        }
+        try {
+          canvas.releasePointerCapture(event.pointerId)
+        } catch {
+          // 捕捉していない場合は無視する。
+        }
+        return
+      }
       const drag = dragRef.current
       if (!drag || drag.id !== event.pointerId) return
       const elapsed = performance.now() - drag.downAt
@@ -301,13 +393,22 @@ export default function SfcCampusCanvas({
       if (wasTap && !pausedRef.current) handleTap(drag.anchorClient.x, drag.anchorClient.y)
     }
 
-    const onPointerCancel = (): void => resetDrag()
+    const onPointerCancel = (event: PointerEvent): void => {
+      if (event && typeof event.pointerId !== 'undefined') pointersRef.current.delete(event.pointerId)
+      else pointersRef.current.clear()
+      if (pointersRef.current.size < 2) pinchRef.current = null
+      if (pointersRef.current.size === 0) resetDrag()
+    }
+
+    const onLostCapture = (event: PointerEvent): void => {
+      onPointerCancel(event)
+    }
 
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerup', onPointerUp)
     canvas.addEventListener('pointercancel', onPointerCancel)
-    canvas.addEventListener('lostpointercapture', onPointerCancel)
+    canvas.addEventListener('lostpointercapture', onLostCapture)
 
     const onBlur = (): void => {
       keysRef.current.clear()
@@ -416,8 +517,10 @@ export default function SfcCampusCanvas({
 
       const view = viewRef.current
       const map = { w: scene.mapW, h: scene.mapH }
-      const inset = hudInset(hudHeightRef.current, scene.zoom)
-      const targetCam = clampCamera(posRef.current, view, map, 1, inset)
+      const zoom = zoomRef.current
+      const inset = hudInset(hudHeightRef.current, zoom)
+      const bounds = scene.cameraBounds
+      const targetCam = clampCamera(posRef.current, view, map, 1, inset, bounds)
       const k = 1 - Math.exp(-10 * dt)
       camRef.current = clampCamera(
         {
@@ -428,6 +531,7 @@ export default function SfcCampusCanvas({
         map,
         1,
         inset,
+        bounds,
       )
 
       const dpr = dprRef.current
@@ -439,7 +543,7 @@ export default function SfcCampusCanvas({
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.clearRect(0, 0, size.w, size.h)
         ctx.save()
-        ctx.scale(scene.zoom, scene.zoom)
+        ctx.scale(zoom, zoom)
       const topLeft = {
         x: camRef.current.x - view.w / 2,
         y: camRef.current.y - view.h / 2,
@@ -504,11 +608,16 @@ export default function SfcCampusCanvas({
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('orientationchange', resize)
+      if (visualViewport && typeof visualViewport.removeEventListener === 'function') {
+        visualViewport.removeEventListener('resize', resize)
+      }
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerCancel)
-      canvas.removeEventListener('lostpointercapture', onPointerCancel)
+      canvas.removeEventListener('lostpointercapture', onLostCapture)
       window.removeEventListener('blur', onBlur)
     }
   }, [padRef, scene, startAt])

@@ -46,6 +46,11 @@ vi.mock('../lib/sfcGsiScene', async (importOriginal) => {
   }
 })
 
+// 既定の最終2.5D画面はルーティング検証用に軽量スタブへ差し替える。
+vi.mock('./SfcFinal25DRpg', () => ({
+  default: () => <div data-testid="sfc-final25d-screen" />,
+}))
+
 const base = {
   level: 3, title: '街の守り手', expInLevel: 250, todayPages: 12, totalPages: 3456,
   slots: [], slotsDone: false, bulletin: '入試まで100日',
@@ -138,6 +143,25 @@ describe('SfcGsiRpg map switch', () => {
     const target = String(assign.mock.calls[0]?.[0] ?? '')
     expect(new URL(target).searchParams.get('sfcmap')).toBe(param)
   })
+
+  it('新2.5Dマップボタンで ?sfcmap=final25d へ遷移する（既存3ボタンのグループは不変）', async () => {
+    window.history.pushState({}, '', '/')
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: { href: window.location.href, assign },
+    })
+    render(<SfcGsiRpg {...base} />)
+    await waitFor(() => expect(screen.getByTestId('sfc-campus-canvas')).toBeInTheDocument())
+    const button = screen.getByTestId('sfc-gsi-switch-final25d')
+    expect(button).toHaveTextContent('新2.5Dマップ')
+    expect(screen.getByRole('group', { name: 'マップ切替' })).not.toContainElement(button)
+    fireEvent.click(button)
+    expect(assign).toHaveBeenCalledTimes(1)
+    const target = String(assign.mock.calls[0]?.[0] ?? '')
+    expect(new URL(target).searchParams.get('sfcmap')).toBe('final25d')
+  })
 })
 
 describe('SfcCampusRpg routing default', () => {
@@ -147,10 +171,19 @@ describe('SfcCampusRpg routing default', () => {
     await waitFor(() => expect(screen.getByTestId('sfc-gsi-rpg')).toBeInTheDocument())
   })
 
-  it('パラメータなしではGSI画面を表示する（既定GSI）', async () => {
+  it('パラメータなしでは最終2.5D画面を表示する（既定2.5D）', async () => {
     window.history.pushState({}, '', '/')
     render(<SfcCampusRpg {...base} />)
-    await waitFor(() => expect(screen.getByTestId('sfc-gsi-rpg')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('sfc-final25d-screen')).toBeInTheDocument())
+    expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
+    expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+  })
+
+  it('?sfcmap=final25d のとき最終2.5D画面を表示する', async () => {
+    window.history.pushState({}, '', '/?sfcmap=final25d')
+    render(<SfcCampusRpg {...base} />)
+    await waitFor(() => expect(screen.getByTestId('sfc-final25d-screen')).toBeInTheDocument())
+    expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
     expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
   })
 

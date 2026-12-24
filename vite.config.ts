@@ -24,6 +24,17 @@ export default defineConfig({
               cacheableResponse: { statuses: [200] },
             },
           },
+          {
+            // Phase 25: local GSI-derived aerial/DEM assets and Blender GLB.
+            urlPattern: ({ url }: { url: URL }) =>
+              url.pathname.includes('/sfc-aerial/') || url.pathname.includes('/sfc-3d/'),
+            handler: 'CacheFirst' as const,
+            options: {
+              cacheName: 'sfc-phase25-assets',
+              expiration: { maxEntries: 16, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
         ],
       },
       manifest: {

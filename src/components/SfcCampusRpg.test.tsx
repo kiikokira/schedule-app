@@ -44,6 +44,11 @@ vi.mock('./SfcCampusCanvas', () => ({
   },
 }))
 
+// 既定の最終2.5D画面はルーティング検証用に軽量スタブへ差し替える。
+vi.mock('./SfcFinal25DRpg', () => ({
+  default: () => <div data-testid="sfc-final25d-screen" />,
+}))
+
 const base = {
   level: 3, title: '街の守り手', expInLevel: 250, todayPages: 12, totalPages: 3456,
   slots: [], slotsDone: false, bulletin: '入試まで100日',
@@ -56,7 +61,7 @@ function enterLibrary(): void {
 }
 
 describe('SfcCampusRpg', () => {
-  // 既定はGSI表示のため、legacy UIの各テストは ?sfcmap=legacy で実行する（フォールバック経路）。
+  // 既定は最終2.5D表示のため、legacy UIの各テストは ?sfcmap=legacy で実行する（フォールバック経路）。
   // legacy位置セーブがテスト間で漏れないようにする（各テストはspawn開始が前提）。
   beforeEach(() => {
     window.history.pushState({}, '', '/?sfcmap=legacy')
@@ -261,12 +266,49 @@ describe('SfcCampusRpg', () => {
       expect(screen.queryByTestId('sfc-pdf-rpg')).toBeNull()
     })
 
-    it('パラメータなしでは既定のGSI画面', async () => {
-      window.history.pushState({}, '', '/')
+    it('?sfcmap=tiled のときGSI画面（後方互換）', async () => {
+      window.history.pushState({}, '', '/?sfcmap=tiled')
       render(<SfcCampusRpg {...base} />)
       expect(await screen.findByTestId('sfc-gsi-rpg')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-final25d-screen')).toBeNull()
+      expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+    })
+
+    it('パラメータなしでは既定の最終2.5D画面', async () => {
+      window.history.pushState({}, '', '/')
+      render(<SfcCampusRpg {...base} />)
+      expect(await screen.findByTestId('sfc-final25d-screen')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
       expect(screen.queryByTestId('sfc-pdf-rpg')).toBeNull()
       expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+    })
+
+    it('?sfcmap=final25d のとき最終2.5D画面', async () => {
+      window.history.pushState({}, '', '/?sfcmap=final25d')
+      render(<SfcCampusRpg {...base} />)
+      expect(await screen.findByTestId('sfc-final25d-screen')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
+      expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+    })
+
+    it('スマートフォンでは sfcmap 指定に関係なく2.5D画面だけを表示する', async () => {
+      const originalWidth = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+      try {
+        for (const route of ['aerial', 'firstperson', 'tiled', 'pdf', 'legacy']) {
+          window.history.pushState({}, '', `/?sfcmap=${route}`)
+          const { unmount } = render(<SfcCampusRpg {...base} />)
+          expect(await screen.findByTestId('sfc-final25d-screen'), route).toBeInTheDocument()
+          expect(screen.queryByTestId('sfc-pdf-rpg'), route).toBeNull()
+          expect(screen.queryByTestId('sfc-gsi-rpg'), route).toBeNull()
+          expect(screen.queryByTestId('sfc-campus-rpg'), route).toBeNull()
+          expect(screen.queryByTestId('sfc-real-lazy-loading'), route).toBeNull()
+          unmount()
+        }
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth })
+        window.history.pushState({}, '', '/')
+      }
     })
   })
 })

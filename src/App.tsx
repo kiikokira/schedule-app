@@ -50,7 +50,18 @@ type Route =
 
 export default function App() {
   const { books, refresh } = useBooks()
-  const [route, setRoute] = useState<Route>({ name: 'home' })
+  // Phase 25: SFC map modes (?sfcmap=aerial / firstperson / final25d etc.) are
+  // linked directly; open the ranking RPG screen when such a query is present.
+  const [route, setRoute] = useState<Route>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const sfcmap = params.get('sfcmap')
+      if (sfcmap === 'aerial' || sfcmap === 'firstperson' || (sfcmap === 'final25d' && params.get('bridge') === '1')) {
+        return { name: 'ranking' }
+      }
+    }
+    return { name: 'home' }
+  })
 
   // 起動時に過去日の「当日上書き」を、ユーザーが画面を見る前にバックグラウンドで削除する
   useEffect(() => {

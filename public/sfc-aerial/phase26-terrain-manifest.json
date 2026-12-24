@@ -1,0 +1,9 @@
+{
+  "schema": "phase26-sfc-terrain-manifest-v1",
+  "terrainFile": "terrain-phase26.json",
+  "terrainSha256": "533d7f0de80ab84a65b0bd9ef52a6ade527f5343ed95b649ba28454b7496c853",
+  "groundSurfacesFile": "ground-surfaces-phase26.json",
+  "groundSurfacesSha256": "0ff3c033dd1a8e0a20bff3e9fb47e9c447f8cda744f337b0171ed3ce14aefc0a",
+  "texturesManifest": "sfc-3d/phase26/textures/phase26-textures-manifest.json",
+  "generatedAt": "2026-12-24"
+}

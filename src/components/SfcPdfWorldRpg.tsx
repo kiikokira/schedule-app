@@ -52,9 +52,9 @@ function backToGsiMap(): void {
   window.location.assign(url.toString())
 }
 
-// HUDのマップ切替（案内ワールド／GSI／以前の地図）。?sfcmap の付け替えだけで
-// 3つの屋外マップを行き来する（成功パスでも stranded にしない）。
-function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy'): void {
+// HUDのマップ切替（案内ワールド／GSI／以前の地図／新2.5Dマップ）。?sfcmap の付け替えだけで
+// 屋外マップを行き来する（成功パスでも stranded にしない）。
+function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy' | 'final25d'): void {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
   url.searchParams.set('sfcmap', next)
@@ -319,6 +319,14 @@ export default function SfcPdfWorldRpg({
               style={BUTTON_BASE}
             >
               クエスト {questSummary(slots, slotsDone)}
+            </button>
+            <button
+              type="button"
+              data-testid="sfc-pdf-switch-final25d"
+              onClick={() => switchSfcMap('final25d')}
+              style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+            >
+              新2.5Dマップ
             </button>
             <div role="group" aria-label="マップ切替" style={{ display: 'flex', gap: 4 }}>
               <button

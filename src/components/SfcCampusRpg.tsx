@@ -10,6 +10,9 @@ import { lazy, Suspense } from 'react'
 const SfcGsiRpg = lazy(() => import('./SfcGsiRpg'))
 // PDF案内図ワールドも遅延読み込みにし、legacyバンドルに含めない。
 const SfcPdfWorldRpg = lazy(() => import('./SfcPdfWorldRpg'))
+// 完成済み2.5Dマップ（Phase 3-C最終データ）も遅延読み込みにし、既存バンドルに含めない。
+const SfcFinal25DRpg = lazy(() => import('./SfcFinal25DRpg'))
+const SfcRealCampusMap = lazy(() => import('./SfcRealCampusMap'))
 import type { CampusQuestSlot } from '../lib/sfcCampusQuests'
 import { questPanelState, questSummary, visibleSlots } from '../lib/sfcCampusQuests'
 import { isWalkable, type PadState } from '../lib/sfcCampusMovement'
@@ -24,6 +27,7 @@ import {
 } from '../lib/sfcScene'
 import { FADE_HOLD_MS, FADE_IN_MS, FADE_OUT_MS, navFor } from '../lib/sfcSceneNav'
 import SfcCampusFullMap from './SfcCampusFullMap'
+import { useSfcMobileOnly25D } from '../lib/sfcMobileMapPolicy'
 
 type Props = {
   level: number
@@ -91,9 +95,9 @@ function shortFloorLabel(id: LibrarySceneId): string {
   return getScene(id).title.replace('Μメディアセンター ', '')
 }
 
-// HUDのマップ切替（案内ワールド／GSI／以前の地図）。既定表示は変えず、
-// ?sfcmap の付け替えだけで3つの屋外マップを行き来する。
-function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy'): void {
+// HUDのマップ切替（案内ワールド／GSI／以前の地図／新2.5Dマップ）。既定表示は新2.5Dマップで、
+// ?sfcmap の付け替えだけで屋外マップを行き来する。
+function switchSfcMap(next: 'pdf' | 'tiled' | 'legacy' | 'final25d'): void {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
   url.searchParams.set('sfcmap', next)
@@ -112,16 +116,20 @@ export default function SfcCampusRpg({
   onOpenToday,
   onOpenBook,
 }: Props) {
-  // 既定GSI化に伴い、legacy専用のセーブ復元がGSI既定時にlocalStorageを読まないよう、
+  // 既定2.5D化に伴い、legacy専用のセーブ復元が既定表示時にlocalStorageを読まないよう、
   // 表示パス判定をhooksより前で確定させる（Phase8由来の復元仕様自体は変えない）。
   const sfcmapParam =
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sfcmap') : null
+  // Smartphone policy: only the existing 2.5D map is exposed. Other map
+  // screens (aerial / first-person / GSI / PDF / legacy RPG) are removed from
+  // the smartphone route regardless of ?sfcmap; desktop behavior is unchanged.
+  const mobileOnly25D = useSfcMobileOnly25D()
   const padRef = useRef<PadState>({ dx: 0, dy: 0 })
   const [debugStart] = useState(readDebugStart)
   // 前回位置の復元（歩行可能な場合のみ。なければ何もしない＝spawnのまま）。
   // デバッグ指定（?sfcdebug=1）があればセーブより優先し、復元しない。
   const [restoredStart] = useState<{ scene: SceneId; at: { x: number; y: number } } | null>(() => {
-    // legacy表示パスのときだけ復元する。GSI既定時はlocalStorageを読まない。
+    // legacy表示パスのときだけ復元する。既定表示時はlocalStorageを読まない。
     if (sfcmapParam !== 'legacy') {
       return null
     }
@@ -174,7 +182,7 @@ export default function SfcCampusRpg({
   }
 
   // タブを閉じる・切り替える直前に位置を確実に保存する（throttle待ちの分を流す）。
-  // GSI既定表示時はlegacyキーへ書かない（legacy表示パスのみflushする）。
+  // legacy以外の表示時はlegacyキーへ書かない（legacy表示パスのみflushする）。
   useEffect(() => {
     const flush = (): void => {
       if (sfcmapParam !== 'legacy') return
@@ -219,10 +227,20 @@ export default function SfcCampusRpg({
   useEffect(() => clearTimers, [])
 
   // 屋外マップの振り分け（フックより後ろの早期リターンなので、hooksの呼び出し順序は変わらない）。
-  // `?sfcmap=pdf` → PDF案内図ワールド（GSIキャッチオールより先に判定する）。
-  // 既定はGSI由来マップ画面。`?sfcmap=legacy` 指定時のみlegacy表示に切り替える（フォールバック）。
-  // `?sfcmap=tiled` は後方互換としてGSI表示のまま。
+  // 既定（?sfcmap なし／final25d／その他）は Phase 3-C最終2.5Dマップ画面。
+  // `?sfcmap=pdf` → PDF案内図ワールド。
+  // `?sfcmap=tiled` → 後方互換としてGSI由来マップ画面（旧マップへの戻り先）。
+  // `?sfcmap=legacy` 指定時のみlegacy表示に切り替える（フォールバック）。
   // sfcmapParamはコンポーネント先頭で確定済み（復元ガードと共用）。
+  // スマートフォンでは既存2.5Dマップのみを表示し、その他の地図は提供しない。
+  if (mobileOnly25D) {
+    return (
+      <Suspense fallback={<div data-testid="sfc-final25d-lazy-loading">地図読込中…</div>}>
+        <SfcFinal25DRpg />
+      </Suspense>
+    )
+  }
+
   if (sfcmapParam === 'pdf') {
     return (
       <Suspense fallback={<div data-testid="sfc-pdf-loading">地図読込中…</div>}>
@@ -242,7 +260,15 @@ export default function SfcCampusRpg({
     )
   }
 
-  if (sfcmapParam !== 'legacy') {
+  if (sfcmapParam === 'aerial' || sfcmapParam === 'firstperson') {
+    return (
+      <Suspense fallback={<div data-testid="sfc-real-lazy-loading">地図を読込中（Phase 25）…</div>}>
+        <SfcRealCampusMap initialMode={sfcmapParam === 'firstperson' ? 'firstperson' : 'aerial'} />
+      </Suspense>
+    )
+  }
+
+  if (sfcmapParam === 'tiled') {
     return (
       <Suspense fallback={<div data-testid="sfc-gsi-loading">地図読込中…</div>}>
         <SfcGsiRpg
@@ -257,6 +283,15 @@ export default function SfcCampusRpg({
           onOpenToday={onOpenToday}
           onOpenBook={onOpenBook}
         />
+      </Suspense>
+    )
+  }
+
+  // 既定（?sfcmap なし）および `?sfcmap=final25d` → Phase 3-C最終2.5Dマップ（遅延読み込み）。
+  if (sfcmapParam !== 'legacy') {
+    return (
+      <Suspense fallback={<div data-testid="sfc-final25d-lazy-loading">地図読込中…</div>}>
+        <SfcFinal25DRpg />
       </Suspense>
     )
   }
@@ -422,6 +457,14 @@ export default function SfcCampusRpg({
               style={BUTTON_BASE}
             >
               クエスト {questSummary(slots, slotsDone)}
+            </button>
+            <button
+              type="button"
+              data-testid="sfc-map-switch-final25d"
+              onClick={() => switchSfcMap('final25d')}
+              style={{ ...BUTTON_BASE, fontSize: 12, padding: '8px 6px' }}
+            >
+              新2.5Dマップ
             </button>
             <div role="group" aria-label="マップ切替" style={{ display: 'flex', gap: 4 }}>
               <button

@@ -9,6 +9,8 @@ import type { PadState } from '../lib/sfcCampusMovement'
 type Props = {
   padRef: React.MutableRefObject<PadState>
   disabled?: boolean
+  onChange?: (dx: number, dy: number) => void
+  compact?: boolean
 }
 
 const DIRS: DpadDir[] = ['up', 'left', 'down', 'right']
@@ -22,12 +24,20 @@ function gridPos(dir: DpadDir): { row: number; col: number } {
   return { row: 2, col: 3 }
 }
 
-export default function SfcDpad({ padRef, disabled = false }: Props) {
+export default function SfcDpad({ padRef, disabled = false, onChange, compact = false }: Props) {
   const activeRef = useRef<Set<DpadDir>>(new Set())
+  const onChangeRef = useRef<Props['onChange']>(onChange)
+  onChangeRef.current = onChange
+  const cell = compact ? 44 : 56
+  const left = compact ? 8 : 12
+  const bottom = compact
+    ? 'max(64px, calc(env(safe-area-inset-bottom) + 56px))'
+    : 'max(84px, calc(env(safe-area-inset-bottom) + 72px))'
 
   const apply = (): void => {
     const v: Vec = dpadVector(activeRef.current)
     padRef.current = { dx: v.dx, dy: v.dy }
+    onChangeRef.current?.(v.dx, v.dy)
   }
 
   // 画面切替・フォーカス喪失時に押しっぱなしが残らないようにする。
@@ -65,15 +75,17 @@ export default function SfcDpad({ padRef, disabled = false }: Props) {
   return (
     <div
       data-testid="sfc-dpad"
+      data-label-obstacle="true"
+      data-compact={compact ? 'true' : 'false'}
       aria-label="方向キー"
       style={{
         position: 'absolute',
-        left: 12,
-        bottom: 'max(84px, calc(env(safe-area-inset-bottom) + 72px))',
+        left,
+        bottom,
         zIndex: 10,
         display: 'grid',
-        gridTemplateColumns: 'repeat(3, 56px)',
-        gridTemplateRows: 'repeat(3, 56px)',
+        gridTemplateColumns: `repeat(3, ${cell}px)`,
+        gridTemplateRows: `repeat(3, ${cell}px)`,
         gap: 2,
         touchAction: 'none',
         userSelect: 'none',
@@ -98,15 +110,15 @@ export default function SfcDpad({ padRef, disabled = false }: Props) {
             style={{
               gridRow: pos.row,
               gridColumn: pos.col,
-              width: 56,
-              height: 56,
-              minWidth: 56,
-              minHeight: 56,
-              borderRadius: 14,
+              width: cell,
+              height: cell,
+              minWidth: cell,
+              minHeight: cell,
+              borderRadius: compact ? 12 : 14,
               border: '2px solid #eab308',
               background: 'rgba(30,42,90,0.78)',
               color: '#ffffff',
-              fontSize: 22,
+              fontSize: compact ? 18 : 22,
               fontWeight: 900,
               cursor: 'pointer',
               touchAction: 'none',

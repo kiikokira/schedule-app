@@ -302,12 +302,35 @@ export function findPath(start: Point, goal: Point, o: WalkOptions, cell = 16): 
 }
 
 // カメラ中心をマップ内に収める。マップが表示領域より小さい軸は中央に固定する。
+export type CameraBounds = { minX: number; maxX: number; minY: number; maxY: number }
+
+/** キャンパス集中域の幅(px)。ピンチ最小ズームの基準にする（画面幅が収まる下限）。 */
+export const CAMPUS_FOCUS_WIDTH = 800
+/** ピンチ拡大の上限。 */
+export const CAMPUS_ZOOM_MAX = 3
+
+/** 集中域幅に画面幅が収まる下限ズームを動的算出する（純粋関数）。 */
+export function minZoomForWidth(cssW: number, boundsW = CAMPUS_FOCUS_WIDTH): number {
+  if (!Number.isFinite(cssW) || cssW <= 0) return 1
+  if (!Number.isFinite(boundsW) || boundsW <= 0) return 1
+  return cssW / boundsW
+}
+
+/** ズームを[最小,最大]に収める（範囲外に戻らないクランプ。純粋関数）。 */
+export function clampZoom(z: number, cssW: number, max = CAMPUS_ZOOM_MAX): number {
+  const lo = minZoomForWidth(cssW)
+  const hi = max > 0 ? max : CAMPUS_ZOOM_MAX
+  if (!Number.isFinite(z)) return lo
+  return Math.max(lo, Math.min(hi, z))
+}
+
 export function clampCamera(
   center: Point,
   view: { w: number; h: number },
   map: { w: number; h: number },
   zoom: number,
   topInset = 0,
+  bounds?: CameraBounds,
 ): Point {
   const z = zoom > 0 ? zoom : 1
   const halfW = view.w / (2 * z)
@@ -317,7 +340,21 @@ export function clampCamera(
   const y = map.h <= halfH * 2
     ? map.h / 2 - inset / 2
     : Math.max(halfH + inset, Math.min(map.h - halfH, center.y))
-  return { x, y }
+  if (!bounds) return { x, y }
+  let bx = x
+  let by = y
+  if (bounds.maxX > bounds.minX) {
+    // 表示が集中域より大きい場合は中央に固定し、そうでなければ中心を域内に収める。
+    bx = view.w >= bounds.maxX - bounds.minX
+      ? (bounds.minX + bounds.maxX) / 2
+      : Math.max(bounds.minX, Math.min(bounds.maxX, bx))
+  }
+  if (bounds.maxY > bounds.minY) {
+    by = view.h >= bounds.maxY - bounds.minY
+      ? (bounds.minY + bounds.maxY) / 2
+      : Math.max(bounds.minY, Math.min(bounds.maxY, by))
+  }
+  return { x: bx, y: by }
 }
 
 // 計測したHUDの高さ(CSS px)をマップ単位の上余白へ変換する。
