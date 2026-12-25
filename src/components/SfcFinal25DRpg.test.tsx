@@ -269,7 +269,8 @@ function findRoofInteriorPoint(
 
 function overviewLabelBoxes(): { left: number; top: number; right: number; bottom: number }[] {
   const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
-  return layoutFinal25DLabels(buildPhase10Labels().detail, cam, VIEWPORT, {
+  // 全体表示（overview density）で実際に配置されるのは写真あり建物のラベルだけ
+  return layoutFinal25DLabels(buildPhase10Labels().overview, cam, VIEWPORT, {
     density: 'overview',
     // jsdom の fake canvas と同じ文字幅（1文字12px）で配置済みラベル箱を再現する。
     measure: (text) => [...text].length * 12,
@@ -416,6 +417,14 @@ describe('SfcFinal25DRpg screen', () => {
     expect(observedFillTexts.some((t) => t.includes('名称確認中'))).toBe(false)
     const labels = controllerSetLabelsCalls.at(-1)
     expect(labels?.detail).toHaveLength(51)
+    // 全体表示（overview）は写真のある建物だけ: confirmed 51 のうち photo.url ありは36棟
+    expect(labels?.overview).toHaveLength(36)
+    for (const label of labels?.overview ?? []) {
+      expect(label.buildingId).toBeDefined()
+      expect(getBuildingMasterEntry(label.buildingId!)?.photo.url).toBeTruthy()
+    }
+    expect(labels?.overview.some((l) => l.buildingId === 'B007')).toBe(false)
+    expect(labels?.detail.some((l) => l.buildingId === 'B007')).toBe(true)
     expect(labels?.detail.some((l) => l.labelKind === 'candidate')).toBe(false)
     expect(labels?.detail.some((l) => l.labelKind === 'area')).toBe(false)
     expect(labels?.detail.some((l) => l.text.includes('名称確認中'))).toBe(false)

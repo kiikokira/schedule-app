@@ -790,9 +790,13 @@ export type BuildPhase10LabelOptions = {
 }
 
 /**
- * Phase 11: 地図ラベル集合を生成する（detail / overview とも同一内容・同一順）。
- * - 候補OFF（既定）: confirmedの公式ラベル（固有表示名）のみ。
- * - 候補ON: confirmed公式ラベル＋provisionalの位置・用途ラベル（黄色）＋エリア見出し2件。
+ * Phase 11: 地図ラベル集合を生成する。
+ * - detail: 候補OFF（既定）は confirmed の公式ラベル（固有表示名）のみ。
+ *   候補ONは confirmed公式ラベル＋provisionalの位置・用途ラベル（黄色）＋エリア見出し2件。
+ * - overview（全体表示）: detail から写真のある建物（マスター `photo.url` が truthy。
+ *   `describeBuildingInfo` が photoUrl を出す建物と同一基準）のラベルだけに絞る。
+ *   選択中ラベル（labelKind 'selected' の「選択中」）だけは例外として残し、
+ *   buildingId を持たないエリア見出しは自動で外れる。
  * - 選択建物が有効な一般ラベルを持たない場合のみ「選択中」ラベルを1件追加。
  * - 優先順位: 選択中建物ラベル → official → candidate → area。
  *   候補配列順には依存せず、buildingId / areaId の安定順で並べる。
@@ -913,5 +917,17 @@ export function buildPhase10Labels(
     return labels
   }
 
-  return { detail: build(), overview: build() }
+  const detail = build()
+  // overview は全体集合を生成（ガード・ソート適用後）してから写真あり建物だけに絞る。
+  const photoBuildingIds = new Set(
+    SFC_BUILDING_MASTER.buildings
+      .filter((entry) => entry.photo?.url)
+      .map((entry) => entry.buildingId),
+  )
+  const overview = detail.filter(
+    (label) =>
+      label.labelKind === 'selected' ||
+      (label.buildingId !== undefined && photoBuildingIds.has(label.buildingId)),
+  )
+  return { detail, overview }
 }

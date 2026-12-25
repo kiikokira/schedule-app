@@ -1288,8 +1288,20 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
   it('candidate OFF shows only 51 confirmed official labels, no provisional/unconfirmed/area labels', () => {
     const labels = buildPhase10Labels()
     expect(labels.detail).toHaveLength(51)
-    expect(labels.overview).toHaveLength(51)
-    expect(labels.overview).toEqual(labels.detail)
+    // overview（全体表示）は写真あり建物だけ: confirmed のうち photo.url ありは36棟
+    const photoConfirmed = PHASE10_POLICY.confirmedBuildingIds.filter(
+      (id) => getBuildingMasterEntry(id)!.photo.url,
+    )
+    expect(photoConfirmed).toHaveLength(36)
+    expect(labels.overview).toHaveLength(36)
+    expect(labels.overview.map((l) => l.buildingId)).toEqual(photoConfirmed)
+    for (const label of labels.overview) {
+      expect(getBuildingMasterEntry(label.buildingId!)!.photo.url).toBeTruthy()
+    }
+    // detail は従来どおり写真なし confirmed も含む（例: B007）
+    expect(getBuildingMasterEntry('B007')!.photo.url).toBeNull()
+    expect(labels.detail.some((l) => l.buildingId === 'B007')).toBe(true)
+    expect(labels.overview.some((l) => l.buildingId === 'B007')).toBe(false)
     expect(labels.detail.map((l) => l.buildingId)).toEqual(PHASE10_POLICY.confirmedBuildingIds)
     for (const label of labels.detail) {
       const entry = getBuildingMasterEntry(label.buildingId!)!
@@ -1310,7 +1322,20 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
   it('candidate ON shows 75 unique labels (51 official + 22 positional + 2 areas) without duplicates/名称確認中', () => {
     const labels = buildPhase10Labels({ showCandidateLabels: true })
     expect(labels.detail).toHaveLength(75)
-    expect(labels.overview).toEqual(labels.detail)
+    // overview（候補ON）も写真あり建物だけ: confirmed 36 + provisional 7 = 43。
+    // エリア見出し（buildingId なし）は overview から外れる。
+    expect(labels.overview).toHaveLength(43)
+    expect(labels.overview.some((l) => l.labelKind === 'area')).toBe(false)
+    expect(labels.overview.some((l) => l.areaId !== undefined)).toBe(false)
+    for (const label of labels.overview) {
+      expect(label.buildingId).toBeDefined()
+      expect(getBuildingMasterEntry(label.buildingId!)!.photo.url).toBeTruthy()
+    }
+    expect(labels.overview).toEqual(
+      labels.detail.filter(
+        (l) => l.buildingId !== undefined && getBuildingMasterEntry(l.buildingId)!.photo.url,
+      ),
+    )
     const texts = labels.detail.map((l) => l.text)
     expect(new Set(texts).size).toBe(75)
     expect(texts.some((t) => t.includes('名称確認中'))).toBe(false)
@@ -1370,7 +1395,18 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
       fill: '#fef08a',
     })
     expect(off.detail.some((l) => l.text.includes('名称確認中'))).toBe(false)
-    expect(off.overview).toEqual(off.detail)
+    // overview でも選択中ラベルは先頭に残り、他は写真あり confirmed のみ（36+1=37）
+    expect(off.overview).toHaveLength(37)
+    expect(off.overview[0]).toMatchObject({
+      buildingId: 'B012',
+      labelKind: 'selected',
+      text: '選択中',
+    })
+    expect(off.overview.slice(1)).toEqual(
+      off.detail.filter(
+        (l) => l.labelKind === 'official' && getBuildingMasterEntry(l.buildingId!)!.photo.url,
+      ),
+    )
 
     const on = buildPhase10Labels({ showCandidateLabels: true, selectedBuildingId: 'B012' })
     expect(on.detail).toHaveLength(75)
@@ -1397,6 +1433,44 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
     const unknown = buildPhase10Labels({ selectedBuildingId: 'B999' })
     expect(unknown.detail).toHaveLength(51)
     expect(unknown.detail.some((l) => l.labelKind === 'selected')).toBe(false)
+  })
+
+  it('overview は写真なし選択建物の「選択中」だけを例外に残し、候補ONでも写真ありだけに絞る', () => {
+    // B004: provisional・写真なし・候補OFFでは一般ラベルを持たないため「選択中」が生成される
+    expect(getBuildingMasterEntry('B004')!.confirmationStatus).toBe('provisional')
+    expect(getBuildingMasterEntry('B004')!.photo.url).toBeNull()
+    const offSelected = buildPhase10Labels({ showCandidateLabels: false, selectedBuildingId: 'B004' })
+    expect(offSelected.detail).toHaveLength(52)
+    expect(offSelected.overview).toHaveLength(37)
+    expect(offSelected.overview[0]).toMatchObject({
+      buildingId: 'B004',
+      labelKind: 'selected',
+      text: '選択中',
+    })
+    for (const label of offSelected.overview.slice(1)) {
+      expect(getBuildingMasterEntry(label.buildingId!)!.photo.url).toBeTruthy()
+    }
+
+    // 候補ONでも overview は写真あり建物だけ（confirmed 36 + provisional 7）、エリア見出しなし
+    const on = buildPhase10Labels({ showCandidateLabels: true })
+    expect(on.detail).toHaveLength(75)
+    expect(on.overview).toHaveLength(43)
+    expect(on.overview.some((l) => l.buildingId === 'B004')).toBe(false)
+    expect(on.detail.some((l) => l.buildingId === 'B004')).toBe(true)
+    expect(on.overview.some((l) => l.labelKind === 'area')).toBe(false)
+    for (const label of on.overview) {
+      expect(getBuildingMasterEntry(label.buildingId!)!.photo.url).toBeTruthy()
+    }
+
+    // unconfirmed・写真なしの選択建物も overview に「選択中」が残る
+    for (const showCandidateLabels of [false, true]) {
+      const labels = buildPhase10Labels({ showCandidateLabels, selectedBuildingId: 'B046' })
+      expect(
+        labels.overview.some(
+          (l) => l.buildingId === 'B046' && l.labelKind === 'selected' && l.text === '選択中',
+        ),
+      ).toBe(true)
+    }
   })
 
   it('labels are deterministic and candidate array order does not affect anything', () => {

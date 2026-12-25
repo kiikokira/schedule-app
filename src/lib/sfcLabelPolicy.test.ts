@@ -138,7 +138,16 @@ describe('Phase 11 label policy（Phase 10の視認性ポリシーを継承）',
   it('候補OFFはconfirmed 51棟の公式ラベルのみ、候補ONは75ラベルで重複・禁止文言なし', () => {
     const off = buildPhase10Labels({ showCandidateLabels: false })
     expect(off.detail).toHaveLength(51)
-    expect(off.overview).toEqual(off.detail)
+    // overview（全体表示）は写真あり建物だけ（confirmed のうち photo.url あり）
+    const photoBuildingIds = new Set(
+      buildings.filter((b) => b.photo.url).map((b) => b.buildingId),
+    )
+    expect(off.overview).toEqual(
+      off.detail.filter((l) => l.buildingId !== undefined && photoBuildingIds.has(l.buildingId)),
+    )
+    for (const label of off.overview) {
+      expect(photoBuildingIds.has(label.buildingId!)).toBe(true)
+    }
     expect(off.detail.map((l) => l.buildingId)).toEqual(PHASE10_POLICY.confirmedBuildingIds)
     for (const label of off.detail) {
       const entry = buildings.find((b) => b.buildingId === label.buildingId)!
@@ -153,7 +162,14 @@ describe('Phase 11 label policy（Phase 10の視認性ポリシーを継承）',
 
     const on = buildPhase10Labels({ showCandidateLabels: true })
     expect(on.detail).toHaveLength(75)
-    expect(on.overview).toEqual(on.detail)
+    // 候補ONでも overview は写真あり建物だけ。エリア見出しは overview に含めない
+    expect(on.overview).toEqual(
+      on.detail.filter((l) => l.buildingId !== undefined && photoBuildingIds.has(l.buildingId)),
+    )
+    expect(on.overview.some((l) => l.labelKind === 'area')).toBe(false)
+    for (const label of on.overview) {
+      expect(photoBuildingIds.has(label.buildingId!)).toBe(true)
+    }
     const texts = on.detail.map((l) => l.text)
     expect(new Set(texts).size).toBe(75)
     expect(texts.some((t) => t.includes('名称確認中'))).toBe(false)
@@ -216,6 +232,12 @@ describe('Phase 11 label policy（Phase 10の視認性ポリシーを継承）',
         text: '選択中',
       })
       expect(unconfirmedSelected.detail.filter((l) => l.buildingId === 'B046')).toHaveLength(1)
+      // 写真なし選択建物の「選択中」は overview でも例外として残る
+      expect(unconfirmedSelected.overview[0]).toMatchObject({
+        buildingId: 'B046',
+        labelKind: 'selected',
+        text: '選択中',
+      })
     }
 
     const unknownSelected = buildPhase10Labels({ selectedBuildingId: 'B999' })
