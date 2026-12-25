@@ -399,6 +399,46 @@ afterEach(() => {
 })
 
 describe('Phase 9 Final25DViewController focusBuilding', () => {
+  it('renders the display canvas at DPR 3 (not capped at 2) within the 4M pixel budget', () => {
+    const originalDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'devicePixelRatio', { value: 3, configurable: true })
+    try {
+      const h = setupController()
+      const canvas = h.canvas.canvas
+      const at2x = computeFinal25DCanvasSize(VIEWPORT.width, VIEWPORT.height, 2)
+      expect(canvas.width).toBe(VIEWPORT.width * 3)
+      expect(canvas.height).toBe(VIEWPORT.height * 3)
+      expect(canvas.width * canvas.height).toBeGreaterThan(at2x.pixels)
+      expect(canvas.width * canvas.height).toBeLessThanOrEqual(FINAL25D_MAX_CANVAS_PIXELS)
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: originalDpr, configurable: true })
+    }
+  })
+
+  it('factors horizontal compensation into the cache tier decision', () => {
+    const originalDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'devicePixelRatio', { value: 3, configurable: true })
+    let h: ControllerHarness
+    try {
+      h = setupController()
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: originalDpr, configurable: true })
+    }
+    const drawn: HTMLCanvasElement[] = []
+    ;(h.ctx as unknown as { drawImage: (img: unknown) => void }).drawImage = (img: unknown) => {
+      drawn.push(img as HTMLCanvasElement)
+    }
+    // fit * 1.6 at DPR3: cam.scale * dpr (~0.87) stays LOW, but
+    // cam.scale * FINAL25D_HORIZONTAL_COMPENSATION * dpr (~1.09) exceeds 1.02 -> HIGH tier (1.5x).
+    h.controller.zoomBy(1.6)
+    flushRaf()
+    h.controller.setEquipment(true) // forces an immediate rebuild at desiredTier()
+    flushRaf()
+    const last = drawn[drawn.length - 1]
+    expect(last.width).toBeGreaterThan(h.data.meta.canvas.w)
+    expect(last.width * last.height).toBeLessThanOrEqual(FINAL25D_MAX_CANVAS_PIXELS)
+  })
+
   it('centers on the building at detail zoom (>= fit*2.2), notifies density, and returns false for unknown bid', () => {
     const h = setupController()
     const initial = h.controller.getCamera()!

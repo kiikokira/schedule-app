@@ -375,7 +375,7 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
   }
 
   function desiredTier(): number {
-    const needed = cam.scale * dpr
+    const needed = cam.scale * FINAL25D_HORIZONTAL_COMPENSATION * dpr
     if (cacheTier === CACHE_TIER_HIGH) return needed >= 0.88 ? CACHE_TIER_HIGH : CACHE_TIER_LOW
     return needed > 1.02 ? CACHE_TIER_HIGH : CACHE_TIER_LOW
   }
@@ -943,7 +943,7 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     const rect = container.getBoundingClientRect()
     const cssW = Math.max(1, Math.round(rect.width || container.clientWidth || 320))
     const cssH = Math.max(1, Math.round(rect.height || container.clientHeight || 240))
-    const requestedDpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
+    const requestedDpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1))
     const size = computeFinal25DCanvasSize(cssW, cssH, requestedDpr, FINAL25D_MAX_CANVAS_PIXELS)
     const nextDpr = size.effectiveScale
     if (cssW === viewport.width && cssH === viewport.height && Math.abs(nextDpr - dpr) < 0.001) return
