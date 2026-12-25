@@ -172,9 +172,12 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
           onError={() => setFailed(true)}
           style={{
             display: 'block',
+            width: '100%',
+            height: 'auto',
             maxWidth: '100%',
-            maxHeight: 150,
+            maxHeight: 300,
             objectFit: 'contain',
+            margin: '0 auto',
             borderRadius: 8,
           }}
         />
