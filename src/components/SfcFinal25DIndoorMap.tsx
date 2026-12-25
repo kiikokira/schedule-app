@@ -383,8 +383,11 @@ export default function SfcFinal25DIndoorMap({
             <span style={{ color: '#22c55e' }}>■出入口</span>
             <span style={{ color: '#facc15' }}>●現在地</span>
             <span>階段/EVセルでフロア移動</span>
-            <span>{isMobile ? 'D-padで移動' : 'WASD/矢印キーで移動'}</span>
-            <span>E/Enter・退出ボタンで屋外へ</span>
+            <span>
+              {isMobile
+                ? 'ドラッグ/ピンチで地図操作'
+                : 'WASD/矢印キーで移動・Enter/Eキーで入退館'}
+            </span>
           </div>
         )}
         {compactControls ? null : (

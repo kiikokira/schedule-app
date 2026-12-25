@@ -32,9 +32,22 @@ describe('SfcFinal25DIndoorMap', () => {
     expect(screen.getByTestId('sfc-final25d-indoor-exit-marker')).toBeInTheDocument()
     expect(screen.getByTestId('sfc-final25d-indoor-note')).toHaveTextContent('模式')
     expect(screen.getByTestId('sfc-final25d-indoor-room-0')).toBeInTheDocument()
+    expect(screen.getByText('WASD/矢印キーで移動・Enter/Eキーで入退館')).toBeInTheDocument()
+    expect(screen.queryByText(/D-padで移動/)).toBeNull()
+    expect(screen.queryByText(/退出ボタン/)).toBeNull()
   })
 
-  it('shows compact layout without buttons that steal D-pad input', () => {
+  it('shows drag/pinch legend on mobile without stale D-pad/button text', () => {
+    const padRef = makePad()
+    render(
+      <SfcFinal25DIndoorMap map={map} padRef={padRef} isMobile compactControls={false} />,
+    )
+    expect(screen.getByText('ドラッグ/ピンチで地図操作')).toBeInTheDocument()
+    expect(screen.queryByText(/D-padで移動/)).toBeNull()
+    expect(screen.queryByText(/退出ボタン/)).toBeNull()
+  })
+
+  it('shows compact layout without buttons', () => {
     const padRef = makePad()
     const { container } = render(
       <SfcFinal25DIndoorMap map={map} padRef={padRef} isMobile compactControls />,
