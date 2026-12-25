@@ -6,6 +6,7 @@ import {
   canvasToMap,
   clampCamera,
   computeFitScale,
+  FINAL25D_HORIZONTAL_COMPENSATION,
   FINAL25D_MAX_ZOOM_FACTOR,
   fitCamera,
   labelDensityForCamera,
@@ -672,6 +673,13 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
       markControlsReady()
       return
     }
+    // スマホ横向き（landscape）ではプレイヤー自動フォーカスを行わず全体fitのままにする。
+    if (viewport.width > viewport.height) {
+      fitMode = true
+      followPlayer = false
+      markControlsReady()
+      return
+    }
     const fitScale = cam.fitScale
     const target = clampCamera(
       {
@@ -900,7 +908,7 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     if (cacheCanvas && cacheCanvas.width > 0) {
       ctx.save()
       ctx.translate(vw / 2, vh / 2)
-      ctx.scale(cam.scale, cam.scale)
+      ctx.scale(cam.scale * FINAL25D_HORIZONTAL_COMPENSATION, cam.scale)
       ctx.translate(-cam.cx, -cam.cy)
       ctx.imageSmoothingEnabled = true
       ctx.drawImage(cacheCanvas, 0, 0, mapW, mapH)
@@ -917,7 +925,7 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
         if (!g) continue
         ctx.save()
         ctx.translate(vw / 2, vh / 2)
-        ctx.scale(cam.scale, cam.scale)
+        ctx.scale(cam.scale * FINAL25D_HORIZONTAL_COMPENSATION, cam.scale)
         ctx.translate(-cam.cx, -cam.cy)
         drawFinal25DBuilding(ctx, g.building)
         ctx.restore()
@@ -939,19 +947,31 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     const size = computeFinal25DCanvasSize(cssW, cssH, requestedDpr, FINAL25D_MAX_CANVAS_PIXELS)
     const nextDpr = size.effectiveScale
     if (cssW === viewport.width && cssH === viewport.height && Math.abs(nextDpr - dpr) < 0.001) return
+    // 初期の仮viewport（1x1）は縦向き扱いだが、初回実サイズ確定時は既にfitなので無害。
+    const crossedToLandscape = cssW > cssH && !(viewport.width > viewport.height)
     viewport = { width: cssW, height: cssH }
     dpr = nextDpr
     if (canvas.width !== size.width) canvas.width = size.width
     if (canvas.height !== size.height) canvas.height = size.height
-    cam = resizeCamera(cam, fitMode, mapW, mapH, viewport)
-    if (hasPlayer && !intro && player && followPlayer && player.mode === 'outdoor') {
-      cam = clampCamera(
-        { cx: player.x, cy: player.y, scale: cam.scale, fitScale: cam.fitScale },
-        mapW,
-        mapH,
-        viewport,
-      )
-      fitMode = false
+    if (crossedToLandscape && viewport.width > 1) {
+      // 縦→横：intro中でも打ち切り、全体fitへ戻す（map全範囲が見える）。
+      const hadIntro = intro !== null
+      intro = null
+      if (hasPlayer && hadIntro) markControlsReady()
+      followPlayer = false
+      cam = fitCamera(mapW, mapH, viewport)
+      fitMode = true
+    } else {
+      cam = resizeCamera(cam, fitMode, mapW, mapH, viewport)
+      if (hasPlayer && !intro && player && followPlayer && player.mode === 'outdoor') {
+        cam = clampCamera(
+          { cx: player.x, cy: player.y, scale: cam.scale, fitScale: cam.fitScale },
+          mapW,
+          mapH,
+          viewport,
+        )
+        fitMode = false
+      }
     }
     notifyDensity()
     scheduleDraw()
@@ -1202,7 +1222,9 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
           Math.max(fitScale, pinchInfo.cam0.scale * factor),
         )
         const anchorMap = canvasToMap(pinchInfo.cam0, viewport, { x: pinchInfo.midX, y: pinchInfo.midY })
-        const cx = anchorMap.x - (midX - viewport.width / 2) / scale
+        const cx =
+          anchorMap.x -
+          (midX - viewport.width / 2) / (scale * FINAL25D_HORIZONTAL_COMPENSATION)
         const cy = anchorMap.y - (midY - viewport.height / 2) / scale
         cam = clampCamera({ cx, cy, scale, fitScale }, mapW, mapH, viewport)
         // 回転ジェスチャーは一切使わない（2点間距離と中点のみ）。

@@ -1455,6 +1455,73 @@ describe('Task 3 Final25D controller player integration', () => {
     expect(h.controlsReady).toHaveBeenCalledTimes(1)
   })
 
+  it('landscape viewport at init stays at fit (no player autoFocus zoom)', () => {
+    const data = sharedMapData()
+    const mapW = data.meta.canvas.w
+    const mapH = data.meta.canvas.h
+    const landscape: Final25DViewport = { width: 844, height: 390 }
+    const clock = installManualClock(39000)
+    const h = setupPlayerController({
+      data,
+      clock,
+      viewport: landscape,
+      player: { introMs: 0 },
+    })
+    const fit = fitCamera(mapW, mapH, landscape)
+    const cam = h.controller.getCamera()!
+    expect(cam.scale).toBeCloseTo(fit.fitScale, 6)
+    expect(cam.scale).not.toBeCloseTo(fit.fitScale * 2.2, 3)
+    expect(cam.cx).toBeCloseTo(mapW / 2, 6)
+    expect(cam.cy).toBeCloseTo(mapH / 2, 6)
+    expect(h.controlsReady).toHaveBeenCalledTimes(1)
+    expect(labelDensityForCamera(cam)).toBe('overview')
+    h.advance(39000)
+    expect(h.controller.getCamera()!.scale).toBeCloseTo(fit.fitScale, 6)
+  })
+
+  it('portrait→landscape resize cancels/returns to fit so the whole campus is visible', () => {
+    const data = sharedMapData()
+    const mapW = data.meta.canvas.w
+    const mapH = data.meta.canvas.h
+    const mutableViewport: Final25DViewport = { width: 390, height: 844 }
+    const clock = installManualClock(39500)
+    const h = setupPlayerController({
+      data,
+      clock,
+      viewport: mutableViewport,
+      player: { introMs: 0 },
+    })
+    h.advance(39500)
+    // portrait: player-focused detail zoom (fit*2.2)
+    const portraitFit = fitCamera(mapW, mapH, { width: 390, height: 844 })
+    expect(h.controller.getCamera()!.scale).toBeCloseTo(portraitFit.fitScale * 2.2, 5)
+
+    mutableViewport.width = 844
+    mutableViewport.height = 390
+    window.dispatchEvent(new Event('resize'))
+    const landscapeFit = fitCamera(mapW, mapH, { width: 844, height: 390 })
+    const cam = h.controller.getCamera()!
+    expect(cam.scale).toBeCloseTo(landscapeFit.fitScale, 6)
+    expect(cam.cx).toBeCloseTo(mapW / 2, 6)
+    expect(cam.cy).toBeCloseTo(mapH / 2, 6)
+    expect(labelDensityForCamera(cam)).toBe('overview')
+    // map全範囲の四隅が画面内に収まる
+    for (const corner of [
+      { x: 0, y: 0 },
+      { x: mapW, y: 0 },
+      { x: 0, y: mapH },
+      { x: mapW, y: mapH },
+    ]) {
+      const s = mapToCanvas(cam, { width: 844, height: 390 }, corner)
+      expect(s.x).toBeGreaterThanOrEqual(-1e-6)
+      expect(s.x).toBeLessThanOrEqual(844 + 1e-6)
+      expect(s.y).toBeGreaterThanOrEqual(-1e-6)
+      expect(s.y).toBeLessThanOrEqual(390 + 1e-6)
+    }
+    h.advance(39516)
+    expect(h.controller.getCamera()!.scale).toBeCloseTo(landscapeFit.fitScale, 6)
+  })
+
   it('moves by elapsed time, follows the player, throttles notifications, and stops on release', () => {
     const data = sharedMapData()
     const grid = createFinal25DWalkGrid(data)

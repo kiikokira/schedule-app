@@ -129,6 +129,15 @@ export type Final25DCamera = { cx: number; cy: number; scale: number; fitScale: 
 export const FINAL25D_FIT_PADDING = 8
 export const FINAL25D_MAX_ZOOM_FACTOR = 4
 /**
+ * 横潰れ補正率（カメラ/描画層のみ。焼き込み形状・投影パラメータは不変）。
+ * 本番パラメータ（theta=-12, tilt=0.78, scale=2, rotation_deg=74.7565535803123）で
+ * worldToScreen の東軸長（worldToScreen(1,0)-worldToScreen(0,0) ≈ 1.983）/
+ * 北軸長（worldToScreen(0,1)-worldToScreen(0,0) ≈ 1.582）= 1.253830527708。
+ * 焼き込み投影は北軸が画面+X方向に短く、フットプリントが縦長＝横に押しつぶされて見えるため、
+ * カメラのx方向のみこの率で伸ばして正方形に近づける。
+ */
+export const FINAL25D_HORIZONTAL_COMPENSATION = 1.253830527708
+/**
  * これ以下（fit比）は全体表示用 overview、超えると詳細表示用 detail。
  * production JSON は 4/7 ラベル、Phase 9 の全80棟ラベルでは overview/detail とも80候補を
  * 描画時にビューポート外除外・重なり回避して配置する。
@@ -149,7 +158,7 @@ export function computeFitScale(
 ): number {
   const vw = Math.max(1, viewport.width - padding * 2)
   const vh = Math.max(1, viewport.height - padding * 2)
-  return Math.min(vw / mapW, vh / mapH)
+  return Math.min(vw / (mapW * FINAL25D_HORIZONTAL_COMPENSATION), vh / mapH)
 }
 
 /** キャンパス全体（看護医療学部棟を含む 1626x1462 の全範囲）が収まる初期カメラ。 */
@@ -174,7 +183,7 @@ export function clampCamera(
   const fitScale = computeFitScale(mapW, mapH, viewport, padding)
   const rawScale = Number.isFinite(cam.scale) && cam.scale > 0 ? cam.scale : fitScale
   const scale = clamp(rawScale, fitScale, fitScale * FINAL25D_MAX_ZOOM_FACTOR)
-  const halfW = viewport.width / (2 * scale)
+  const halfW = viewport.width / (2 * scale * FINAL25D_HORIZONTAL_COMPENSATION)
   const halfH = viewport.height / (2 * scale)
   const cx = mapW <= halfW * 2 ? mapW / 2 : clamp(Number.isFinite(cam.cx) ? cam.cx : mapW / 2, halfW, mapW - halfW)
   const cy = mapH <= halfH * 2 ? mapH / 2 : clamp(Number.isFinite(cam.cy) ? cam.cy : mapH / 2, halfH, mapH - halfH)
@@ -183,14 +192,14 @@ export function clampCamera(
 
 export function mapToCanvas(cam: Final25DCamera, viewport: Final25DViewport, p: Point): Point {
   return {
-    x: (p.x - cam.cx) * cam.scale + viewport.width / 2,
+    x: (p.x - cam.cx) * cam.scale * FINAL25D_HORIZONTAL_COMPENSATION + viewport.width / 2,
     y: (p.y - cam.cy) * cam.scale + viewport.height / 2,
   }
 }
 
 export function canvasToMap(cam: Final25DCamera, viewport: Final25DViewport, p: Point): Point {
   return {
-    x: cam.cx + (p.x - viewport.width / 2) / cam.scale,
+    x: cam.cx + (p.x - viewport.width / 2) / (cam.scale * FINAL25D_HORIZONTAL_COMPENSATION),
     y: cam.cy + (p.y - viewport.height / 2) / cam.scale,
   }
 }
@@ -205,7 +214,11 @@ export function panCamera(
   padding = FINAL25D_FIT_PADDING,
 ): Final25DCamera {
   return clampCamera(
-    { ...cam, cx: cam.cx - dxCss / cam.scale, cy: cam.cy - dyCss / cam.scale },
+    {
+      ...cam,
+      cx: cam.cx - dxCss / (cam.scale * FINAL25D_HORIZONTAL_COMPENSATION),
+      cy: cam.cy - dyCss / cam.scale,
+    },
     mapW,
     mapH,
     viewport,
@@ -227,7 +240,8 @@ export function zoomCameraAt(
   const fitScale = computeFitScale(mapW, mapH, viewport, padding)
   const scale = clamp(cam.scale * factor, fitScale, fitScale * FINAL25D_MAX_ZOOM_FACTOR)
   const anchorMap = canvasToMap(cam, viewport, anchorCss)
-  const cx = anchorMap.x - (anchorCss.x - viewport.width / 2) / scale
+  const cx =
+    anchorMap.x - (anchorCss.x - viewport.width / 2) / (scale * FINAL25D_HORIZONTAL_COMPENSATION)
   const cy = anchorMap.y - (anchorCss.y - viewport.height / 2) / scale
   return clampCamera({ cx, cy, scale, fitScale }, mapW, mapH, viewport, padding)
 }

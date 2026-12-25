@@ -4,7 +4,9 @@ import mapRaw from '../../public/maps/sfc-final-2.5d.json?raw'
 import { validateFinal25DMapData } from './sfcFinal25DData'
 import {
   FINAL25D_DETAIL_ZOOM_THRESHOLD,
+  FINAL25D_HORIZONTAL_COMPENSATION,
   FINAL25D_MAX_ZOOM_FACTOR,
+  computeFitScale,
   canvasToMap,
   clampCamera,
   fitCamera,
@@ -101,6 +103,48 @@ describe('2.5D projection (fixed B design)', () => {
   })
 })
 
+describe('horizontal squash compensation', () => {
+  it('FINAL25D_HORIZONTAL_COMPENSATION matches the production-params east/north axis-length ratio', () => {
+    const o = worldToScreen(0, 0, P)
+    const e = worldToScreen(1, 0, P)
+    const n = worldToScreen(0, 1, P)
+    const eastLen = Math.hypot(e.x - o.x, e.y - o.y)
+    const northLen = Math.hypot(n.x - o.x, n.y - o.y)
+    expect(eastLen).toBeCloseTo(1.983, 3)
+    expect(northLen).toBeCloseTo(1.582, 3)
+    expect(FINAL25D_HORIZONTAL_COMPENSATION).toBeCloseTo(eastLen / northLen, 3)
+  })
+
+  it('map↔canvas round-trips under compensation and fit uses effective width', () => {
+    const viewport: Final25DViewport = { width: 844, height: 390 }
+    const fit = fitCamera(MAP_W, MAP_H, viewport)
+    expect(fit.fitScale).toBeCloseTo(
+      Math.min(
+        (viewport.width - 16) / (MAP_W * FINAL25D_HORIZONTAL_COMPENSATION),
+        (viewport.height - 16) / MAP_H,
+      ),
+      9,
+    )
+    expect(fit.fitScale).toBeCloseTo(computeFitScale(MAP_W, MAP_H, viewport), 9)
+    const cam = zoomCameraAt(fit, 2, { x: 200, y: 150 }, MAP_W, MAP_H, viewport)
+    for (const pt of [
+      { x: 0, y: 0 },
+      { x: MAP_W / 2, y: MAP_H / 2 },
+      { x: MAP_W - 1, y: MAP_H - 1 },
+      { x: 123.4, y: 987.6 },
+    ]) {
+      const onCanvas = mapToCanvas(cam, viewport, pt)
+      const back = canvasToMap(cam, viewport, onCanvas)
+      expect(back.x).toBeCloseTo(pt.x, 6)
+      expect(back.y).toBeCloseTo(pt.y, 6)
+    }
+    // x方向だけ補正率で伸び、yは従来どおり
+    const c = mapToCanvas(cam, viewport, { x: cam.cx + 10, y: cam.cy + 10 })
+    expect(c.x - viewport.width / 2).toBeCloseTo(10 * cam.scale * FINAL25D_HORIZONTAL_COMPENSATION, 9)
+    expect(c.y - viewport.height / 2).toBeCloseTo(10 * cam.scale, 9)
+  })
+})
+
 describe('camera fit / zoom / pan / density', () => {
   const viewports: Final25DViewport[] = [
     { width: 390, height: 760 }, // スマホ縦
@@ -163,7 +207,7 @@ describe('camera fit / zoom / pan / density', () => {
     const fit = fitCamera(MAP_W, MAP_H, viewport)
     const zoomed = zoomCameraAt(fit, 2, { x: viewport.width / 2, y: viewport.height / 2 }, MAP_W, MAP_H, viewport)
     const panned = panCamera(zoomed, 100000, 100000, MAP_W, MAP_H, viewport)
-    const halfW = viewport.width / (2 * panned.scale)
+    const halfW = viewport.width / (2 * panned.scale * FINAL25D_HORIZONTAL_COMPENSATION)
     const halfH = viewport.height / (2 * panned.scale)
     if (MAP_W > halfW * 2) expect(panned.cx).toBeCloseTo(halfW, 6)
     else expect(panned.cx).toBeCloseTo(MAP_W / 2, 6)
