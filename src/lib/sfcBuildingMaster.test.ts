@@ -21,7 +21,7 @@ const VALID_CATEGORIES = Object.keys(BUILDING_ENTITY_CATEGORY_LABELS) as Buildin
 const NON_BUILDING_IDS = ['B046', 'B050', 'B053', 'B055', 'B056', 'B058', 'B060']
 const JUNIOR_HIGH_IDS = ['B001', 'B002', 'B003', 'B005', 'B011', 'B012', 'B014', 'B015', 'B018', 'B020', 'B021', 'B022', 'B023', 'B026']
 const VERIFIED_LOCAL_IDS = ['B008', 'B013', 'B033', 'B039', 'B041', 'B044', 'B048', 'B057']
-const GROUP_LOCAL_IDS = ['B001', 'B002', 'B003', 'B005', 'B011', 'B012', 'B014', 'B015', 'B018', 'B020', 'B021', 'B022', 'B023', 'B026', 'B036']
+const GROUP_LOCAL_IDS = ['B001', 'B002', 'B003', 'B005', 'B007', 'B011', 'B012', 'B014', 'B015', 'B017', 'B018', 'B020', 'B021', 'B022', 'B023', 'B026', 'B036', 'B042', 'B047', 'B052', 'B061', 'B063', 'B065', 'B069', 'B073']
 const NO_PHOTO_IDS = ['B004', 'B006', 'B010', 'B019', 'B024', 'B025', 'B027', 'B028', 'B029', 'B031', 'B032', 'B035', 'B037', 'B038', 'B051', 'B054', 'B062', 'B078', 'B079']
 const LEGACY_FIELD = ['reference', 'Image'].join('')
 const LEGACY_TOKENS = [
@@ -67,11 +67,24 @@ const PHASE19_PERMISSION_VERIFICATION = 'user_asserted_not_independently_verifie
 const PHASE19_PERMISSION_DECLARATION = 'ユーザーが2026-12-23に権利者から利用許可を取得したと申告'
 const PHASE19_PERMISSION_NOTE =
   '2026-12-23 ユーザーが権利者から利用許可を取得したと申告（権利者許可・ユーザー申告）。ローカルWebP採用。'
+// 2026-12-25: 写真のない10棟へ公式写真（施設群写真）を追加。B009は出典ホスト到達不可のため未採用。
+const PHASE20_DATE = '2026-12-25'
+const PHASE20_LICENSE = '権利者許可済み（ユーザー申告・2026-12-25）'
+const PHASE20_PERMISSION_NOTE =
+  '2026-12-25 ユーザーが権利者から利用許可を取得したと申告（権利者許可・ユーザー申告）。ローカルWebP採用。'
+const PHASE20_GROUP_IDS = ['B007', 'B017', 'B042', 'B047', 'B052', 'B061', 'B063', 'B065', 'B069', 'B073']
+const PHASE20_GROUP_FILES = [
+  'official-clubhouse-group.webp',
+  'official-h-village-group.webp',
+  'official-mu-media-east.webp',
+  'official-nu-group.webp',
+]
 const PHASE19_MANIFEST_SHA256 = 'da9519cfc3c678e297166a6d8520bdfe7b78223e1275abd6ec783cc7ce9cd466'
 const PHASE19_MANIFEST_PHOTOS = phase19Manifest.photos
 const PHASE19_AUTHORIZED_IDS = [...new Set(PHASE19_MANIFEST_PHOTOS.map((p) => p.buildingId))].sort()
 const PHASE19_AUTHORIZED_FILES = PHASE19_MANIFEST_PHOTOS.map((p) => p.file).sort()
 const PHASE19_ALL_LOCAL_FILES = [...EXPECTED_LOCAL_FILES, ...PHASE19_AUTHORIZED_FILES].sort()
+const PHASE20_ALL_LOCAL_FILES = [...PHASE19_ALL_LOCAL_FILES, ...PHASE20_GROUP_FILES].sort()
 const PHASE19_SKIPPED_KEYS = phase19Manifest.skipped.map((s) => `${s.buildingId}|${s.recordId}`).sort()
 const EXPECTED_AUTHORIZED_IDS = [
   'B016', 'B030', 'B034', 'B040', 'B043', 'B045', 'B049', 'B059', 'B064', 'B066',
@@ -116,17 +129,17 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     expect(newPhotoCount).toBe(31)
     const expectedModes = {
       local_image: 8 + authorizedCount,
-      group_local_image: 15,
+      group_local_image: 15 + PHASE20_GROUP_IDS.length,
       official_photo_link: 20 - authorizedCount,
-      group_photo_link: 11,
+      group_photo_link: 11 - PHASE20_GROUP_IDS.length,
       no_photo: 19,
       non_building: 7,
     }
     expect(expectedModes).toEqual({
       local_image: 28,
-      group_local_image: 15,
+      group_local_image: 25,
       official_photo_link: 0,
-      group_photo_link: 11,
+      group_photo_link: 1,
       no_photo: 19,
       non_building: 7,
     })
@@ -146,12 +159,12 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       licensedPhotosAdopted: 0,
       newAdoptedPhotoRecords: newPhotoCount,
       newOfficialLinkRecords: 0,
-      adoptedUniqueImagesTotal: 21 + newPhotoCount,
-      adoptedPhotoRecords: 47 + newPhotoCount,
-      localImageFiles: 21 + newPhotoCount,
+      adoptedUniqueImagesTotal: 21 + newPhotoCount + PHASE20_GROUP_FILES.length,
+      adoptedPhotoRecords: 47 + newPhotoCount + PHASE20_GROUP_IDS.length,
+      localImageFiles: 21 + newPhotoCount + PHASE20_GROUP_FILES.length,
       buildingsWithIndividualLocalPhoto: 8 + authorizedCount,
-      buildingsWithGroupLocalPhoto: 15,
-      buildingsWithLocalPhoto: 23 + authorizedCount,
+      buildingsWithGroupLocalPhoto: 15 + PHASE20_GROUP_IDS.length,
+      buildingsWithLocalPhoto: 23 + authorizedCount + PHASE20_GROUP_IDS.length,
       buildingsWithOfficialPhotoLink: 43,
       buildingsWithCommonsPhotoPage: 2,
       buildingsWithAnyPhotoPage: 54,
@@ -160,8 +173,8 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       buildingsWithoutPhoto: 19,
       buildingsWithoutPhotoIncludingNonBuilding: 26,
       buildingsWithAnyPhotoRecord: 54,
-      officialPhotoLinkCount: 177 - newPhotoCount,
-      officialPhotoRecordCount: 177 - newPhotoCount,
+      officialPhotoLinkCount: 177 - newPhotoCount - PHASE20_GROUP_IDS.length,
+      officialPhotoRecordCount: 177 - newPhotoCount - PHASE20_GROUP_IDS.length,
       confirmedNewInPhase11: 36,
       uniqueDisplayNames: 80,
       nonBuildingMarkers: 7,
@@ -244,32 +257,32 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
         sourcePdfSha256: '6385cdeb2efdeee2b90a2c6ae1141bf84f5d867fc5068cd247723e36cea58011',
         embeddedImageSha256: 'a07b914516b88c2ef8fbce9d3ff98c646e5d128b6bd172b7e41ae419a37f45e2',
       }),
-      localImageFilesTotal: 21 + PHASE19_MANIFEST_PHOTOS.length,
+      localImageFilesTotal: 21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length,
       localIndividualImageFiles: 16 + PHASE19_MANIFEST_PHOTOS.length,
       buildingsWithLocalIndividualPhoto: 8 + PHASE19_AUTHORIZED_IDS.length,
-      buildingsWithGroupLocalPhoto: 15,
-      buildingsWithAnyLocalPhoto: 23 + PHASE19_AUTHORIZED_IDS.length,
+      buildingsWithGroupLocalPhoto: 15 + PHASE20_GROUP_IDS.length,
+      buildingsWithAnyLocalPhoto: 23 + PHASE19_AUTHORIZED_IDS.length + PHASE20_GROUP_IDS.length,
       buildingsWithoutLocalIndividualPhoto: 80 - 7 - 8 - PHASE19_AUTHORIZED_IDS.length,
       nonBuildingMarkers: 7,
       buildingsWithoutPhoto: 19,
-      adoptedPhotoRecords: 47 + PHASE19_MANIFEST_PHOTOS.length,
-      adoptedUniqueImagesTotal: 21 + PHASE19_MANIFEST_PHOTOS.length,
-      officialPhotoLinkCount: 177 - PHASE19_MANIFEST_PHOTOS.length,
+      adoptedPhotoRecords: 47 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_IDS.length,
+      adoptedUniqueImagesTotal: 21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length,
+      officialPhotoLinkCount: 177 - PHASE19_MANIFEST_PHOTOS.length - PHASE20_GROUP_IDS.length,
       existingLocalImagesRetained: 21,
       photoModeCounts: {
         local_image: 8 + PHASE19_AUTHORIZED_IDS.length,
-        group_local_image: 15,
+        group_local_image: 15 + PHASE20_GROUP_IDS.length,
         official_photo_link: 20 - PHASE19_AUTHORIZED_IDS.length,
-        group_photo_link: 11,
+        group_photo_link: 11 - PHASE20_GROUP_IDS.length,
         no_photo: 19,
         non_building: 7,
       },
     })
     expect(SFC_BUILDING_MASTER.meta.photoSummary!.photoModeCounts).toEqual({
       local_image: 8 + PHASE19_AUTHORIZED_IDS.length,
-      group_local_image: 15,
+      group_local_image: 15 + PHASE20_GROUP_IDS.length,
       official_photo_link: 20 - PHASE19_AUTHORIZED_IDS.length,
-      group_photo_link: 11,
+      group_photo_link: 11 - PHASE20_GROUP_IDS.length,
       no_photo: 19,
       non_building: 7,
     })
@@ -278,12 +291,12 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       licensedPhotosAdopted: 0,
       newAdoptedPhotoRecords: PHASE19_MANIFEST_PHOTOS.length,
       newOfficialLinkRecords: 0,
-      adoptedUniqueImagesTotal: 21 + PHASE19_MANIFEST_PHOTOS.length,
-      adoptedPhotoRecords: 47 + PHASE19_MANIFEST_PHOTOS.length,
-      localImageFiles: 21 + PHASE19_MANIFEST_PHOTOS.length,
+      adoptedUniqueImagesTotal: 21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length,
+      adoptedPhotoRecords: 47 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_IDS.length,
+      localImageFiles: 21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length,
       buildingsWithIndividualLocalPhoto: 8 + PHASE19_AUTHORIZED_IDS.length,
-      buildingsWithGroupLocalPhoto: 15,
-      buildingsWithLocalPhoto: 23 + PHASE19_AUTHORIZED_IDS.length,
+      buildingsWithGroupLocalPhoto: 15 + PHASE20_GROUP_IDS.length,
+      buildingsWithLocalPhoto: 23 + PHASE19_AUTHORIZED_IDS.length + PHASE20_GROUP_IDS.length,
       buildingsWithOfficialPhotoLink: 43,
       buildingsWithCommonsPhotoPage: 2,
       buildingsWithAnyPhotoPage: 54,
@@ -293,8 +306,8 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       buildingsWithoutPhoto: 19,
       nonBuildingPhotoExcluded: 7,
       buildingsWithoutPhotoIncludingNonBuilding: 26,
-      officialPhotoLinkCount: 177 - PHASE19_MANIFEST_PHOTOS.length,
-      officialPhotoRecordCount: 177 - PHASE19_MANIFEST_PHOTOS.length,
+      officialPhotoLinkCount: 177 - PHASE19_MANIFEST_PHOTOS.length - PHASE20_GROUP_IDS.length,
+      officialPhotoRecordCount: 177 - PHASE19_MANIFEST_PHOTOS.length - PHASE20_GROUP_IDS.length,
     })
     expect(SFC_BUILDING_MASTER.meta.phase14Summary).toMatchObject({
       addedRecordCount: 11,
@@ -415,7 +428,7 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       for (const source of entry.sources) {
         expect(typeof source.name).toBe('string')
         expect(source.name.length).toBeGreaterThan(0)
-        expect(['2026-12-21', '2026-12-22', '2026-12-23']).toContain(source.checkedAt)
+        expect(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-25']).toContain(source.checkedAt)
         expect(typeof source.url === 'string' || typeof source.file === 'string').toBe(true)
         const key = `${source.name}\u0000${source.url ?? ''}\u0000${source.file ?? ''}\u0000${source.page ?? ''}`
         expect(seen.has(key)).toBe(false)
@@ -442,7 +455,7 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       expect(['individual', 'group', 'none']).toContain(entry.equipmentScope)
       expect(Array.isArray(entry.individualPhotos)).toBe(true)
       expect(Array.isArray(entry.groupPhotos)).toBe(true)
-      expect(['2026-12-21', '2026-12-22', '2026-12-23']).toContain(entry.photo.checkedAt)
+      expect(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-25']).toContain(entry.photo.checkedAt)
     }
 
     // 個別建物情報と施設群情報の分離（β1・β2は個別諸元、Η各棟は施設群設備を参照）
@@ -549,7 +562,11 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     expect(b047.individualPhotos).toHaveLength(0)
     expect(b047.groupPhotos).toHaveLength(4)
     expect(b047.groupPhotos[0].category).toBe('facility_group_photo')
-    expect(b047.groupPhotos[0].adopted).toBe(false)
+    expect(b047.groupPhotos[0]).toMatchObject({
+      adopted: true, rehosted: true, linkOnly: false,
+      url: '/images/sfc-buildings/official-h-village-group.webp',
+      license: PHASE20_LICENSE, permissionStatus: PHASE19_PERMISSION_STATUS,
+    })
 
     // Phase 13 新規ローカル採用（τ館・ε館・Γ館）とPhase 16実写真、中等部・高等部の施設群写真
     for (const [bid, file] of [
@@ -602,8 +619,8 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       expect(p.linkOnly).toBe(false)
       if (p.permissionStatus) {
         expect(p.permissionStatus).toBe(PHASE19_PERMISSION_STATUS)
-        expect(p.license).toBe(PHASE19_LICENSE)
-        expect(p.notes).toContain(PHASE19_PERMISSION_NOTE)
+        expect([PHASE19_LICENSE, PHASE20_LICENSE]).toContain(p.license)
+        expect(p.notes).toContain(p.license === PHASE20_LICENSE ? PHASE20_PERMISSION_NOTE : PHASE19_PERMISSION_NOTE)
       } else {
         expect(p.license).toMatch(/CC BY|CC BY-SA|CC0|Public Domain/i)
       }
@@ -813,7 +830,7 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
         expect(source.name.length).toBeGreaterThan(0)
         expect(source.usedFor.length).toBeGreaterThan(0)
         if (source.url) expect(source.url).toMatch(/^https:\/\//)
-        expect(['2026-12-21', '2026-12-22', '2026-12-23']).toContain(source.checkedAt)
+        expect(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-25']).toContain(source.checkedAt)
       }
       const keys = entry.sourceRecords.map((s) => s.key).filter(Boolean)
       expect(new Set(keys).size).toBe(keys.length)
@@ -836,16 +853,20 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     expect(b042.individualPhotos).toHaveLength(0)
     expect(b042.groupPhotos).toHaveLength(12)
     for (const id of movedIds) {
-      expect(b042.groupPhotos.find((p) => p.id === id)).toMatchObject({
-        category: 'shared_facility_photo',
-        targetConfidence: 'group',
-        adopted: false,
-        rehosted: false,
-        linkOnly: true,
-        url: null,
-      })
+      const rec = b042.groupPhotos.find((p) => p.id === id)!
+      expect(rec).toMatchObject({ category: 'shared_facility_photo', targetConfidence: 'group' })
+      if (id === 'media-exterior-east') {
+        // 2026-12-25: 公式写真の利用許可取得によりローカル採用（施設群写真）
+        expect(rec).toMatchObject({
+          adopted: true, rehosted: true, linkOnly: false,
+          url: '/images/sfc-buildings/official-mu-media-east.webp',
+          license: PHASE20_LICENSE, permissionStatus: PHASE19_PERMISSION_STATUS,
+        })
+      } else {
+        expect(rec).toMatchObject({ adopted: false, rehosted: false, linkOnly: true, url: null })
+      }
     }
-    expect(b042.photo.url).toBeNull()
+    expect(b042.photo.url).toBe('/images/sfc-buildings/official-mu-media-east.webp')
     expect(b042.photo.category).toBe('shared_facility_photo')
 
     const b044 = getBuildingMasterEntry('B044')!
@@ -1123,7 +1144,7 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       const entry = getBuildingMasterEntry(bid)!
       expect(entry.photo.url).toMatch(/^\/images\/sfc-buildings\/[A-Za-z0-9-]+\.webp$/)
       expect(entry.individualPhotos.some((p) => p.adopted && p.rehosted && !p.linkOnly && p.url === entry.photo.url)).toBe(true)
-      expect(['2026-12-21', '2026-12-22', '2026-12-23']).toContain(entry.photo.checkedAt)
+      expect(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-25']).toContain(entry.photo.checkedAt)
       if (PHASE19_AUTHORIZED_IDS.includes(bid)) {
         expect(entry.photo.checkedAt).toBe(PHASE19_DATE)
         expect(entry.photo.status).toBe('写真あり（権利者許可採用）')
@@ -1166,8 +1187,8 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     const localWebpFiles = Object.keys(LOCAL_WEBP_GLOB)
       .map((key) => key.split('/').pop() ?? '')
       .sort()
-    expect(localWebpFiles).toEqual(PHASE19_ALL_LOCAL_FILES)
-    expect(localWebpFiles).toHaveLength(21 + PHASE19_MANIFEST_PHOTOS.length)
+    expect(localWebpFiles).toEqual(PHASE20_ALL_LOCAL_FILES)
+    expect(localWebpFiles).toHaveLength(21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length)
     expect(localWebpFiles).not.toContain('student-lounge-steps.webp')
     for (const file of PHASE19_AUTHORIZED_FILES) {
       expect(localWebpFiles).toContain(file)
@@ -1176,13 +1197,13 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     const groupUrls = new Set(actualBuildings.flatMap((e) => e.groupPhotos.filter((p) => p.adopted).map((p) => p.url)))
     const campusUrls = new Set((SFC_BUILDING_MASTER.meta.campusPhotos ?? []).filter((p) => p.adopted).map((p) => p.url))
     expect(individualUrls.size).toBe(16 + PHASE19_MANIFEST_PHOTOS.length)
-    expect(groupUrls.size).toBe(3)
+    expect(groupUrls.size).toBe(3 + PHASE20_GROUP_FILES.length)
     expect(campusUrls.size).toBe(2)
     for (const url of [...individualUrls, ...groupUrls, ...campusUrls]) {
       expect(localWebpFiles).toContain(String(url).split('/').pop())
     }
     const recursiveKeys = Object.keys(ASSET_RECURSIVE_GLOB).map((k) => k.replace(/\\/g, '/'))
-    expect(recursiveKeys.filter((k) => k.toLowerCase().endsWith('.webp'))).toHaveLength(21 + PHASE19_MANIFEST_PHOTOS.length)
+    expect(recursiveKeys.filter((k) => k.toLowerCase().endsWith('.webp'))).toHaveLength(21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length)
     expect(recursiveKeys.some((k) => k.includes(LEGACY_TOKENS[4]) || k.includes('ai-reference'))).toBe(false)
     const scriptKeys = Object.keys(SCRIPT_GLOB).map((k) => k.replace(/\\/g, '/'))
     expect(scriptKeys.some((k) => k.includes(['/scripts/', 'phase15', '/'].join('')))).toBe(false)
@@ -1342,9 +1363,9 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     const authorizedCount = PHASE19_AUTHORIZED_IDS.length
     expect(tally).toEqual({
       local_image: 8 + authorizedCount,
-      group_local_image: 15,
+      group_local_image: 15 + PHASE20_GROUP_IDS.length,
       official_photo_link: 20 - authorizedCount,
-      group_photo_link: 11,
+      group_photo_link: 11 - PHASE20_GROUP_IDS.length,
       no_photo: 19,
       non_building: 7,
     })
@@ -1387,6 +1408,10 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     for (const file of PHASE19_ALL_LOCAL_FILES) {
       expect(attribution).toContain(`\`${file}\``)
     }
+    for (const file of PHASE20_GROUP_FILES) {
+      expect(attribution).toContain(`\`${file}\``)
+    }
+    expect(attribution).toContain(PHASE20_LICENSE)
     expect(attribution).toContain('delta-west-steps.webp')
     expect(attribution).toContain('Δ館（西棟） 外観（ガラスカーテンウォールと大階段）')
     expect(attribution).toContain('student-lounge-terrace.webp')
@@ -1400,7 +1425,7 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     expect(attribution).toContain('21点')
     expect(attribution).toContain('16点')
     expect(attribution).toContain('Phase 19')
-    expect(attribution).toContain(`${21 + PHASE19_MANIFEST_PHOTOS.length}点`)
+    expect(attribution).toContain(`${21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length}点`)
     expect(attribution).toContain(`${16 + PHASE19_MANIFEST_PHOTOS.length}点`)
     expect(attribution).toContain('31点')
     expect(attribution).toContain('権利者許可')
@@ -1534,11 +1559,21 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
           expect(permissionRecords).toContain(`${entry.buildingId}|${record.id}`)
         } else if (record.adopted) {
           expect(record.license).not.toBe(PHASE19_LICENSE)
+          expect(record.license).not.toBe(PHASE20_LICENSE)
         }
       }
       for (const groupRecord of entry.groupPhotos) {
-        expect(groupRecord.permissionStatus).toBeUndefined()
-        expect(groupRecord.license).not.toBe(PHASE19_LICENSE)
+        if (groupRecord.permissionStatus !== undefined) {
+          // 2026-12-25追加の施設群写真10件のみ権利者許可を許可する
+          expect(PHASE20_GROUP_IDS).toContain(entry.buildingId)
+          expect(groupRecord.permissionStatus).toBe(PHASE19_PERMISSION_STATUS)
+          expect(groupRecord.license).toBe(PHASE20_LICENSE)
+          expect(groupRecord.adopted).toBe(true)
+          expect(groupRecord.notes).toContain(PHASE20_PERMISSION_NOTE)
+        } else {
+          expect(groupRecord.license).not.toBe(PHASE19_LICENSE)
+          expect(groupRecord.license).not.toBe(PHASE20_LICENSE)
+        }
       }
     }
     expect([...new Set(permissionRecords)].sort()).toEqual(
@@ -1624,4 +1659,52 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     expect(b076.individualPhotos).toHaveLength(1)
     expect(b076.groupPhotos).toHaveLength(0)
   })
+  it('2026-12-25: 写真のない10棟に公式施設群写真を追加し、B009（出典到達不可）とB004（写真なし）は不変', () => {
+    const expected: Record<string, string> = {
+      B007: 'official-clubhouse-group.webp',
+      B017: 'official-clubhouse-group.webp',
+      B042: 'official-mu-media-east.webp',
+      B047: 'official-h-village-group.webp',
+      B052: 'official-h-village-group.webp',
+      B061: 'official-h-village-group.webp',
+      B063: 'official-h-village-group.webp',
+      B065: 'official-nu-group.webp',
+      B069: 'official-nu-group.webp',
+      B073: 'official-nu-group.webp',
+    }
+    for (const [bid, file] of Object.entries(expected)) {
+      const entry = getBuildingMasterEntry(bid)!
+      const url = `/images/sfc-buildings/${file}`
+      expect(entry.photo).toMatchObject({
+        url,
+        status: '施設群写真あり（権利者許可採用・個別建物写真なし）',
+        license: PHASE20_LICENSE,
+        checkedAt: PHASE20_DATE,
+        adoptedCount: 1,
+      })
+      expect(entry.imageLicense).toBe(PHASE20_LICENSE)
+      const adopted = entry.groupPhotos.filter((p) => p.adopted)
+      expect(adopted).toHaveLength(1)
+      expect(adopted[0]).toMatchObject({
+        url, adopted: true, rehosted: true, linkOnly: false,
+        license: PHASE20_LICENSE, permissionStatus: PHASE19_PERMISSION_STATUS,
+        checkedAt: PHASE20_DATE,
+      })
+      expect(adopted[0].notes).toContain(PHASE20_PERMISSION_NOTE)
+      expect(adopted[0].attribution).not.toContain('出典')
+      expect(adopted[0].attribution).not.toContain('リンク先')
+      expect(entry.photo.attribution).toBe(adopted[0].attribution)
+      expect(entry.photo.sourceUrl).toBe(adopted[0].sourceUrl)
+      expect(Object.keys(LOCAL_WEBP_GLOB).some((k) => k.endsWith(`/${file}`))).toBe(true)
+    }
+    // B009: 出典ホスト (sfc30-web) へ到達できずアーカイブにも画像がないため未採用のまま
+    const b009 = getBuildingMasterEntry('B009')!
+    expect(b009.photo.url).toBeNull()
+    expect(b009.groupPhotos.every((p) => !p.adopted && p.linkOnly)).toBe(true)
+    // 対照: 従来から写真なしのB004は不変
+    const b004 = getBuildingMasterEntry('B004')!
+    expect(b004.photo.url).toBeNull()
+    expect(b004.photo.status).toBe('写真なし（公開資料を調査済み）')
+  })
+
 })

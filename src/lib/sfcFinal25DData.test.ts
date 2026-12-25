@@ -199,11 +199,11 @@ describe('Phase 11 building master integration', () => {
       newAdoptedPhotoRecords: 31,
       newOfficialLinkRecords: 0,
       buildingsWithIndividualLocalPhoto: 28,
-      buildingsWithGroupLocalPhoto: 15,
-      buildingsWithLocalPhoto: 43,
-      localImageFiles: 52,
-      adoptedUniqueImagesTotal: 52,
-      adoptedPhotoRecords: 78,
+      buildingsWithGroupLocalPhoto: 25,
+      buildingsWithLocalPhoto: 53,
+      localImageFiles: 56,
+      adoptedUniqueImagesTotal: 56,
+      adoptedPhotoRecords: 88,
       buildingsWithOfficialPhotoLink: 43,
       buildingsWithCommonsPhotoPage: 2,
       buildingsWithAnyPhotoPage: 54,
@@ -212,13 +212,13 @@ describe('Phase 11 building master integration', () => {
       buildingsWithAnyPhotoRecord: 54,
       buildingsWithoutPhoto: 19,
       buildingsWithoutPhotoIncludingNonBuilding: 26,
-      officialPhotoLinkCount: 146,
-      officialPhotoRecordCount: 146,
+      officialPhotoLinkCount: 136,
+      officialPhotoRecordCount: 136,
       photoModeCounts: {
         local_image: 28,
-        group_local_image: 15,
+        group_local_image: 25,
         official_photo_link: 0,
-        group_photo_link: 11,
+        group_photo_link: 1,
         no_photo: 19,
         non_building: 7,
       },
@@ -537,18 +537,24 @@ describe('Phase 11 building master integration', () => {
 
     const b047 = data.buildings.find((b) => b.bid === 'B047')!
     const info047 = describeBuildingInfo(b047)
-    expect(info047.photoMode).toBe('group_photo_link')
-    expect(info047.photoUrl).toBeNull()
-    expect(info047.photoGallery).toHaveLength(0)
+    // 2026-12-25: Ηヴィレッジ施設群写真をローカル採用
+    expect(info047.photoMode).toBe('group_local_image')
+    expect(info047.photoUrl).toBe(sfcPhotoAssetUrl('official-h-village-group.webp'))
+    expect(info047.photoGallery).toHaveLength(1)
+    expect(info047.photoGallery[0]).toMatchObject({
+      url: sfcPhotoAssetUrl('official-h-village-group.webp'),
+      category: 'facility_group_photo',
+      license: '権利者許可済み（ユーザー申告・2026-12-25）',
+    })
     expect(Object.prototype.hasOwnProperty.call(info047, LEGACY_FIELD)).toBe(false)
-    expect(info047.photoStatus).toBe('施設群写真のみ（個別建物写真なし）')
+    expect(info047.photoStatus).toBe('施設群写真あり（権利者許可採用・個別建物写真なし）')
     expect(info047.photoStatus).not.toContain('写真なし（公開資料を調査済み）')
     expect(info047.fields.some((f) => f.label === '写真の出典・著作者・ライセンス')).toBe(false)
     expect(info047.fields.every((f) => !('linkUrl' in f) && !('confidence' in f))).toBe(true)
     expect(info047.fields.some((f) => f.label === '階数')).toBe(false)
     expect(info047.lines.join('\n')).not.toContain('階数:')
     expect(info047.fields.find((f) => f.label === '設備')!.value).toContain('個室')
-    expect(info047.officialPhotoLinks).toHaveLength(3)
+    expect(info047.officialPhotoLinks).toHaveLength(2)
     expect(info047.officialPhotoLinks[0]).toMatchObject({
       scope: 'group',
       categoryLabel: '施設群写真',
@@ -571,13 +577,14 @@ describe('Phase 11 building master integration', () => {
     expect(info046.entityCategory).toBe('non_building_marker')
     // Phase 14: B042は共有6件をgroupPhotosへ移し個別写真0件、B080は個別3件のみ
     const info042 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B042')!)
-    expect(info042.photoMode).toBe('group_photo_link')
-    expect(info042.photoStatus).toBe('施設群写真のみ（個別建物写真なし）')
+    // 2026-12-25: Μ館外観の施設群写真をローカル採用
+    expect(info042.photoMode).toBe('group_local_image')
+    expect(info042.photoStatus).toBe('施設群写真あり（権利者許可採用・個別建物写真なし）')
     expect(info042.photoStatus).not.toContain('写真なし（公開資料を調査済み）')
-    expect(info042.photoUrl).toBeNull()
+    expect(info042.photoUrl).toBe(sfcPhotoAssetUrl('official-mu-media-east.webp'))
     expect(Object.prototype.hasOwnProperty.call(info042, LEGACY_FIELD)).toBe(false)
-    expect(info042.photoGallery).toHaveLength(0)
-    expect(info042.officialPhotoLinks.length).toBeGreaterThanOrEqual(12)
+    expect(info042.photoGallery).toHaveLength(1)
+    expect(info042.officialPhotoLinks.length).toBeGreaterThanOrEqual(11)
     expect(info042.officialPhotoLinks.every((l) => l.scope === 'group' || l.pageUrl.includes('lib.keio.ac.jp'))).toBe(true)
     const b042Entry = getBuildingMasterEntry('B042')!
     expect(b042Entry!.individualPhotos).toHaveLength(0)
@@ -1077,9 +1084,9 @@ describe('Phase 11 building master integration', () => {
     }
 
     expect(localCount).toBe(8 + authorizedIds.length)
-    expect(groupLocalCount).toBe(15)
+    expect(groupLocalCount).toBe(25)
     expect(officialLinkCount).toBe(20 - authorizedIds.length)
-    expect(groupLinkCount).toBe(11)
+    expect(groupLinkCount).toBe(1)
     expect(noPhotoCount).toBe(19)
     expect(nonBuildingCount).toBe(7)
 
@@ -1106,17 +1113,18 @@ describe('Phase 11 building master integration', () => {
     expect(info057.fields.some((f) => f.label === '階数')).toBe(false)
     expect(info057.lines.join('\n')).not.toContain('階数:')
 
-    // 写真なし19棟の代表例: B004 / B073（施設群リンクのみ・画像なし）
+    // 写真なし19棟の代表例: B004（写真なしのまま）。B073は2026-12-25にν棟施設群写真をローカル採用
     const info004 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B004')!)
     expect(info004.photoMode).toBe('no_photo')
     expect(info004.photoUrl).toBeNull()
     expect(info004.photoStatus).toBe('写真なし（公開資料を調査済み）')
     expect(info004.photoGallery).toHaveLength(0)
     const info073 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B073')!)
-    expect(info073.photoMode).toBe('group_photo_link')
-    expect(info073.photoUrl).toBeNull()
-    expect(info073.photoStatus).toBe('施設群写真のみ（個別建物写真なし）')
-    expect(info073.photoGallery).toHaveLength(0)
+    expect(info073.photoMode).toBe('group_local_image')
+    expect(info073.photoUrl).toBe(sfcPhotoAssetUrl('official-nu-group.webp'))
+    expect(info073.photoStatus).toBe('施設群写真あり（権利者許可採用・個別建物写真なし）')
+    expect(info073.photoGallery).toHaveLength(1)
+    expect(info073.photoGallery.every((g) => g.scope === 'group')).toBe(true)
     expect(info073.officialPhotoLinks.length).toBeGreaterThan(0)
     expect(info073.officialPhotoLinks.every((l) => l.scope === 'group')).toBe(true)
 
@@ -1131,10 +1139,10 @@ describe('Phase 11 building master integration', () => {
     expect(info012.photoGallery).toHaveLength(2)
     expect(info012.photoGallery.every((p) => p.scope === 'group')).toBe(true)
     const info042 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B042')!)
-    expect(info042.photoMode).toBe('group_photo_link')
-    expect(info042.photoUrl).toBeNull()
-    expect(info042.photoStatus).toBe('施設群写真のみ（個別建物写真なし）')
-    expect(info042.officialPhotoLinks.length).toBeGreaterThanOrEqual(12)
+    expect(info042.photoMode).toBe('group_local_image')
+    expect(info042.photoUrl).toBe(sfcPhotoAssetUrl('official-mu-media-east.webp'))
+    expect(info042.photoStatus).toBe('施設群写真あり（権利者許可採用・個別建物写真なし）')
+    expect(info042.officialPhotoLinks.length).toBeGreaterThanOrEqual(11)
     expect(info042.officialPhotoLinks.some((l) => l.pageUrl.includes('h-village.sfc.keio.ac.jp'))).toBe(false)
     for (const bid of ['B066', 'B016']) {
       const info = describeBuildingInfo(data.buildings.find((b) => b.bid === bid)!)
@@ -1307,7 +1315,7 @@ describe('Phase 11 building master integration', () => {
       expect(info.lines.join('\n')).not.toContain('出典')
     }
     // リンクのみ・写真なしの建物には旧リンク用帰属・ライセンスを公開しない。
-    for (const bid of ['B007', 'B009', 'B017', 'B042', 'B004', 'B046']) {
+    for (const bid of ['B009', 'B004', 'B046']) {
       const info = describeBuildingInfo(data.buildings.find((b) => b.bid === bid)!)
       expect(info.photoAttribution).toBeNull()
       expect(info.photoLicense).toBeNull()
@@ -1319,20 +1327,23 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
   it('candidate OFF shows only 51 confirmed official labels, no provisional/unconfirmed/area labels', () => {
     const labels = buildPhase10Labels()
     expect(labels.detail).toHaveLength(51)
-    // overview（全体表示）は写真あり建物だけ: confirmed のうち photo.url ありは36棟
+    // overview（全体表示）は写真あり建物だけ: confirmed のうち photo.url ありは46棟
     const photoConfirmed = PHASE10_POLICY.confirmedBuildingIds.filter(
       (id) => getBuildingMasterEntry(id)!.photo.url,
     )
-    expect(photoConfirmed).toHaveLength(36)
-    expect(labels.overview).toHaveLength(36)
+    expect(photoConfirmed).toHaveLength(46)
+    expect(labels.overview).toHaveLength(46)
     expect(labels.overview.map((l) => l.buildingId)).toEqual(photoConfirmed)
     for (const label of labels.overview) {
       expect(getBuildingMasterEntry(label.buildingId!)!.photo.url).toBeTruthy()
     }
-    // detail は従来どおり写真なし confirmed も含む（例: B007）
-    expect(getBuildingMasterEntry('B007')!.photo.url).toBeNull()
-    expect(labels.detail.some((l) => l.buildingId === 'B007')).toBe(true)
-    expect(labels.overview.some((l) => l.buildingId === 'B007')).toBe(false)
+    // detail は従来どおり写真なし confirmed も含む（例: B009。出典到達不可で未採用）
+    expect(getBuildingMasterEntry('B009')!.photo.url).toBeNull()
+    expect(labels.detail.some((l) => l.buildingId === 'B009')).toBe(true)
+    expect(labels.overview.some((l) => l.buildingId === 'B009')).toBe(false)
+    // B007は2026-12-25に写真を取得したため overview に入る
+    expect(getBuildingMasterEntry('B007')!.photo.url).toBeTruthy()
+    expect(labels.overview.some((l) => l.buildingId === 'B007')).toBe(true)
     expect(labels.detail.map((l) => l.buildingId)).toEqual(PHASE10_POLICY.confirmedBuildingIds)
     for (const label of labels.detail) {
       const entry = getBuildingMasterEntry(label.buildingId!)!
@@ -1353,9 +1364,9 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
   it('candidate ON shows 75 unique labels (51 official + 22 positional + 2 areas) without duplicates/名称確認中', () => {
     const labels = buildPhase10Labels({ showCandidateLabels: true })
     expect(labels.detail).toHaveLength(75)
-    // overview（候補ON）も写真あり建物だけ: confirmed 36 + provisional 7 = 43。
+    // overview（候補ON）も写真あり建物だけ: confirmed 46 + provisional 7 = 53。
     // エリア見出し（buildingId なし）は overview から外れる。
-    expect(labels.overview).toHaveLength(43)
+    expect(labels.overview).toHaveLength(53)
     expect(labels.overview.some((l) => l.labelKind === 'area')).toBe(false)
     expect(labels.overview.some((l) => l.areaId !== undefined)).toBe(false)
     for (const label of labels.overview) {
@@ -1426,8 +1437,8 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
       fill: '#fef08a',
     })
     expect(off.detail.some((l) => l.text.includes('名称確認中'))).toBe(false)
-    // overview でも選択中ラベルは先頭に残り、他は写真あり confirmed のみ（36+1=37）
-    expect(off.overview).toHaveLength(37)
+    // overview でも選択中ラベルは先頭に残り、他は写真あり confirmed のみ（46+1=47）
+    expect(off.overview).toHaveLength(47)
     expect(off.overview[0]).toMatchObject({
       buildingId: 'B012',
       labelKind: 'selected',
@@ -1472,7 +1483,7 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
     expect(getBuildingMasterEntry('B004')!.photo.url).toBeNull()
     const offSelected = buildPhase10Labels({ showCandidateLabels: false, selectedBuildingId: 'B004' })
     expect(offSelected.detail).toHaveLength(52)
-    expect(offSelected.overview).toHaveLength(37)
+    expect(offSelected.overview).toHaveLength(47)
     expect(offSelected.overview[0]).toMatchObject({
       buildingId: 'B004',
       labelKind: 'selected',
@@ -1482,10 +1493,10 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
       expect(getBuildingMasterEntry(label.buildingId!)!.photo.url).toBeTruthy()
     }
 
-    // 候補ONでも overview は写真あり建物だけ（confirmed 36 + provisional 7）、エリア見出しなし
+    // 候補ONでも overview は写真あり建物だけ（confirmed 46 + provisional 7）、エリア見出しなし
     const on = buildPhase10Labels({ showCandidateLabels: true })
     expect(on.detail).toHaveLength(75)
-    expect(on.overview).toHaveLength(43)
+    expect(on.overview).toHaveLength(53)
     expect(on.overview.some((l) => l.buildingId === 'B004')).toBe(false)
     expect(on.detail.some((l) => l.buildingId === 'B004')).toBe(true)
     expect(on.overview.some((l) => l.labelKind === 'area')).toBe(false)
@@ -1532,4 +1543,39 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
     )
     await expect(loadFinal25DMapData()).rejects.toThrow()
   })
+  it('2026-12-25: 写真のない10棟が施設群ローカル写真を表示し、B009（出典到達不可）とB004（写真なし）は不変', () => {
+    const expected: Record<string, string> = {
+      B007: 'official-clubhouse-group.webp',
+      B017: 'official-clubhouse-group.webp',
+      B042: 'official-mu-media-east.webp',
+      B047: 'official-h-village-group.webp',
+      B052: 'official-h-village-group.webp',
+      B061: 'official-h-village-group.webp',
+      B063: 'official-h-village-group.webp',
+      B065: 'official-nu-group.webp',
+      B069: 'official-nu-group.webp',
+      B073: 'official-nu-group.webp',
+    }
+    for (const [bid, file] of Object.entries(expected)) {
+      const info = describeBuildingInfo(data.buildings.find((b) => b.bid === bid)!)
+      const entry = getBuildingMasterEntry(bid)!
+      expect(info.photoMode).toBe('group_local_image')
+      expect(info.photoUrl).toBe(sfcPhotoAssetUrl(file))
+      expect(info.photoUrl).toBe(sfcPhotoAssetUrl(entry.photo.url!))
+      expect(info.photoGallery).toHaveLength(1)
+      expect(info.photoGallery.every((g) => g.scope === 'group')).toBe(true)
+      expect(info.photoLicense).toBe('権利者許可済み（ユーザー申告・2026-12-25）')
+      expect(info.photoAlt).toContain('施設群写真')
+    }
+    // B009: 出典ホスト到達不可・アーカイブ画像なしのため施設群リンクのみを維持
+    const info009 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B009')!)
+    expect(info009.photoMode).toBe('group_photo_link')
+    expect(info009.photoUrl).toBeNull()
+    expect(info009.photoGallery).toHaveLength(0)
+    // 対照: B004は写真なしのまま
+    const info004 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B004')!)
+    expect(info004.photoMode).toBe('no_photo')
+    expect(info004.photoUrl).toBeNull()
+  })
+
 })

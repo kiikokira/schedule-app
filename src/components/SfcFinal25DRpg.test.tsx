@@ -430,13 +430,14 @@ describe('SfcFinal25DRpg screen', () => {
     expect(observedFillTexts.some((t) => t.includes('名称確認中'))).toBe(false)
     const labels = controllerSetLabelsCalls.at(-1)
     expect(labels?.detail).toHaveLength(51)
-    // 全体表示（overview）は写真のある建物だけ: confirmed 51 のうち photo.url ありは36棟
-    expect(labels?.overview).toHaveLength(36)
+    // 全体表示（overview）は写真のある建物だけ: confirmed 51 のうち photo.url ありは46棟
+    expect(labels?.overview).toHaveLength(46)
     for (const label of labels?.overview ?? []) {
       expect(label.buildingId).toBeDefined()
       expect(getBuildingMasterEntry(label.buildingId!)?.photo.url).toBeTruthy()
     }
-    expect(labels?.overview.some((l) => l.buildingId === 'B007')).toBe(false)
+    // B007は2026-12-25にクラブハウス施設群写真を取得したため overview に入る
+    expect(labels?.overview.some((l) => l.buildingId === 'B007')).toBe(true)
     expect(labels?.detail.some((l) => l.buildingId === 'B007')).toBe(true)
     expect(labels?.detail.some((l) => l.labelKind === 'candidate')).toBe(false)
     expect(labels?.detail.some((l) => l.labelKind === 'area')).toBe(false)
@@ -1102,23 +1103,25 @@ describe('SfcFinal25DRpg screen', () => {
     expectNoPanelAnchorsOrForbidden(panel)
   })
 
-  it('Phase 16/17: shows B073 group-photo fallback as concise link-free status without any reference block', async () => {
+  it('2026-12-25: shows B073 group local photo (ν棟施設群) without any reference block', async () => {
     await renderAndOpenPanelFromList('B073')
     const panel = await screen.findByTestId('sfc-final25d-panel')
     expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('森アトリエ（ν棟E棟）')
 
     const realBlock = within(panel).getByTestId('sfc-final25d-panel-photo')
-    expect(realBlock).toHaveAttribute('data-photo-mode', 'group_photo_link')
-    expect(realBlock).toHaveAttribute('data-image-type', 'group_photo_link')
-    expect(realBlock).toHaveAttribute('data-photo-state', 'group-only')
-    expect(realBlock).toHaveTextContent('施設群写真のみ')
-    expect(realBlock).not.toHaveTextContent('個別建物の写真は未確認')
-    expect(realBlock).not.toHaveTextContent('慶應義塾大学公式サイト')
-    expect(within(realBlock).queryByTestId('sfc-final25d-panel-photo-img')).toBeNull()
+    expect(realBlock).toHaveAttribute('data-photo-mode', 'group_local_image')
+    expect(realBlock).toHaveAttribute('data-image-type', 'group_photo')
+    expect(realBlock).toHaveAttribute('data-photo-state', 'loading')
+    expect(within(realBlock).getByTestId('sfc-final25d-panel-photo-group-caption')).toHaveTextContent(
+      '施設群写真（個別建物の写真ではありません）',
+    )
+    const realImg = within(realBlock).getByTestId('sfc-final25d-panel-photo-img')
+    expect(realImg).toHaveAttribute('src', sfcPhotoAssetUrl('official-nu-group.webp'))
+    fireEvent.load(realImg)
+    expect(realBlock).toHaveAttribute('data-photo-state', 'loaded')
     expect(within(realBlock).queryByTestId('sfc-final25d-panel-photo-link')).toBeNull()
     expect(within(realBlock).queryByRole('link')).toBeNull()
     expect(screen.queryByTestId(LEGACY_TEST_ID)).toBeNull()
-    expect(panel.querySelectorAll('img')).toHaveLength(0)
     const fields = screen.getByTestId('sfc-final25d-panel-lines')
     expect(panelFieldLabels(fields)).toEqual(['概要', '用途', '所属', '設備'])
     expect(fieldLine(fields, '用途')).toBe('用途: 研究棟（ν棟 E棟）')
