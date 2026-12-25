@@ -322,6 +322,15 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [selectedBid, setSelectedBid] = useState<string | null>(null)
+  const [prefersReducedMotion] = useState<boolean>(() =>
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? false
+      : window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  // 横向きパネルの入場（右画面外→表示位置）／退場（表示位置→右画面外）のアニメーション状態。
+  const [panelEntered, setPanelEntered] = useState(false)
+  const [panelExiting, setPanelExiting] = useState(false)
+  const panelExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [density, setDensity] = useState<'overview' | 'detail'>('overview')
@@ -451,6 +460,54 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   const results = useMemo(() => searchBuildings(query), [query])
   const isLandscapeMobile = isMobile && isLandscape
 
+  const cancelPanelExitTimer = useCallback((): void => {
+    if (panelExitTimerRef.current !== null) {
+      clearTimeout(panelExitTimerRef.current)
+      panelExitTimerRef.current = null
+    }
+  }, [])
+
+  // 横向きパネルの入場: 選択／向きが変わるたび退場タイマーをキャンセルし、
+  // 右画面外でマウントしてから次フレーム（2回 rAF）で表示位置へ遷移させる。
+  // 縦向き・reduced-motion ではアニメーションなしで即時表示する。
+  useEffect(() => {
+    cancelPanelExitTimer()
+    if (!selectedBid || !isLandscapeMobile || prefersReducedMotion) {
+      setPanelExiting(false)
+      setPanelEntered(true)
+      return
+    }
+    setPanelExiting(false)
+    setPanelEntered(false)
+    let innerFrame = 0
+    const outerFrame = requestAnimationFrame(() => {
+      innerFrame = requestAnimationFrame(() => setPanelEntered(true))
+    })
+    return () => {
+      cancelAnimationFrame(outerFrame)
+      if (innerFrame) cancelAnimationFrame(innerFrame)
+    }
+  }, [selectedBid, isLandscapeMobile, prefersReducedMotion, cancelPanelExitTimer])
+
+  // アンマウント時に退場タイマーを残さない。
+  useEffect(() => cancelPanelExitTimer, [cancelPanelExitTimer])
+
+  const handleClosePanel = useCallback((): void => {
+    if (!isLandscapeMobile || prefersReducedMotion) {
+      cancelPanelExitTimer()
+      setPanelExiting(false)
+      setSelectedBid(null)
+      return
+    }
+    // 入場途中でも退場transformを与えて確実に閉じる（entered より exiting を優先する）。
+    setPanelExiting(true)
+    cancelPanelExitTimer()
+    panelExitTimerRef.current = setTimeout(() => {
+      panelExitTimerRef.current = null
+      setSelectedBid(null)
+    }, 260)
+  }, [isLandscapeMobile, prefersReducedMotion, cancelPanelExitTimer])
+
   const pickFromList = (buildingId: string): void => {
     setSelectedBid(buildingId)
     // モバイルは下部44%がボトムシートに隠れるため、その分を除いた領域の中央へフォーカスする。
@@ -482,6 +539,16 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
         border: `2px solid ${GOLD}`,
         borderRadius: 14,
         boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+        // 横向きのみ: 右からスライドイン／閉じる時に右へスライドアウト。
+        ...(prefersReducedMotion
+          ? {}
+          : {
+              transition: 'transform 260ms ease-out',
+              transform:
+                panelEntered && !panelExiting
+                  ? 'translateX(0)'
+                  : 'translateX(calc(100% + 24px))',
+            }),
       }
     : isMobile
       ? {
@@ -746,7 +813,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
                 type="button"
                 data-testid="sfc-final25d-panel-close"
                 aria-label="施設情報を閉じる"
-                onClick={() => setSelectedBid(null)}
+                onClick={handleClosePanel}
                 style={{
                   minHeight: 44,
                   minWidth: 44,

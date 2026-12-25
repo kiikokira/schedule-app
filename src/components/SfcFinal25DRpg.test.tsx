@@ -1474,6 +1474,102 @@ describe('SfcFinal25DRpg screen', () => {
     expect(controllerFocusCalls.at(-1)).toEqual({ bid: 'B048', options: { bottomInset: 0 } })
   })
 
+  it('slides the landscape mobile panel in with a transform transition to translateX(0)', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    await renderAndOpenPanelFromList('B048')
+    const panel = screen.getByTestId('sfc-final25d-panel')
+    expect(panel.style.transition).toContain('transform 260ms ease-out')
+    await waitFor(() => expect(panel.style.transform).toContain('translateX(0'))
+    expect(panel.style.transform).not.toContain('calc(100% + 24px)')
+  })
+
+  it('slides the landscape panel out on close and removes it only after 260ms', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    await renderAndOpenPanelFromList('B048')
+    const panel = screen.getByTestId('sfc-final25d-panel')
+    await waitFor(() => expect(panel.style.transform).toContain('translateX(0'))
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
+      expect(screen.queryByTestId('sfc-final25d-panel')).not.toBeNull()
+      expect(panel.style.transform).toContain('calc(100% + 24px)')
+      act(() => {
+        vi.advanceTimersByTime(259)
+      })
+      expect(screen.queryByTestId('sfc-final25d-panel')).not.toBeNull()
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a newly selected building when selected during landscape panel exit', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    await renderAndOpenPanelFromList('B048')
+    const panel = screen.getByTestId('sfc-final25d-panel')
+    await waitFor(() => expect(panel.style.transform).toContain('translateX(0'))
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
+      expect(panel.style.transform).toContain('calc(100% + 24px)')
+      fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
+      fireEvent.click(screen.getByTestId('sfc-final25d-building-item-B036'))
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      expect(screen.getByTestId('sfc-final25d-panel')).toBeInTheDocument()
+      expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('ο館')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not transform the portrait mobile bottom sheet panel', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 })
+    await renderAndOpenPanelFromList('B048')
+    const panel = screen.getByTestId('sfc-final25d-panel')
+    expect(panel.style.transform).toBe('')
+    expect(panel.style.transition).toBe('')
+    fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
+    expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull()
+  })
+
+  it('closes the landscape panel immediately under prefers-reduced-motion', async () => {
+    const fakeMq = (matches: boolean) =>
+      ({
+        matches,
+        media: '',
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as unknown as MediaQueryList
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) => fakeMq(query.includes('prefers-reduced-motion')),
+    )
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    await renderAndOpenPanelFromList('B048')
+    const panel = screen.getByTestId('sfc-final25d-panel')
+    expect(panel.style.transform).toBe('')
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
+      expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('provides a concise information panel for all 80 buildings with unique titles and no verbose fields, without B### text', () => {
     const allowed = ['概要', '名称候補', '種別', '用途', '所属', '設備']
     expect(realData.buildings).toHaveLength(80)
