@@ -460,6 +460,18 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   const results = useMemo(() => searchBuildings(query), [query])
   const isLandscapeMobile = isMobile && isLandscape
 
+  // 入場エピソード（選択建物×横向き）が変わったら、コミット前に画面外へリセットする。
+  // passive effect でリセットすると初回コミットが表示位置になりフラッシュするため、
+  // render 中の state 調整（React推奨パターン）で初回から画面外で描画させる。
+  const landscapePanelEpisode =
+    selectedBid && isLandscapeMobile && !prefersReducedMotion ? selectedBid : null
+  const [panelEpisode, setPanelEpisode] = useState<string | null>(null)
+  if (panelEpisode !== landscapePanelEpisode) {
+    setPanelEpisode(landscapePanelEpisode)
+    setPanelEntered(false)
+    setPanelExiting(false)
+  }
+
   const cancelPanelExitTimer = useCallback((): void => {
     if (panelExitTimerRef.current !== null) {
       clearTimeout(panelExitTimerRef.current)
@@ -472,13 +484,8 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   // 縦向き・reduced-motion ではアニメーションなしで即時表示する。
   useEffect(() => {
     cancelPanelExitTimer()
-    if (!selectedBid || !isLandscapeMobile || prefersReducedMotion) {
-      setPanelExiting(false)
-      setPanelEntered(true)
-      return
-    }
-    setPanelExiting(false)
-    setPanelEntered(false)
+    if (!selectedBid || !isLandscapeMobile || prefersReducedMotion) return
+    // entered=false（画面外）へのリセットは render 中の調整で行う（初回コミットを画面外にする）。
     let innerFrame = 0
     const outerFrame = requestAnimationFrame(() => {
       innerFrame = requestAnimationFrame(() => setPanelEntered(true))

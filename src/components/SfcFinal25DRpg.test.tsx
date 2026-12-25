@@ -1484,6 +1484,44 @@ describe('SfcFinal25DRpg screen', () => {
     expect(panel.style.transform).not.toContain('calc(100% + 24px)')
   })
 
+  it('renders the reopened landscape panel off-canvas first, with no translateX(0) flash', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    await renderAndOpenPanelFromList('B048')
+    await waitFor(() =>
+      expect(screen.getByTestId('sfc-final25d-panel').style.transform).toContain('translateX(0'),
+    )
+    // 完全に閉じる（退場260ms後）
+    fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
+    await waitFor(() => expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull())
+    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
+    const item = await screen.findByTestId('sfc-final25d-building-item-B048')
+    // 初回コミット（passive effect のリセット前）も含め、transform への書き込み順を記録する。
+    const recorded: string[] = []
+    const proto = window.CSSStyleDeclaration.prototype
+    const transformDesc = Object.getOwnPropertyDescriptor(proto, 'transform')!
+    Object.defineProperty(proto, 'transform', {
+      configurable: true,
+      enumerable: true,
+      get: transformDesc.get,
+      set(value: string) {
+        if (typeof value === 'string' && value.includes('translateX')) recorded.push(value)
+        transformDesc.set?.call(this, value)
+      },
+    })
+    try {
+      fireEvent.click(item)
+      const panel = screen.getByTestId('sfc-final25d-panel')
+      expect(panel.style.transform).toBeTruthy()
+      // 最初に書かれた transform が画面外でなければ、入場前に表示位置で描画される（フラッシュ）。
+      expect(recorded[0]).toContain('calc(100% + 24px)')
+      await waitFor(() => expect(panel.style.transform).toContain('translateX(0'))
+      expect(recorded.at(-1)).toContain('translateX(0')
+    } finally {
+      Object.defineProperty(proto, 'transform', transformDesc)
+    }
+  })
+
   it('slides the landscape panel out on close and removes it only after 260ms', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
