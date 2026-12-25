@@ -274,7 +274,8 @@ describe('drawFinal25DBase production JSON rendering', () => {
 })
 
 describe('Phase 7 label style: white fill + black outline', () => {
-  const viewport: Final25DViewport = { width: 1626, height: 1462 }
+  // 横潰れ補正（x方向に約1.254倍展開）後も4ラベルが画面内に収まる幅にする
+  const viewport: Final25DViewport = { width: 2200, height: 1462 }
   const overviewCam: Final25DCamera = { cx: 813, cy: 731, scale: 1, fitScale: 1 }
   const detailCam: Final25DCamera = { cx: 813, cy: 731, scale: 2, fitScale: 1 }
 
@@ -321,8 +322,8 @@ describe('Phase 7 label style: white fill + black outline', () => {
       detail: withHostileColors(data.labels.detail),
       overview: withHostileColors(data.labels.overview),
     }
-    // 全7ラベルが画面内に入る十分なビューポート（ビューポート外除外の影響を受けない）
-    drawFinal25DLabels(ctx, labels, detailCam, { width: 3200, height: 2400 })
+    // 全7ラベルが画面内に入る十分なビューポート（横潰れ補正後のx展開も含め、ビューポート外除外の影響を受けない）
+    drawFinal25DLabels(ctx, labels, detailCam, { width: 4000, height: 2400 })
 
     const textOps = ops.filter((o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText')
     const fillTexts = textOps.filter((o) => o.type === 'fillText')
@@ -743,12 +744,12 @@ describe('Phase 10 label kinds: styles, drawing, obstacles, overview placement, 
   it('clamps a near-left label horizontally so its box is fully inside the viewport', () => {
     const labels = buildPhase10Labels()
     const cam: Final25DCamera = { cx: 0, cy: 0, scale: 1, fitScale: 1 }
-    // anchor x = 195-140 = 55px（左端付近）。長い文言はクランプで枠全体が画面内に収まる。
+    // anchor x = 195 - 140 = 55px（左端付近）。補正率で割って補正後のアンカー位置を従来の55pxに合わせる。
     const nearLeft: Final25DLabel = {
       ...labels.detail[0],
       buildingId: 'B902',
       text: '国際学生寮（候補）',
-      x: -140,
+      x: -140 / 1.253830527708,
       y: 0,
     }
     const placedLeft = layoutFinal25DLabels([nearLeft], cam, phone, {

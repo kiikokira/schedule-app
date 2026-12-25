@@ -9,6 +9,7 @@ import { drawFinal25DBuilding } from './sfcFinal25DArt'
 import type { Final25DBuilding } from './sfcFinal25DData'
 import type { Final25DPlayerState } from './sfcFinal25DPlayer'
 import {
+  FINAL25D_HORIZONTAL_COMPENSATION,
   mapToCanvas,
   type Final25DCamera,
   type Final25DViewport,
@@ -128,17 +129,21 @@ describe('getFinal25DPlayerScreenPoint', () => {
     const player = makePlayer()
     const point = getFinal25DPlayerScreenPoint(player, cam, viewport)
     expect(point).not.toBeNull()
-    expect(point!.x).toBeCloseTo((154 - 100) * 1.5 + 800 / 2)
+    expect(point!.x).toBeCloseTo(
+      (154 - 100) * 1.5 * FINAL25D_HORIZONTAL_COMPENSATION + 800 / 2,
+    )
     expect(point!.y).toBeCloseTo((306.5 - 200) * 1.5 + 600 / 2)
 
     const panned: Final25DCamera = { ...cam, cx: cam.cx + 40, cy: cam.cy - 25 }
     const pannedPoint = getFinal25DPlayerScreenPoint(player, panned, viewport)
-    expect(pannedPoint!.x).toBeCloseTo(point!.x - 40 * 1.5)
+    expect(pannedPoint!.x).toBeCloseTo(point!.x - 40 * 1.5 * FINAL25D_HORIZONTAL_COMPENSATION)
     expect(pannedPoint!.y).toBeCloseTo(point!.y + 25 * 1.5)
 
     const zoomed: Final25DCamera = { ...cam, scale: 2.5 }
     const zoomedPoint = getFinal25DPlayerScreenPoint(player, zoomed, viewport)
-    expect(zoomedPoint!.x).toBeCloseTo((154 - 100) * 2.5 + 800 / 2)
+    expect(zoomedPoint!.x).toBeCloseTo(
+      (154 - 100) * 2.5 * FINAL25D_HORIZONTAL_COMPENSATION + 800 / 2,
+    )
     expect(zoomedPoint!.y).toBeCloseTo((306.5 - 200) * 2.5 + 600 / 2)
 
     expect(pannedPoint).not.toEqual(point)
