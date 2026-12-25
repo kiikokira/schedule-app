@@ -1546,6 +1546,7 @@ describe('SfcFinal25DRpg screen', () => {
 
   it('passes the mobile bottom-sheet inset when selecting from the list on a mobile viewport', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 })
     mockMapRects()
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
@@ -1556,10 +1557,29 @@ describe('SfcFinal25DRpg screen', () => {
     fireEvent.click(screen.getByTestId('sfc-final25d-building-item-B048'))
 
     expect(screen.queryByTestId('sfc-final25d-building-list')).toBeNull()
-    await screen.findByTestId('sfc-final25d-panel')
+    const panel = await screen.findByTestId('sfc-final25d-panel')
     expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('Ω館')
+    // 縦向きモバイル: 従来のボトムシート
+    expect(panel.style.left).toBe('0px')
+    expect(panel.style.maxHeight).toBe('44%')
     await waitFor(() => expect(area).toHaveAttribute('data-label-density', 'detail'))
     expect(controllerFocusCalls.at(-1)).toEqual({ bid: 'B048', options: { bottomInset: 344 } })
+  })
+
+  it('uses a right-side panel and zero bottom inset on a landscape mobile viewport', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    await renderAndOpenPanelFromList('B048')
+    const panel = screen.getByTestId('sfc-final25d-panel')
+    expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('Ω館')
+    // 横向きモバイル: ボトムシートではなく右側パネル
+    expect(panel.style.left).toBe('')
+    expect(panel.style.maxHeight).toBe('')
+    expect(panel.style.width).toBe('min(320px, 44%)')
+    expect(panel.style.right).toContain('max(10px, env(safe-area-inset-right))')
+    expect(panel.style.top).toContain('max(10px, env(safe-area-inset-top))')
+    expect(panel.style.bottom).toContain('max(10px, env(safe-area-inset-bottom))')
+    expect(controllerFocusCalls.at(-1)).toEqual({ bid: 'B048', options: { bottomInset: 0 } })
   })
 
   it('provides a concise information panel for all 80 buildings with unique titles and no verbose fields, without B### text', () => {

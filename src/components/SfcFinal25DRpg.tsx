@@ -338,6 +338,9 @@ export default function SfcFinal25DRpg() {
   const [isShortViewport, setIsShortViewport] = useState<boolean>(() =>
     typeof window === 'undefined' ? false : window.innerHeight < 520,
   )
+  const [isLandscape, setIsLandscape] = useState<boolean>(() =>
+    typeof window === 'undefined' ? false : window.innerWidth > window.innerHeight,
+  )
   // Smartphone: remove all links to non-2.5D maps from the rendered UI.
   const mobileOnly25D = useSfcMobileOnly25D()
 
@@ -367,6 +370,7 @@ export default function SfcFinal25DRpg() {
     const update = (): void => {
       setIsMobile(window.innerWidth < 900)
       setIsShortViewport(window.innerHeight < 520)
+      setIsLandscape(window.innerWidth > window.innerHeight)
     }
     update()
     window.addEventListener('resize', update)
@@ -479,12 +483,14 @@ export default function SfcFinal25DRpg() {
     [player?.mode, player?.buildingId],
   )
   const compactControls = isMobile && isShortViewport
+  const isLandscapeMobile = isMobile && isLandscape
 
   const pickFromList = (buildingId: string): void => {
     setSelectedBid(buildingId)
     // モバイルは下部44%がボトムシートに隠れるため、その分を除いた領域の中央へフォーカスする。
+    // 横向き時は右側パネル（ボトムシートなし）のため inset は 0。
     const mapHeight = wrapperRef.current?.clientHeight || window.innerHeight
-    const bottomInset = isMobile ? Math.round(mapHeight * 0.44) : 0
+    const bottomInset = isMobile && !isLandscape ? Math.round(mapHeight * 0.44) : 0
     controllerRef.current?.focusBuilding(buildingId, { bottomInset })
     setListOpen(false)
   }
@@ -494,24 +500,41 @@ export default function SfcFinal25DRpg() {
     return (northScreenAngleRad(data.meta.projection.params) * 180) / Math.PI
   }, [data])
 
-  const panelStyle: CSSProperties = isMobile
+  const panelStyle: CSSProperties = isLandscapeMobile
     ? {
         position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
+        right: 'max(10px, env(safe-area-inset-right))',
+        top: 'max(10px, env(safe-area-inset-top))',
+        bottom: 'max(10px, env(safe-area-inset-bottom))',
         zIndex: 12,
-        maxHeight: '44%',
+        width: 'min(320px, 44%)',
         overflowY: 'auto',
         WebkitOverflowScrolling: 'touch',
         padding: '12px 14px',
-        paddingBottom: 'max(12px, calc(12px + env(safe-area-inset-bottom)))',
         background: '#f8fafc',
         color: '#111827',
-        borderTop: `3px solid ${GOLD}`,
-        borderRadius: '16px 16px 0 0',
-        boxShadow: '0 -8px 24px rgba(0,0,0,0.35)',
+        border: `2px solid ${GOLD}`,
+        borderRadius: 14,
+        boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
       }
+    : isMobile
+      ? {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 12,
+          maxHeight: '44%',
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          padding: '12px 14px',
+          paddingBottom: 'max(12px, calc(12px + env(safe-area-inset-bottom)))',
+          background: '#f8fafc',
+          color: '#111827',
+          borderTop: `3px solid ${GOLD}`,
+          borderRadius: '16px 16px 0 0',
+          boxShadow: '0 -8px 24px rgba(0,0,0,0.35)',
+        }
     : {
         position: 'absolute',
         right: 'max(12px, env(safe-area-inset-right))',
