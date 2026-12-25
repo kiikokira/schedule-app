@@ -39,6 +39,23 @@ const FORBIDDEN_PANEL_TOKENS = [
   '公式写真ページ', '出典情報', '出典リンク', '写真の出典・著作者・ライセンス', '（確度:',
 ]
 
+const SFC_PHOTO_ASSET_URLS = import.meta.glob('../assets/sfc-buildings/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>
+
+function sfcPhotoAssetUrl(pathOrBasename: string): string {
+  const basename = pathOrBasename.split('/').pop()!
+  const entry = Object.entries(SFC_PHOTO_ASSET_URLS).find(([path]) => path.endsWith(`/${basename}`))
+  if (!entry) throw new Error(`test asset not found: ${basename}`)
+  return entry[1]
+}
+
+function sfcPhotoStem(pathOrUrl: string): string {
+  return (pathOrUrl.split('/').pop() ?? pathOrUrl).replace(/\.webp(?:\?.*)?$/, '')
+}
+
 type MasterEntry = NonNullable<ReturnType<typeof getBuildingMasterEntry>>
 
 function normalizeExpectedText(text: string): string {
@@ -402,16 +419,23 @@ describe('Phase 11 building master integration', () => {
     expect(truncatedOverviewCount).toBeGreaterThan(0)
   })
 
-  it('resolves photo URLs relative to BASE_URL (./) so subpath deployment does not 404', () => {
+  it('resolves building photo URLs via the Vite asset map regardless of BASE_URL', () => {
     vi.stubEnv('BASE_URL', './')
     try {
       const b048 = data.buildings.find((b) => b.bid === 'B048')!
       const info048 = describeBuildingInfo(b048)
-      expect(info048.photoUrl).toBe('./images/sfc-buildings/omega-east.webp')
+      expect(info048.photoUrl).toBe(sfcPhotoAssetUrl('omega-east.webp'))
+      expect(info048.photoUrl).toContain('omega-east')
       expect(info048.photoUrl?.startsWith('/images/')).toBe(false)
       expect(info048.photoGallery.length).toBeGreaterThan(0)
-      for (const photo of info048.photoGallery) {
-        expect(photo.url.startsWith('./images/sfc-buildings/')).toBe(true)
+      const masterPhotos = getBuildingMasterEntry('B048')!.individualPhotos.filter(
+        (p) => p.adopted && p.url,
+      )
+      expect(info048.photoGallery.map((p) => p.url)).toEqual(
+        masterPhotos.map((p) => sfcPhotoAssetUrl(p.url!)),
+      )
+      for (const [index, photo] of info048.photoGallery.entries()) {
+        expect(photo.url).toContain(sfcPhotoStem(masterPhotos[index].url!))
         expect(photo.url.startsWith('/images/')).toBe(false)
       }
       // マスターJSON自体のURLは変更しない
@@ -425,7 +449,7 @@ describe('Phase 11 building master integration', () => {
     const b048 = data.buildings.find((b) => b.bid === 'B048')!
     const info048 = describeBuildingInfo(b048)
     expect(info048.photoMode).toBe('local_image')
-    expect(info048.photoUrl).toBe('/images/sfc-buildings/omega-east.webp')
+    expect(info048.photoUrl).toBe(sfcPhotoAssetUrl('omega-east.webp'))
     expect(info048.photoCategory).toBe('individual_exterior')
     expect(info048.photoLicense).toBe('CC BY-SA 3.0')
     expect(info048.photoAttribution).toContain('KK 2535')
@@ -440,14 +464,14 @@ describe('Phase 11 building master integration', () => {
     expect(info048.fields.map((f) => f.label)).not.toContain('名称')
     expect(info048.photoGallery).toHaveLength(5)
     expect(info048.photoGallery.map((p) => p.url)).toEqual([
-      '/images/sfc-buildings/omega-east.webp',
-      '/images/sfc-buildings/omega-west.webp',
-      '/images/sfc-buildings/omega-hall.webp',
-      '/images/sfc-buildings/omega-entrance-sign.webp',
-      '/images/sfc-buildings/omega-night.webp',
+      sfcPhotoAssetUrl('omega-east.webp'),
+      sfcPhotoAssetUrl('omega-west.webp'),
+      sfcPhotoAssetUrl('omega-hall.webp'),
+      sfcPhotoAssetUrl('omega-entrance-sign.webp'),
+      sfcPhotoAssetUrl('omega-night.webp'),
     ])
     expect(info048.photoGallery[2]).toMatchObject({
-      url: '/images/sfc-buildings/omega-hall.webp',
+      url: sfcPhotoAssetUrl('omega-hall.webp'),
       title: 'Ω館（大講義室棟）の大講義室',
       attribution: 'Douglas Perkins / dperkins.org / CC BY 4.0',
       license: 'CC BY 4.0',
@@ -455,13 +479,13 @@ describe('Phase 11 building master integration', () => {
       category: 'individual_interior',
     })
     expect(info048.photoGallery[3]).toMatchObject({
-      url: '/images/sfc-buildings/omega-entrance-sign.webp',
+      url: sfcPhotoAssetUrl('omega-entrance-sign.webp'),
       license: 'CC BY 2.0',
       attribution: 'Jeremy Hall (wallslide) / Flickr / CC BY 2.0',
       categoryLabel: '外観',
     })
     expect(info048.photoGallery[4]).toMatchObject({
-      url: '/images/sfc-buildings/omega-night.webp',
+      url: sfcPhotoAssetUrl('omega-night.webp'),
       license: 'CC BY 2.0',
       attribution: 'Yusuke D. (yd) / Flickr / CC BY 2.0',
       categoryLabel: '外観',
@@ -476,7 +500,7 @@ describe('Phase 11 building master integration', () => {
     const b036 = data.buildings.find((b) => b.bid === 'B036')!
     const info036 = describeBuildingInfo(b036)
     expect(info036.photoMode).toBe('group_local_image')
-    expect(info036.photoUrl).toBe('/images/sfc-buildings/omicron.webp')
+    expect(info036.photoUrl).toBe(sfcPhotoAssetUrl('omicron.webp'))
     expect(info036.photoAlt).toContain('施設群写真')
     expect(info036.photoStatus).toContain('施設群写真あり')
     expect(info036.photoGallery).toHaveLength(1)
@@ -490,10 +514,10 @@ describe('Phase 11 building master integration', () => {
     const b041 = data.buildings.find((b) => b.bid === 'B041')!
     const info041 = describeBuildingInfo(b041)
     expect(info041.photoMode).toBe('local_image')
-    expect(info041.photoUrl).toBe('/images/sfc-buildings/mu-media-center.webp')
+    expect(info041.photoUrl).toBe(sfcPhotoAssetUrl('mu-media-center.webp'))
     expect(info041.photoGallery).toHaveLength(1)
     expect(info041.photoGallery[0]).toMatchObject({
-      url: '/images/sfc-buildings/mu-media-center.webp',
+      url: sfcPhotoAssetUrl('mu-media-center.webp'),
       title: 'Μ館（メディアセンター）外観',
       attribution: 'Jeremy Hall (wallslide) / Flickr / CC BY 2.0',
       license: 'CC BY 2.0',
@@ -533,7 +557,7 @@ describe('Phase 11 building master integration', () => {
     // 施設群ローカル写真（中等部・高等部）は個別写真として扱わない
     const b012Group = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B012')!)
     expect(b012Group.photoMode).toBe('group_local_image')
-    expect(b012Group.photoUrl).toBe('/images/sfc-buildings/junior-high-entrance.webp')
+    expect(b012Group.photoUrl).toBe(sfcPhotoAssetUrl('junior-high-entrance.webp'))
     expect(b012Group.photoGallery).toHaveLength(2)
     expect(b012Group.photoGallery.every((p) => p.scope === 'group' && p.categoryLabel === '施設群写真')).toBe(true)
     expect(b012Group.officialPhotoLinks).toHaveLength(0)
@@ -591,7 +615,7 @@ describe('Phase 11 building master integration', () => {
     expect(terrace.notes).toContain('Ω館')
     expect(b044Entry.individualPhotos.map((p) => p.id)).toEqual(['amenities-student-lounge', 'student-lounge-terrace'])
     const info044 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B044')!)
-    expect(info044.photoUrl).toBe('/images/sfc-buildings/student-lounge-terrace.webp')
+    expect(info044.photoUrl).toBe(sfcPhotoAssetUrl('student-lounge-terrace.webp'))
     expect(info044.photoMode).toBe('local_image')
     expect(info044.photoLicense).toBe('CC BY 2.0')
     expect(info044.photoGallery).toHaveLength(1)
@@ -601,11 +625,11 @@ describe('Phase 11 building master integration', () => {
 
     const info057 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B057')!)
     expect(info057.photoMode).toBe('local_image')
-    expect(info057.photoUrl).toBe('/images/sfc-buildings/alpha-main-stairs.webp')
+    expect(info057.photoUrl).toBe(sfcPhotoAssetUrl('alpha-main-stairs.webp'))
     expect(info057.photoStatus).toBe('写真あり（オープンライセンス採用）')
     expect(info057.photoGallery).toHaveLength(1)
     expect(info057.photoGallery[0]).toMatchObject({
-      url: '/images/sfc-buildings/alpha-main-stairs.webp',
+      url: sfcPhotoAssetUrl('alpha-main-stairs.webp'),
       title: 'α館（本館）正面大階段と校舎外観',
       attribution: 'Jeremy Hall (wallslide) / Flickr / CC BY 2.0',
       license: 'CC BY 2.0',
@@ -621,14 +645,14 @@ describe('Phase 11 building master integration', () => {
 
     const info080 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B080')!)
     expect(info080.photoMode).toBe('local_image')
-    expect(info080.photoUrl).toBe('/images/sfc-buildings/official-B080-1.webp')
+    expect(info080.photoUrl).toBe(sfcPhotoAssetUrl('official-B080-1.webp'))
     expect(info080.photoStatus).toBe('写真あり（権利者許可採用）')
     expect(info080.photoLicense).toBe('権利者許可済み（ユーザー申告・2026-12-23）')
     expect(info080.photoAttribution).toBe('慶應義塾大学公式サイト')
     expect(info080.photoGallery).toHaveLength(2)
     expect(info080.photoGallery.map((p) => p.url)).toEqual([
-      '/images/sfc-buildings/official-B080-1.webp',
-      '/images/sfc-buildings/official-B080-2.webp',
+      sfcPhotoAssetUrl('official-B080-1.webp'),
+      sfcPhotoAssetUrl('official-B080-2.webp'),
     ])
     expect(info080.photoGallery.every((p) => p.license === '権利者許可済み（ユーザー申告・2026-12-23）')).toBe(true)
     expect(info080.officialPhotoLinks).toHaveLength(1)
@@ -703,14 +727,14 @@ describe('Phase 11 building master integration', () => {
 
     const info016 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B016')!)
     expect(info016.photoMode).toBe('local_image')
-    expect(info016.photoUrl).toBe('/images/sfc-buildings/official-B016-1.webp')
+    expect(info016.photoUrl).toBe(sfcPhotoAssetUrl('official-B016-1.webp'))
     expect(info016.photoStatus).toBe('写真あり（権利者許可採用）')
     expect(info016.photoLicense).toBe('権利者許可済み（ユーザー申告・2026-12-23）')
     expect(info016.photoAttribution).toBe('慶應義塾大学公式サイト')
     expect(info016.photoSourceUrl).toBe('https://www.keio.ac.jp/ja/sfc/amenities/')
     expect(info016.photoGallery).toHaveLength(1)
     expect(info016.photoGallery[0]).toMatchObject({
-      url: '/images/sfc-buildings/official-B016-1.webp',
+      url: sfcPhotoAssetUrl('official-B016-1.webp'),
       title: '鴨池ラウンジ（Σ館地下1階）',
       license: '権利者許可済み（ユーザー申告・2026-12-23）',
       attribution: '慶應義塾大学公式サイト',
@@ -736,7 +760,7 @@ describe('Phase 11 building master integration', () => {
 
     const info066 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B066')!)
     expect(info066.photoMode).toBe('local_image')
-    expect(info066.photoUrl).toBe('/images/sfc-buildings/official-B066-1.webp')
+    expect(info066.photoUrl).toBe(sfcPhotoAssetUrl('official-B066-1.webp'))
     expect(info066.photoStatus).toBe('写真あり（権利者許可採用）')
     expect(info066.officialPhotoPageUrl).toBe('https://www.sakakura.co.jp/works/office/4124/')
     expect(info066.photoSourceUrl).toBe('https://www.sakakura.co.jp/works/office/4124/')
@@ -746,8 +770,8 @@ describe('Phase 11 building master integration', () => {
     expect(info066.photoAttribution).not.toContain('リンクのみ')
     expect(info066.photoGallery).toHaveLength(2)
     expect(info066.photoGallery.map((p) => p.url)).toEqual([
-      '/images/sfc-buildings/official-B066-1.webp',
-      '/images/sfc-buildings/official-B066-2.webp',
+      sfcPhotoAssetUrl('official-B066-1.webp'),
+      sfcPhotoAssetUrl('official-B066-2.webp'),
     ])
     expect(info066.officialPhotoLinks).toHaveLength(1)
     expect(info066.officialPhotoLinks[0]).toMatchObject({ scope: 'group' })
@@ -778,7 +802,7 @@ describe('Phase 11 building master integration', () => {
     expect(info012.title).toBe('渡り廊下（共用棟・本館間）')
     expect(info012.entityCategory).toBe('corridor')
     expect(info012.facilityId).toBeNull()
-    expect(info012.photoUrl).toBe('/images/sfc-buildings/junior-high-entrance.webp')
+    expect(info012.photoUrl).toBe(sfcPhotoAssetUrl('junior-high-entrance.webp'))
     expect(info012.photoMode).toBe('group_local_image')
     expect(info012.photoGallery).toHaveLength(2)
     expect(info012.photoGallery.every((p) => p.scope === 'group')).toBe(true)
@@ -947,17 +971,17 @@ describe('Phase 11 building master integration', () => {
     const verifiedIds = ['B008', 'B013', 'B033', 'B039', 'B041', 'B044', 'B048', 'B057', ...authorizedIds]
     const nonBuildingIds = ['B046', 'B050', 'B053', 'B055', 'B056', 'B058', 'B060']
     const expectedLocalUrl: Record<string, string> = {
-      B008: '/images/sfc-buildings/delta-west-steps.webp',
-      B013: '/images/sfc-buildings/tau-curved-facade.webp',
-      B033: '/images/sfc-buildings/epsilon-entrance.webp',
-      B039: '/images/sfc-buildings/gamma-gymnasium-front.webp',
-      B041: '/images/sfc-buildings/mu-media-center.webp',
-      B044: '/images/sfc-buildings/student-lounge-terrace.webp',
-      B048: '/images/sfc-buildings/omega-east.webp',
-      B057: '/images/sfc-buildings/alpha-main-stairs.webp',
+      B008: sfcPhotoAssetUrl('delta-west-steps.webp'),
+      B013: sfcPhotoAssetUrl('tau-curved-facade.webp'),
+      B033: sfcPhotoAssetUrl('epsilon-entrance.webp'),
+      B039: sfcPhotoAssetUrl('gamma-gymnasium-front.webp'),
+      B041: sfcPhotoAssetUrl('mu-media-center.webp'),
+      B044: sfcPhotoAssetUrl('student-lounge-terrace.webp'),
+      B048: sfcPhotoAssetUrl('omega-east.webp'),
+      B057: sfcPhotoAssetUrl('alpha-main-stairs.webp'),
     }
     for (const bid of authorizedIds) {
-      expectedLocalUrl[bid] = `/images/sfc-buildings/official-${bid}-1.webp`
+      expectedLocalUrl[bid] = sfcPhotoAssetUrl(`official-${bid}-1.webp`)
     }
     let localCount = 0
     let groupLocalCount = 0
@@ -990,14 +1014,19 @@ describe('Phase 11 building master integration', () => {
         localCount += 1
         expect(info.photoMode).toBe('local_image')
         expect(info.photoUrl).toBe(expectedLocalUrl[building.bid])
-        expect(info.photoUrl).toBe(entry.photo.url)
-        expect(info.photoUrl).toMatch(/^\/images\/sfc-buildings\/[A-Za-z0-9-]+\.webp$/)
+        expect(info.photoUrl).toBe(sfcPhotoAssetUrl(entry.photo.url!))
+        expect(info.photoUrl).toContain(sfcPhotoStem(entry.photo.url!))
+        expect(info.photoUrl?.startsWith('/images/')).toBe(false)
         expect(info.photoGallery.length).toBeGreaterThan(0)
-        expect(info.photoGallery[0].url).toBe(entry.photo.url)
+        expect(info.photoGallery[0].url).toBe(sfcPhotoAssetUrl(entry.photo.url!))
         if (authorizedIds.includes(building.bid)) {
           expect(info.photoStatus).toBe('写真あり（権利者許可採用）')
           expect(info.photoLicense).toBe('権利者許可済み（ユーザー申告・2026-12-23）')
-          expect(info.photoGallery.every((p) => p.url.startsWith('/images/sfc-buildings/official-'))).toBe(true)
+          expect(
+            info.photoGallery.every(
+              (p) => p.url.includes('official-') && !p.url.startsWith('/images/'),
+            ),
+          ).toBe(true)
           expect(info.photoGallery.every((p) => p.license === '権利者許可済み（ユーザー申告・2026-12-23）')).toBe(true)
         } else {
           expect(info.photoStatus).toBe('写真あり（オープンライセンス採用）')
@@ -1008,8 +1037,9 @@ describe('Phase 11 building master integration', () => {
 
       if (info.photoMode === 'group_local_image') {
         groupLocalCount += 1
-        expect(info.photoUrl).toBe(entry.photo.url)
-        expect(info.photoUrl).toMatch(/^\/images\/sfc-buildings\/[A-Za-z0-9-]+\.webp$/)
+        expect(info.photoUrl).toBe(sfcPhotoAssetUrl(entry.photo.url!))
+        expect(info.photoUrl).toContain(sfcPhotoStem(entry.photo.url!))
+        expect(info.photoUrl?.startsWith('/images/')).toBe(false)
         expect(info.photoGallery.length).toBeGreaterThan(0)
         expect(info.photoGallery.every((p) => p.scope === 'group')).toBe(true)
         expect(info.photoAlt).toContain('施設群写真')
@@ -1054,7 +1084,7 @@ describe('Phase 11 building master integration', () => {
     expect(nonBuildingCount).toBe(7)
 
     const info008 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B008')!)
-    expect(info008.photoUrl).toBe('/images/sfc-buildings/delta-west-steps.webp')
+    expect(info008.photoUrl).toBe(sfcPhotoAssetUrl('delta-west-steps.webp'))
     expect(info008.photoGallery[0].title).toBe('Δ館（西棟） 外観（ガラスカーテンウォールと大階段）')
     expect(JSON.stringify(info008)).not.toContain('学生ラウンジ')
     expect(info008.fields.map((f) => f.label)).toEqual(['概要', '用途', '所属', '設備'])
@@ -1067,12 +1097,12 @@ describe('Phase 11 building master integration', () => {
     expect(info008.fields.find((f) => f.label === '設備')!.value).toBe('研究室 / 共同研究室')
     expect(info008.fields.every((f) => Object.keys(f).sort().join(',') === 'label,value')).toBe(true)
     const info041 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B041')!)
-    expect(info041.photoUrl).toBe('/images/sfc-buildings/mu-media-center.webp')
+    expect(info041.photoUrl).toBe(sfcPhotoAssetUrl('mu-media-center.webp'))
     const info044 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B044')!)
-    expect(info044.photoUrl).toBe('/images/sfc-buildings/student-lounge-terrace.webp')
+    expect(info044.photoUrl).toBe(sfcPhotoAssetUrl('student-lounge-terrace.webp'))
     expect(info044.photoGallery[0].title).toBe('学生ラウンジ 外観（サブウェイ区画・屋上鴨池テラス）')
     const info057 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B057')!)
-    expect(info057.photoUrl).toBe('/images/sfc-buildings/alpha-main-stairs.webp')
+    expect(info057.photoUrl).toBe(sfcPhotoAssetUrl('alpha-main-stairs.webp'))
     expect(info057.fields.some((f) => f.label === '階数')).toBe(false)
     expect(info057.lines.join('\n')).not.toContain('階数:')
 
@@ -1093,11 +1123,11 @@ describe('Phase 11 building master integration', () => {
     // 既存ローカル写真・施設群写真・公式リンクの維持
     const info048 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B048')!)
     expect(info048.photoMode).toBe('local_image')
-    expect(info048.photoUrl).toBe('/images/sfc-buildings/omega-east.webp')
+    expect(info048.photoUrl).toBe(sfcPhotoAssetUrl('omega-east.webp'))
     expect(info048.photoGallery).toHaveLength(5)
     const info012 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B012')!)
     expect(info012.photoMode).toBe('group_local_image')
-    expect(info012.photoUrl).toBe('/images/sfc-buildings/junior-high-entrance.webp')
+    expect(info012.photoUrl).toBe(sfcPhotoAssetUrl('junior-high-entrance.webp'))
     expect(info012.photoGallery).toHaveLength(2)
     expect(info012.photoGallery.every((p) => p.scope === 'group')).toBe(true)
     const info042 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B042')!)
@@ -1109,7 +1139,7 @@ describe('Phase 11 building master integration', () => {
     for (const bid of ['B066', 'B016']) {
       const info = describeBuildingInfo(data.buildings.find((b) => b.bid === bid)!)
       expect(info.photoMode).toBe('local_image')
-      expect(info.photoUrl).toBe(`/images/sfc-buildings/official-${bid}-1.webp`)
+      expect(info.photoUrl).toBe(sfcPhotoAssetUrl(`official-${bid}-1.webp`))
       expect(info.photoStatus).toBe('写真あり（権利者許可採用）')
       expect(info.officialPhotoLinks.every((l) => l.scope === 'group')).toBe(true)
       expect(info.officialPhotoLinks.some((l) => l.pageUrl.includes('h-village.sfc.keio.ac.jp'))).toBe(false)
@@ -1137,8 +1167,8 @@ describe('Phase 11 building master integration', () => {
       const entry = getBuildingMasterEntry(bid)!
       const info = describeBuildingInfo(building)
       expect(info.photoMode).toBe('local_image')
-      expect(info.photoUrl).toBe(photos[0].path)
-      expect(info.photoUrl).toBe(entry.photo.url)
+      expect(info.photoUrl).toBe(sfcPhotoAssetUrl(photos[0].path))
+      expect(info.photoUrl).toBe(sfcPhotoAssetUrl(entry.photo.url!))
       expect(info.photoStatus).toBe('写真あり（権利者許可採用）')
       expect(info.photoStatus).not.toContain('公式ページで写真を確認可能')
       expect(info.photoStatus).not.toContain('写真あり（外部）')
@@ -1148,18 +1178,19 @@ describe('Phase 11 building master integration', () => {
       expect(info.photoSourceUrl).toBe(photos[0].sourceUrl)
       expect(info.photoAlt).toContain(entry.displayName)
       expect(info.photoGallery).toHaveLength(photos.length)
-      expect(info.photoGallery.map((p) => p.url)).toEqual(photos.map((p) => p.path))
+      expect(info.photoGallery.map((p) => p.url)).toEqual(photos.map((p) => sfcPhotoAssetUrl(p.path)))
       expect(info.photoGallery.map((p) => p.title)).toEqual(photos.map((p) => p.title))
       for (const [index, galleryPhoto] of info.photoGallery.entries()) {
         expect(galleryPhoto).toMatchObject({
-          url: photos[index].path,
+          url: sfcPhotoAssetUrl(photos[index].path),
           title: photos[index].title,
           attribution: photos[index].attribution,
           license: '権利者許可済み（ユーザー申告・2026-12-23）',
           sourceUrl: photos[index].sourceUrl,
           scope: 'individual',
         })
-        expect(galleryPhoto.url).toMatch(/^\/images\/sfc-buildings\/official-B\d{3}-\d+\.webp$/)
+        expect(galleryPhoto.url).toContain(`official-${bid}-`)
+        expect(galleryPhoto.url.startsWith('/images/')).toBe(false)
       }
       // 個別写真はローカル化されたため、公式写真リンクには残らない。
       const remainingIndividualLinks = entry.individualPhotos
@@ -1212,7 +1243,7 @@ describe('Phase 11 building master integration', () => {
     // 代表例: B076 はPDF抽出の1枚をローカル表示、公式リンクなし
     const info076 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B076')!)
     expect(info076.photoMode).toBe('local_image')
-    expect(info076.photoUrl).toBe('/images/sfc-buildings/official-B076-1.webp')
+    expect(info076.photoUrl).toBe(sfcPhotoAssetUrl('official-B076-1.webp'))
     expect(info076.photoStatus).toBe('写真あり（権利者許可採用）')
     expect(info076.photoGallery).toHaveLength(1)
     expect(info076.photoGallery[0].title).toContain('セミナーゲストハウス')

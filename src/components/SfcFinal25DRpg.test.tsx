@@ -48,6 +48,19 @@ const FORBIDDEN_PANEL_TEXT = [
   'www.kohri.co.jp', 'sfcclip.net', 'All rights reserved',
 ]
 
+const SFC_PHOTO_ASSET_URLS = import.meta.glob('../assets/sfc-buildings/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>
+
+function sfcPhotoAssetUrl(pathOrBasename: string): string {
+  const basename = pathOrBasename.split('/').pop()!
+  const entry = Object.entries(SFC_PHOTO_ASSET_URLS).find(([path]) => path.endsWith(`/${basename}`))
+  if (!entry) throw new Error(`test asset not found: ${basename}`)
+  return entry[1]
+}
+
 const FORBIDDEN_PHOTO_META_SELECTOR = '[data-testid="sfc-final25d-panel-photo-meta"]'
 
 function panelFieldLabels(fields: HTMLElement): string[] {
@@ -552,7 +565,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).toHaveAttribute('data-photo-state', 'loading')
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-loading')).toHaveTextContent('画像を読み込み中')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/omega-east.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('omega-east.webp'))
     expect(img).toHaveAttribute('loading', 'lazy')
     expect(img).toHaveAttribute('decoding', 'async')
     expect(img.getAttribute('alt')).toContain('Ω館')
@@ -571,7 +584,7 @@ describe('SfcFinal25DRpg screen', () => {
     fireEvent.click(thumbs[2])
     expect(photo).toHaveAttribute('data-photo-state', 'loading')
     const hallImg = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(hallImg).toHaveAttribute('src', '/images/sfc-buildings/omega-hall.webp')
+    expect(hallImg).toHaveAttribute('src', sfcPhotoAssetUrl('omega-hall.webp'))
     expect(hallImg.getAttribute('alt')).toContain('大講義室')
     fireEvent.load(hallImg)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -586,7 +599,7 @@ describe('SfcFinal25DRpg screen', () => {
     // Phase 13追加のΩ館写真（入口看板・夜景）もサムネイルから切替可能
     fireEvent.click(thumbs[3])
     const entranceImg = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(entranceImg).toHaveAttribute('src', '/images/sfc-buildings/omega-entrance-sign.webp')
+    expect(entranceImg).toHaveAttribute('src', sfcPhotoAssetUrl('omega-entrance-sign.webp'))
     fireEvent.load(entranceImg)
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-caption')).toHaveTextContent('Ω・オメガ表示')
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-caption')).toHaveTextContent('4/5')
@@ -595,7 +608,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(within(photo).queryByTestId('sfc-final25d-panel-photo-meta')).toBeNull()
     fireEvent.click(thumbs[4])
     const nightImg = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(nightImg).toHaveAttribute('src', '/images/sfc-buildings/omega-night.webp')
+    expect(nightImg).toHaveAttribute('src', sfcPhotoAssetUrl('omega-night.webp'))
     fireEvent.load(nightImg)
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-caption')).toHaveTextContent('夜景')
     expect(photo).not.toHaveTextContent('Yusuke D.')
@@ -650,7 +663,7 @@ describe('SfcFinal25DRpg screen', () => {
       '施設群写真（個別建物の写真ではありません）',
     )
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/omicron.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('omicron.webp'))
     expect(img.getAttribute('alt')).toContain('施設群写真')
     fireEvent.load(img)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -706,7 +719,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).toHaveAttribute('data-photo-mode', 'local_image')
     expect(photo).toHaveAttribute('data-image-type', 'verified_building_photo')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/mu-media-center.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('mu-media-center.webp'))
     expect(img.getAttribute('alt')).toContain('Μ館')
     fireEvent.load(img)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -757,7 +770,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).toHaveAttribute('data-photo-mode', 'local_image')
     expect(photo).toHaveAttribute('data-image-type', 'verified_building_photo')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/alpha-main-stairs.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('alpha-main-stairs.webp'))
     expect(img.getAttribute('alt')).toContain('α館（本館）')
     fireEvent.load(img)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -790,7 +803,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).not.toHaveTextContent('公式ページで写真を確認可能')
     expect(photo).not.toHaveTextContent('DFF-M')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/official-B066-1.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('official-B066-1.webp'))
     expect(img.getAttribute('alt')).toContain('Ζ館')
     fireEvent.load(img)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -810,7 +823,7 @@ describe('SfcFinal25DRpg screen', () => {
     fireEvent.click(thumbs[1])
     expect(photo).toHaveAttribute('data-photo-state', 'loading')
     const secondImg = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(secondImg).toHaveAttribute('src', '/images/sfc-buildings/official-B066-2.webp')
+    expect(secondImg).toHaveAttribute('src', sfcPhotoAssetUrl('official-B066-2.webp'))
     fireEvent.load(secondImg)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-caption')).toHaveTextContent('写真2')
@@ -852,7 +865,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).not.toHaveTextContent('公式ページで写真を確認可能')
     expect(photo).not.toHaveTextContent('学生食堂')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/official-B016-1.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('official-B016-1.webp'))
     expect(img.getAttribute('alt')).toContain('Σ館（厚生棟）')
     fireEvent.load(img)
     expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -912,7 +925,7 @@ describe('SfcFinal25DRpg screen', () => {
       expect(photo).not.toHaveTextContent('写真あり（外部）')
       expect(photo).not.toHaveTextContent('出典')
       const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-      expect(img).toHaveAttribute('src', photos[0].path)
+      expect(img).toHaveAttribute('src', sfcPhotoAssetUrl(photos[0].path))
       expect(img.getAttribute('alt')).toContain(entry.displayName)
       fireEvent.load(img)
       expect(photo).toHaveAttribute('data-photo-state', 'loaded')
@@ -939,7 +952,7 @@ describe('SfcFinal25DRpg screen', () => {
           fireEvent.click(thumbs[index])
           expect(photo).toHaveAttribute('data-photo-state', 'loading')
           const switched = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-          expect(switched).toHaveAttribute('src', photos[index].path)
+          expect(switched).toHaveAttribute('src', sfcPhotoAssetUrl(photos[index].path))
           fireEvent.load(switched)
           expect(photo).toHaveAttribute('data-photo-state', 'loaded')
           const switchedCaption = within(photo).getByTestId('sfc-final25d-panel-photo-caption')
@@ -1004,7 +1017,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).toHaveAttribute('data-image-type', 'group_photo')
     expect(photo).toHaveTextContent('施設群写真（個別建物の写真ではありません）')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/junior-high-entrance.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('junior-high-entrance.webp'))
     fireEvent.load(img)
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-caption')).toHaveTextContent(
       '中等部・高等部 エントランス（施設群写真）',
@@ -1046,7 +1059,7 @@ describe('SfcFinal25DRpg screen', () => {
     )
     expect(within(photo).getByTestId('sfc-final25d-panel-photo-img')).toHaveAttribute(
       'src',
-      '/images/sfc-buildings/junior-high-entrance.webp',
+      sfcPhotoAssetUrl('junior-high-entrance.webp'),
     )
     expect(within(photo).queryByText('公式写真ページ（リンクのみ・1件）')).toBeNull()
     expect(within(photo).queryByTestId('sfc-final25d-panel-photo-official-links')).toBeNull()
@@ -1129,7 +1142,7 @@ describe('SfcFinal25DRpg screen', () => {
       '施設群写真（個別建物の写真ではありません）',
     )
     const realImg = within(realBlock).getByTestId('sfc-final25d-panel-photo-img')
-    expect(realImg).toHaveAttribute('src', '/images/sfc-buildings/junior-high-entrance.webp')
+    expect(realImg).toHaveAttribute('src', sfcPhotoAssetUrl('junior-high-entrance.webp'))
     fireEvent.load(realImg)
     expect(realBlock).toHaveAttribute('data-photo-state', 'loaded')
     expect(within(realBlock).getAllByRole('button')).toHaveLength(2)
@@ -1155,7 +1168,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photo).toHaveAttribute('data-photo-mode', 'local_image')
     expect(photo).toHaveAttribute('data-image-type', 'verified_building_photo')
     const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/delta-west-steps.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('delta-west-steps.webp'))
     expect(img.getAttribute('alt')).toContain('Δ館（西棟）')
     expect(img.getAttribute('alt')).not.toContain('学生ラウンジ')
     fireEvent.load(img)
@@ -1189,7 +1202,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(realBlock).toHaveAttribute('data-photo-mode', 'local_image')
     expect(realBlock).toHaveAttribute('data-photo-state', 'loading')
     const img = within(realBlock).getByTestId('sfc-final25d-panel-photo-img')
-    expect(img).toHaveAttribute('src', '/images/sfc-buildings/student-lounge-terrace.webp')
+    expect(img).toHaveAttribute('src', sfcPhotoAssetUrl('student-lounge-terrace.webp'))
     expect(img.getAttribute('alt')).toContain('学生ラウンジ')
     fireEvent.load(img)
     expect(realBlock).toHaveAttribute('data-photo-state', 'loaded')
@@ -1532,8 +1545,11 @@ describe('SfcFinal25DRpg screen', () => {
       }
       expect(info.lines.join('\n')).not.toContain('出典')
       if (info.photoMode === 'local_image' || info.photoMode === 'group_local_image') {
-        expect(info.photoUrl).toBe(entry!.photo.url)
-        expect(info.photoUrl).toMatch(/^\/images\/sfc-buildings\//)
+        expect(info.photoUrl).toBe(sfcPhotoAssetUrl(entry!.photo.url!))
+        expect(info.photoUrl).toContain(
+          (entry!.photo.url!.split('/').pop() ?? '').replace(/\.webp(?:\?.*)?$/, ''),
+        )
+        expect(info.photoUrl?.startsWith('/images/')).toBe(false)
         expect(info.photoGallery.length).toBeGreaterThan(0)
       } else {
         expect(info.photoUrl).toBeNull()
@@ -1611,7 +1627,10 @@ describe('SfcFinal25DRpg screen', () => {
       for (const token of LEGACY_TEXT_TOKENS) {
         expect(serialized).not.toContain(token)
       }
-      expect(info.photoUrl === null || /^\/images\/sfc-buildings\/[A-Za-z0-9-]+\.webp$/.test(info.photoUrl)).toBe(true)
+      expect(
+        info.photoUrl === null ||
+          (!info.photoUrl.startsWith('/images/') && info.photoUrl.includes('.webp')),
+      ).toBe(true)
     }
   })
 

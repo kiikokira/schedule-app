@@ -23,6 +23,21 @@ export {
   CONFIRMED_FACILITY_NAMES,
 } from './sfcBuildingMaster'
 
+/** Viteアセットとして解決した建物写真URL（basename→URL）。ページのURLパスに依存せず確実に解決する。 */
+const SFC_BUILDING_PHOTO_ASSETS: Readonly<Record<string, string>> = (() => {
+  const raw = import.meta.glob('../assets/sfc-buildings/*.webp', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>
+  const map: Record<string, string> = {}
+  for (const [path, url] of Object.entries(raw)) {
+    const basename = path.split('/').pop()
+    if (basename) map[basename] = url
+  }
+  return map
+})()
+
 export type Final25DGroundShape = { d: string; fill: string }
 export type Final25DBackground = { rect: [number, number, number, number]; fill: string }
 
@@ -559,13 +574,20 @@ function isConfirmedPhotoRecord(record: BuildingPhotoRecord): boolean {
 /**
  * マスターJSONの写真URLは `/images/...` 絶対パスであり、そのままでは
  * サブパス配信（GitHub Pages の `<repo>/`、vite base `./`）で404になる。
- * 先頭スラッシュを取り、配信ベース（import.meta.env.BASE_URL）を前置して
- * ベース相対化する（`./` → `./images/...`、テスト環境の `/` → `/images/...`）。
+ * 建物写真（`/images/sfc-buildings/<name>`）は Vite アセット解決した
+ * モジュール相対URLを basename で引き、ページのURLパスに依存しない。
+ * マップに無い場合のみ従来どおり配信ベース（import.meta.env.BASE_URL）相対化
+ * （`./` → `./images/...`、テスト環境の `/` → `/images/...`）へフォールバックする。
  * 外部URL（https:・//始まり）は変更しない。
  */
 function resolveBaseRelativePhotoUrl(url: string | null | undefined): string | null {
   if (!url) return null
   if (!url.startsWith('/') || url.startsWith('//')) return url
+  if (url.startsWith('/images/sfc-buildings/')) {
+    const basename = url.split('/').pop()
+    const mapped = basename ? SFC_BUILDING_PHOTO_ASSETS[basename] : undefined
+    if (mapped) return mapped
+  }
   const base = import.meta.env.BASE_URL || '/'
   const normalizedBase = base.endsWith('/') ? base : `${base}/`
   return `${normalizedBase}${url.slice(1)}`
