@@ -1120,15 +1120,20 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
   }
 
   const selectAt = (p: Point): void => {
-    // 描画済みラベルボックス内のタップはラベルを優先。ボックス外は屋根ピッキングへ委譲。
+    // 屋根（建物形状）をラベルより優先する: ラベルが隣の建物の屋根に重なっても
+    // タップした建物自体を選ぶ。屋根に当たらなければ描画済みラベルへフォールバック。
+    const mapPt = canvasToMap(cam, viewport, p)
+    const hit = picker.pickAtScreen(mapPt.x, mapPt.y)
+    if (hit) {
+      options.onSelect(hit.bid)
+      return
+    }
     const labelHit = findPlacedLabelAt(lastPlacedLabels, p)
     if (labelHit?.label.buildingId) {
       options.onSelect(labelHit.label.buildingId)
       return
     }
-    const mapPt = canvasToMap(cam, viewport, p)
-    const hit = picker.pickAtScreen(mapPt.x, mapPt.y)
-    options.onSelect(hit ? hit.bid : null)
+    options.onSelect(null)
   }
 
   const handleTap = (p: Point, pointerType: string): void => {

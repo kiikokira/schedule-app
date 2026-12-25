@@ -371,6 +371,43 @@ function fillTexts(ops: readonly ViewTextOp[]): ViewTextOp[] {
   return ops.filter((o) => o.type === 'fillText')
 }
 
+// 指定した画面点を受け取るラベル（buildingId付き）を合成する。密度によらず同じラベルを返す。
+function syntheticLabelsAt(
+  buildingId: string,
+  mapPt: { x: number; y: number },
+): { detail: Final25DLabel[]; overview: Final25DLabel[] } {
+  const base = buildPhase10Labels().detail.find(
+    (l) => l.buildingId && l.buildingId !== buildingId,
+  )!
+  const label: Final25DLabel = { ...base, buildingId, x: mapPt.x, y: mapPt.y }
+  return { detail: [label], overview: [label] }
+}
+
+// 画面中央に最も近い、predicate を満たす屋根ピッキング点を探す（無ければ null）。
+function findRoofScreenPoint(
+  cam: Final25DCamera,
+  viewport: Final25DViewport,
+  picker: ReturnType<typeof createFinal25DPicker>,
+  predicate: (roofBid: string | null) => boolean,
+): { x: number; y: number; roofBid: string | null } | null {
+  let best: { x: number; y: number; roofBid: string | null } | null = null
+  let bestDist = Number.POSITIVE_INFINITY
+  for (let sy = 4; sy < viewport.height; sy += 4) {
+    for (let sx = 4; sx < viewport.width; sx += 4) {
+      const mapPt = canvasToMap(cam, viewport, { x: sx, y: sy })
+      const roof = picker.pickAtScreen(mapPt.x, mapPt.y)
+      const roofBid = roof ? roof.bid : null
+      if (!predicate(roofBid)) continue
+      const dist = Math.hypot(sx - viewport.width / 2, sy - viewport.height / 2)
+      if (dist < bestDist) {
+        bestDist = dist
+        best = { x: sx, y: sy, roofBid }
+      }
+    }
+  }
+  return best
+}
+
 beforeEach(() => {
   rafQueue = []
   rafIdCounter = 1
@@ -595,7 +632,7 @@ describe('Phase 9 Final25DViewController focusBuilding', () => {
 })
 
 describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
-  it('selects a label building before roof picking, and delegates outside label boxes to roof picking', () => {
+  it('selects the roof building before a label overlapping it, and delegates outside label boxes to roof picking', () => {
     const h = setupController()
     h.controller.focusBuilding('B001')
     flushRaf()
@@ -627,10 +664,10 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
         if (!boxHit) continue
         const mapPt = canvasToMap(cam, VIEWPORT, point)
         const roof = picker.pickAtScreen(mapPt.x, mapPt.y)
-        if ((roof?.bid ?? null) !== (item.label.buildingId ?? null)) {
+        if (roof && roof.bid !== (item.label.buildingId ?? null)) {
           labelPoint = point
           labelBid = item.label.buildingId ?? null
-          roofBidAtLabel = roof?.bid ?? null
+          roofBidAtLabel = roof.bid
           break
         }
       }
@@ -638,12 +675,13 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
     }
     expect(labelPoint).not.toBeNull()
     expect(labelBid).toBeTruthy()
+    expect(roofBidAtLabel).toBeTruthy()
     expect(roofBidAtLabel).not.toBe(labelBid)
 
     h.onSelect.mockClear()
     tapAt(h.canvas, labelPoint!.x, labelPoint!.y)
     expect(h.onSelect).toHaveBeenCalledTimes(1)
-    expect(h.onSelect).toHaveBeenLastCalledWith(labelBid)
+    expect(h.onSelect).toHaveBeenLastCalledWith(roofBidAtLabel)
 
     // ラベルボックス外で屋根に当たる画面点を探し、屋根ピッキングへ委譲されることを確認
     let roofPoint: { x: number; y: number } | null = null
@@ -829,6 +867,93 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
     tapAt(h.canvas, selectedPoint.x, selectedPoint.y)
     expect(h.onSelect).toHaveBeenCalledTimes(1)
     expect(h.onSelect).toHaveBeenLastCalledWith(selectedOnlyId)
+  })
+
+  it('selects the roof building when a synthetic label for another building overlaps its roof', () => {
+    const labelBid = 'B001'
+    const h = setupController()
+    const cam = h.controller.getCamera()!
+    const geometry = buildFinal25DGeometry(h.data)
+    const picker = createFinal25DPicker(h.data.meta.projection.params, geometry)
+    const found = findRoofScreenPoint(cam, VIEWPORT, picker, (roofBid) => roofBid !== null && roofBid !== labelBid)
+    expect(found).not.toBeNull()
+    expect(found!.roofBid).toBeTruthy()
+    expect(found!.roofBid).not.toBe(labelBid)
+
+    const synth = syntheticLabelsAt(labelBid, canvasToMap(cam, VIEWPORT, found!))
+    h.controller.setLabels(synth)
+    flushRaf()
+    const placed = offlinePlacedLabels(synth, cam)
+    expect(placed).toHaveLength(1)
+    expect(placed[0].label.buildingId).toBe(labelBid)
+    const point = {
+      x: (placed[0].box.left + placed[0].box.right) / 2,
+      y: (placed[0].box.top + placed[0].box.bottom) / 2,
+    }
+    // タップ点が建物Bの屋根上であり、合成ラベルAの箱内であることを再確認する
+    const mapPt = canvasToMap(cam, VIEWPORT, point)
+    expect(picker.pickAtScreen(mapPt.x, mapPt.y)?.bid).toBe(found!.roofBid)
+
+    h.onSelect.mockClear()
+    tapAt(h.canvas, point.x, point.y)
+    expect(h.onSelect).toHaveBeenCalledTimes(1)
+    expect(h.onSelect).toHaveBeenLastCalledWith(found!.roofBid)
+  })
+
+  it('falls back to a label in empty space with no roof under the tap point', () => {
+    const labelBid = 'B001'
+    const h = setupController()
+    const cam = h.controller.getCamera()!
+    const geometry = buildFinal25DGeometry(h.data)
+    const picker = createFinal25DPicker(h.data.meta.projection.params, geometry)
+    const found = findRoofScreenPoint(cam, VIEWPORT, picker, (roofBid) => roofBid === null)
+    expect(found).not.toBeNull()
+    expect(found!.roofBid).toBeNull()
+
+    const synth = syntheticLabelsAt(labelBid, canvasToMap(cam, VIEWPORT, found!))
+    h.controller.setLabels(synth)
+    flushRaf()
+    const placed = offlinePlacedLabels(synth, cam)
+    expect(placed).toHaveLength(1)
+    const point = {
+      x: (placed[0].box.left + placed[0].box.right) / 2,
+      y: (placed[0].box.top + placed[0].box.bottom) / 2,
+    }
+    const mapPt = canvasToMap(cam, VIEWPORT, point)
+    expect(picker.pickAtScreen(mapPt.x, mapPt.y)).toBeNull()
+
+    h.onSelect.mockClear()
+    tapAt(h.canvas, point.x, point.y)
+    expect(h.onSelect).toHaveBeenCalledTimes(1)
+    expect(h.onSelect).toHaveBeenLastCalledWith(labelBid)
+  })
+
+  it('deselects on empty ground with neither roof nor label under the tap point', () => {
+    const h = setupController()
+    const cam = h.controller.getCamera()!
+    const geometry = buildFinal25DGeometry(h.data)
+    const picker = createFinal25DPicker(h.data.meta.projection.params, geometry)
+    const placed = offlinePlacedLabels(h.labels, cam)
+    // ラベル箱の外にある屋根なし点を探す
+    let emptyPoint: { x: number; y: number } | null = null
+    outer: for (let sy = 4; sy < VIEWPORT.height; sy += 4) {
+      for (let sx = 4; sx < VIEWPORT.width; sx += 4) {
+        const insideLabel = placed.some(
+          (item) => sx >= item.box.left && sx <= item.box.right && sy >= item.box.top && sy <= item.box.bottom,
+        )
+        if (insideLabel) continue
+        const mapPt = canvasToMap(cam, VIEWPORT, { x: sx, y: sy })
+        if (picker.pickAtScreen(mapPt.x, mapPt.y)) continue
+        emptyPoint = { x: sx, y: sy }
+        break outer
+      }
+    }
+    expect(emptyPoint).not.toBeNull()
+
+    h.onSelect.mockClear()
+    tapAt(h.canvas, emptyPoint!.x, emptyPoint!.y)
+    expect(h.onSelect).toHaveBeenCalledTimes(1)
+    expect(h.onSelect).toHaveBeenLastCalledWith(null)
   })
 
   it('delegates an area label (no buildingId) to roof picking instead of selecting it as a building', () => {
