@@ -1720,57 +1720,56 @@ describe('SfcFinal25DRpg screen', () => {
     }
   })
 
-  it('shows provisional player HUD at spawn with 屋外/操作可能 and keeps spawn state across layer toggles', async () => {
+  it('spawns the player provisionally outdoors while rendering no HUD and keeps spawn after list open/close', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-hud')
-    const hud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(hud).toHaveAttribute('data-label-obstacle', 'true')
-    expect(hud).toHaveAttribute('data-spawn-status', 'provisional')
-    expect(hud).toHaveAttribute('data-player-mode', 'outdoor')
-    expect(hud).toHaveAttribute('data-player-moving', 'false')
-    expect(hud.style.pointerEvents).toBe('none')
-    expect(screen.getByTestId('sfc-final25d-player-mode')).toHaveTextContent('屋外')
-    const spawn = screen.getByTestId('sfc-final25d-player-spawn')
-    expect(spawn).toHaveTextContent('スポーン: 仮設定')
-    expect(spawn).toHaveTextContent('南門')
-    expect(spawn.textContent ?? '').not.toContain('確認済み')
-    expect(spawn.textContent ?? '').not.toContain('名称確認中')
+    await screen.findByTestId('sfc-final25d-compass')
+    for (const id of [
+      'sfc-final25d-player-hud',
+      'sfc-final25d-player-mode',
+      'sfc-final25d-player-controls',
+      'sfc-final25d-player-spawn',
+      'sfc-final25d-player-position',
+      'sfc-final25d-player-center',
+      'sfc-dpad',
+    ]) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    await waitFor(() => expect(area).toHaveAttribute('data-controls-ready', 'true'), {
+      timeout: 2000,
+    })
+    expect(area).toHaveAttribute('data-player-mode', 'outdoor')
+    const spawned = latestPlayer()
+    expect(spawned.mode).toBe('outdoor')
+    expect(spawned.spawnStatus).toBe('provisional')
+    expect(spawned.spawnLabel).toContain('南門')
+    expect(spawned.spawnLabel).not.toContain('名称確認中')
     const canvas = screen.getByTestId('sfc-final25d-canvas')
     expect(canvas.getAttribute('aria-label')).toContain('WASD')
-    expect(canvas.getAttribute('aria-label')).toContain('十字ボタン')
+    expect(canvas.getAttribute('aria-label')).not.toContain('十字ボタン')
+    expect(canvas.getAttribute('aria-label')).not.toContain('HUD')
 
-    const area = screen.getByTestId('sfc-final25d-map-area')
-    await waitFor(
-      () => {
-        expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能')
-        expect(area).toHaveAttribute('data-controls-ready', 'true')
-      },
-      { timeout: 2000 },
-    )
-    expect(area).toHaveAttribute('data-player-mode', 'outdoor')
-    const initialPos = readPlayerPosition().text
-    const initialSpawn = spawn.textContent
     const createCount = controllerCreateOptions.length
-    for (const id of ['sfc-final25d-equipment-toggle', 'sfc-final25d-candidate-label-toggle']) {
-      fireEvent.click(screen.getByTestId(id))
-      fireEvent.click(screen.getByTestId(id))
-    }
+    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
+    expect(screen.getByTestId('sfc-final25d-building-list')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
     expect(controllerCreateOptions.length).toBe(createCount)
-    expect(readPlayerPosition().text).toBe(initialPos)
-    expect(screen.getByTestId('sfc-final25d-player-spawn').textContent).toBe(initialSpawn)
+    expect(latestPlayer().spawnStatus).toBe('provisional')
+    expect(latestPlayer().mode).toBe('outdoor')
   })
 
-  it('renders a single provisional HUD under StrictMode without duplicate spawn', async () => {
+  it('renders a single screen under StrictMode without duplicate HUD or spawn', async () => {
     mockMapRects()
     render(
       <StrictMode>
         <SfcFinal25DRpg />
       </StrictMode>,
     )
-    await screen.findByTestId('sfc-final25d-player-hud')
-    expect(screen.getAllByTestId('sfc-final25d-player-hud')).toHaveLength(1)
-    expect(screen.getByTestId('sfc-final25d-player-spawn')).toHaveTextContent('仮設定')
+    await screen.findByTestId('sfc-final25d-compass')
+    expect(screen.getAllByTestId('sfc-final25d-screen')).toHaveLength(1)
+    expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
+    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
     const pos = readPlayerPosition()
     expect(Number.isFinite(pos.x)).toBe(true)
     expect(Number.isFinite(pos.y)).toBe(true)
@@ -1784,7 +1783,11 @@ describe('SfcFinal25DRpg screen', () => {
       expect(Math.round(last.player?.initial?.y ?? NaN)).toBe(pos.y)
     }
     await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
+      () =>
+        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
+          'data-controls-ready',
+          'true',
+        ),
       { timeout: 2000 },
     )
   })
@@ -1792,9 +1795,13 @@ describe('SfcFinal25DRpg screen', () => {
   it('moves the player with keyboard arrow keys and clears moving state on keyup', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-hud')
+    await screen.findByTestId('sfc-final25d-compass')
     await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
+      () =>
+        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
+          'data-controls-ready',
+          'true',
+        ),
       { timeout: 2000 },
     )
     const start = readPlayerPosition()
@@ -1811,10 +1818,7 @@ describe('SfcFinal25DRpg screen', () => {
       await waitFor(
         () => {
           expect(readPlayerPosition().x).toBeGreaterThan(start.x)
-          expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute(
-            'data-player-moving',
-            'true',
-          )
+          expect(latestPlayer().moving).toBe(true)
         },
         { timeout: 2000 },
       )
@@ -1825,10 +1829,7 @@ describe('SfcFinal25DRpg screen', () => {
         )
       })
     }
-    await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-player-moving', 'false'),
-      { timeout: 2000 },
-    )
+    await waitFor(() => expect(latestPlayer().moving).toBe(false), { timeout: 2000 })
     const end = readPlayerPosition()
     expect(end.x).toBeGreaterThan(start.x)
     expect(Number.isFinite(end.y)).toBe(true)
@@ -1837,9 +1838,13 @@ describe('SfcFinal25DRpg screen', () => {
   it('pauses the controller while list or panel is open and resumes movement after close', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-hud')
+    await screen.findByTestId('sfc-final25d-compass')
     await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
+      () =>
+        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
+          'data-controls-ready',
+          'true',
+        ),
       { timeout: 2000 },
     )
     controllerSetPausedCalls.length = 0
@@ -1848,7 +1853,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(controllerSetPausedCalls.at(-1)).toBe(true)
     fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
     await waitFor(() => expect(controllerSetPausedCalls.at(-1)).toBe(false))
-    await screen.findByTestId('sfc-final25d-player-hud')
+    expect(screen.getByTestId('sfc-final25d-compass')).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
     expect(controllerSetPausedCalls.at(-1)).toBe(true)
@@ -1857,7 +1862,6 @@ describe('SfcFinal25DRpg screen', () => {
     expect(controllerSetPausedCalls.at(-1)).toBe(true)
     fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
     await waitFor(() => expect(controllerSetPausedCalls.at(-1)).toBe(false))
-    await screen.findByTestId('sfc-final25d-player-hud')
 
     const start = readPlayerPosition()
     act(() => {
@@ -1869,10 +1873,7 @@ describe('SfcFinal25DRpg screen', () => {
       await waitFor(
         () => {
           expect(readPlayerPosition().x).toBeGreaterThan(start.x)
-          expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute(
-            'data-player-moving',
-            'true',
-          )
+          expect(latestPlayer().moving).toBe(true)
         },
         { timeout: 2000 },
       )
@@ -1883,10 +1884,7 @@ describe('SfcFinal25DRpg screen', () => {
         )
       })
     }
-    await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-player-moving', 'false'),
-      { timeout: 2000 },
-    )
+    await waitFor(() => expect(latestPlayer().moving).toBe(false), { timeout: 2000 })
   })
 
   it('handles viewport resize events without losing controls or the list', async () => {
@@ -1920,61 +1918,36 @@ describe('SfcFinal25DRpg screen', () => {
     }
   })
 
-  it('Phase 18: shows entrance candidate and indoor HUD with Enter/E and action button transitions, hiding Dpad indoors', async () => {
+  it('Phase 18: entrance candidate transitions via Enter/E with no HUD, Dpad or action buttons', async () => {
     const fixture = makeComponentEntranceFixture()
     injectedPlayerState.current = fixture.state
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
     mockMapRects()
     render(<SfcFinal25DRpg />)
 
-    await screen.findByTestId('sfc-final25d-player-hud')
-    const dpad = await screen.findByTestId('sfc-dpad')
-    expect(dpad).toBeInTheDocument()
-    const hud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(hud).toHaveAttribute('data-interaction', 'entrance')
-    expect(hud).toHaveAttribute('data-player-mode', 'outdoor')
-    expect(screen.getByTestId('sfc-final25d-player-mode')).toHaveTextContent('屋外')
-    const building = screen.getByTestId('sfc-final25d-player-building')
-    expect(building).toHaveTextContent('入口候補')
-    expect(building).toHaveTextContent(fixture.buildingName)
-    expect(building).toHaveTextContent('未確認')
-    expect(building.textContent ?? '').not.toContain('確認済み')
-    expect(building.textContent ?? '').not.toContain('公式2023図')
-    expect(screen.queryByTestId('sfc-final25d-player-spawn')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-player-center')).toBeNull()
-    expect(hud).toHaveTextContent('左下の十字ボタンで移動')
-
-    const action = screen.getByTestId('sfc-final25d-player-action')
-    expect(action).toHaveTextContent('入館')
-    expect(action).toHaveAttribute('aria-label', '入口候補から館内へ入る')
-    expect(Number.parseFloat(window.getComputedStyle(action).minWidth)).toBeGreaterThanOrEqual(44)
-    expect(Number.parseFloat(window.getComputedStyle(action).minHeight)).toBeGreaterThanOrEqual(44)
-    await waitFor(() => expect(action).not.toBeDisabled(), { timeout: 2000 })
+    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'), { timeout: 2000 })
+    for (const id of [
+      'sfc-final25d-player-hud',
+      'sfc-final25d-player-action',
+      'sfc-final25d-player-center',
+      'sfc-dpad',
+    ]) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
+    const entranceInfo = controllerInteractionChanges.at(-1) as unknown as Record<string, unknown>
+    expect(String(entranceInfo.buildingName ?? '')).toContain(fixture.buildingName)
+    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
 
     const startPos = readPlayerPosition()
-    fireEvent.click(action)
-    await waitFor(() =>
-      expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-interaction', 'indoor'),
-    )
-    const indoorHud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(indoorHud).toHaveAttribute('data-player-mode', 'indoor')
-    expect(screen.getByTestId('sfc-final25d-player-mode')).toHaveTextContent('館内')
-    const indoorBuilding = screen.getByTestId('sfc-final25d-player-building')
-    expect(indoorBuilding).toHaveTextContent('館内')
-    expect(indoorBuilding).toHaveTextContent(fixture.buildingName)
-    expect(indoorBuilding).toHaveTextContent('未確認')
-    expect(indoorBuilding.textContent ?? '').not.toContain('確認済み')
-    expect(screen.queryByTestId('sfc-final25d-player-spawn')).toBeNull()
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      )
+    })
+    await waitFor(() => expect(latestInteractionKind()).toBe('indoor'))
+    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'indoor')
     expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-player-center')).toBeNull()
-    expect(indoorHud.textContent ?? '').not.toContain('十字ボタンで移動')
-    expect(indoorHud.textContent ?? '').not.toContain('WASD / 矢印キーで移動')
-
-    const exitAction = screen.getByTestId('sfc-final25d-player-action')
-    expect(exitAction).toHaveTextContent('退出')
-    expect(exitAction).toHaveAttribute('aria-label', '館外へ出る')
-    expect(Number.parseFloat(window.getComputedStyle(exitAction).minWidth)).toBeGreaterThanOrEqual(44)
-    expect(Number.parseFloat(window.getComputedStyle(exitAction).minHeight)).toBeGreaterThanOrEqual(44)
+    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
 
     const indoorPos = readPlayerPosition()
     act(() => {
@@ -1985,26 +1958,20 @@ describe('SfcFinal25DRpg screen', () => {
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(readPlayerPosition().x).toBe(indoorPos.x)
     expect(readPlayerPosition().y).toBe(indoorPos.y)
-    expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-player-moving', 'false')
+    expect(latestPlayer().moving).toBe(false)
     act(() => {
       window.dispatchEvent(
         new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true, cancelable: true }),
       )
     })
 
-    fireEvent.click(exitAction)
-    await waitFor(() =>
-      expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-player-mode', 'outdoor'),
-    )
-    const outdoorHud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(outdoorHud).toHaveAttribute('data-interaction', 'entrance')
-    expect(screen.getByTestId('sfc-final25d-player-mode')).toHaveTextContent('屋外')
-    expect(screen.getByTestId('sfc-final25d-player-building')).toHaveTextContent('入口候補')
-    expect(screen.getByTestId('sfc-final25d-player-building')).toHaveTextContent(fixture.buildingName)
-    expect(screen.getByTestId('sfc-final25d-player-building')).toHaveTextContent('未確認')
-    expect(screen.getByTestId('sfc-final25d-player-action')).toHaveTextContent('入館')
-    expect(screen.queryByTestId('sfc-final25d-player-center')).toBeNull()
-    expect(await screen.findByTestId('sfc-dpad')).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }),
+      )
+    })
+    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'))
+    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
     expect(readPlayerPosition().x).toBe(startPos.x)
     expect(readPlayerPosition().y).toBe(startPos.y)
 
@@ -2037,22 +2004,15 @@ describe('SfcFinal25DRpg screen', () => {
         )
       })
     }
-    await waitFor(
-      () =>
-        expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute(
-          'data-player-moving',
-          'false',
-        ),
-      { timeout: 2000 },
-    )
+    await waitFor(() => expect(latestPlayer().moving).toBe(false), { timeout: 2000 })
 
-    // Existing list/panel pause + HUD/Dpad hiding wiring remains intact.
+    // 一覧を開いても削除済みUIは現れない
     fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
     expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
     expect(screen.queryByTestId('sfc-dpad')).toBeNull()
     fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
-    expect(await screen.findByTestId('sfc-final25d-player-hud')).toBeInTheDocument()
-    expect(await screen.findByTestId('sfc-dpad')).toBeInTheDocument()
+    expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
+    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
   })
 
   it('Phase 18: keyboard Enter and E enter and exit the nearby candidate building', async () => {
@@ -2060,11 +2020,21 @@ describe('SfcFinal25DRpg screen', () => {
     injectedPlayerState.current = fixture.state
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-building')
+    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'), { timeout: 2000 })
     await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
+      () =>
+        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
+          'data-controls-ready',
+          'true',
+        ),
       { timeout: 2000 },
     )
+    expect(
+      String(
+        (controllerInteractionChanges.at(-1) as unknown as Record<string, unknown>)?.buildingName ??
+          '',
+      ),
+    ).toContain(fixture.buildingName)
 
     const enter = new KeyboardEvent('keydown', {
       key: 'Enter',
@@ -2075,11 +2045,9 @@ describe('SfcFinal25DRpg screen', () => {
       window.dispatchEvent(enter)
     })
     expect(enter.defaultPrevented).toBe(true)
-    await waitFor(() =>
-      expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-interaction', 'indoor'),
-    )
-    expect(screen.getByTestId('sfc-final25d-player-building')).toHaveTextContent(fixture.buildingName)
-    expect(screen.getByTestId('sfc-final25d-player-action')).toHaveTextContent('退出')
+    await waitFor(() => expect(latestInteractionKind()).toBe('indoor'))
+    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'indoor')
+    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
 
     const exit = new KeyboardEvent('keydown', {
       key: 'e',
@@ -2090,22 +2058,25 @@ describe('SfcFinal25DRpg screen', () => {
       window.dispatchEvent(exit)
     })
     expect(exit.defaultPrevented).toBe(true)
-    await waitFor(() =>
-      expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-player-mode', 'outdoor'),
-    )
-    expect(screen.getByTestId('sfc-final25d-player-building')).toHaveTextContent('入口候補')
-    expect(screen.getByTestId('sfc-final25d-player-action')).toHaveTextContent('入館')
+    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'))
+    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
+    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
   })
 
-  it('Phase 18: keeps spawn HUD/center when no entrance is nearby and never exposes unverified building actions', async () => {
+  it('Phase 18: keeps spawn with no interaction when no entrance is nearby and never exposes unverified building actions', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    const hud = await screen.findByTestId('sfc-final25d-player-hud')
-    expect(hud).toHaveAttribute('data-interaction', 'none')
-    expect(screen.getByTestId('sfc-final25d-player-spawn')).toBeInTheDocument()
-    expect(screen.getByTestId('sfc-final25d-player-center')).toHaveTextContent('中心へ')
-    expect(screen.queryByTestId('sfc-final25d-player-building')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
+    await screen.findByTestId('sfc-final25d-compass')
+    await waitFor(() => expect(latestInteractionKind()).toBe('none'), { timeout: 2000 })
+    for (const id of [
+      'sfc-final25d-player-hud',
+      'sfc-final25d-player-spawn',
+      'sfc-final25d-player-center',
+      'sfc-final25d-player-building',
+      'sfc-final25d-player-action',
+    ]) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
 
     const nonEnterable = FINAL25D_ENTRANCES.buildings.filter((building) => !building.canEnter)
     expect(nonEnterable).toHaveLength(29)
@@ -2121,32 +2092,30 @@ describe('SfcFinal25DRpg screen', () => {
     expect(FINAL25D_ENTRANCES.buildings.filter((building) => building.canEnter)).toHaveLength(51)
   })
 
-  it('Phase 18: compact landscape shows the candidate building action at 44px without breaking HUD layout', async () => {
+  it('Phase 18: compact landscape still shows no HUD, Dpad or action buttons at an entrance candidate', async () => {
     const fixture = makeComponentEntranceFixture()
     injectedPlayerState.current = fixture.state
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-building')
-    const hud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(hud).toHaveAttribute('data-compact', 'true')
-    expect(hud).toHaveAttribute('data-interaction', 'entrance')
-    expect(hud.style.flexDirection).toBe('row')
-    expect(hud.style.maxWidth).toBe('min(210px, max(0px, calc(100% - 204px)))')
-    expect(screen.queryByTestId('sfc-final25d-player-spawn')).toBeNull()
-    const building = screen.getByTestId('sfc-final25d-player-building')
-    expect(building).toHaveTextContent(fixture.buildingName)
-    expect(building).toHaveTextContent('入口候補')
-    expect(building).toHaveTextContent('未確認')
-    const action = screen.getByTestId('sfc-final25d-player-action')
-    expect(action).toHaveTextContent('入館')
-    expect(Number.parseFloat(window.getComputedStyle(action).minWidth)).toBeGreaterThanOrEqual(44)
-    expect(Number.parseFloat(window.getComputedStyle(action).minHeight)).toBeGreaterThanOrEqual(44)
-    expect(action.style.padding).toBe('6px')
-    expect(action.style.marginTop).toBe('0px')
-    expect(action.style.flexShrink).toBe('0')
-    expect(screen.getByTestId('sfc-dpad')).toBeInTheDocument()
+    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'), { timeout: 2000 })
+    for (const id of [
+      'sfc-final25d-player-hud',
+      'sfc-final25d-player-action',
+      'sfc-final25d-player-center',
+      'sfc-dpad',
+      'sfc-final25d-controls',
+      'sfc-final25d-navigation-status',
+    ]) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
+    expect(
+      String(
+        (controllerInteractionChanges.at(-1) as unknown as Record<string, unknown>)?.buildingName ??
+          '',
+      ),
+    ).toContain(fixture.buildingName)
   })
 
   it('returns to the old map via ?sfcmap=tiled with the 戻る button', async () => {
