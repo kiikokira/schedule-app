@@ -13,27 +13,18 @@ import {
 } from '../lib/sfcFinal25DData'
 import type { Final25DRect } from '../lib/sfcFinal25DArt'
 import { searchBuildings } from '../lib/sfcBuildingSearch'
-import { NAVIGATION_ROUTING_ENABLED } from '../lib/sfcNavigationSafety'
 import { northScreenAngleRad } from '../lib/sfcFinal25DProjection'
 import { buildFinal25DGeometry } from '../lib/sfcFinal25DPicking'
 import {
   createFinal25DViewController,
   type Final25DViewController,
 } from '../lib/sfcFinal25DView'
-import type { Final25DPlayerState, Final25DSpawnStatus } from '../lib/sfcFinal25DPlayer'
-import type { Final25DInteractionInfo } from '../lib/sfcFinal25DFacilities'
+import type { Final25DPlayerState } from '../lib/sfcFinal25DPlayer'
 import type { PadState } from '../lib/sfcCampusMovement'
 import { loadSharedPlayerState, saveSharedPlayerState } from '../lib/sfcFinal25DModeBridge'
-import SfcDpad from './SfcDpad'
 import SfcFinal25DIndoorMap from './SfcFinal25DIndoorMap'
 import { getFinal25DIndoorMap } from '../lib/sfcFinal25DIndoorMaps'
 import { isSfcMobileOnly25D, useSfcMobileOnly25D } from '../lib/sfcMobileMapPolicy'
-
-const SPAWN_STATUS_TEXT: Record<Final25DSpawnStatus, string> = {
-  confirmed: '確認済み',
-  provisional: '仮設定',
-  unconfirmed: '未確認',
-}
 
 const NAVY = '#1e2a5a'
 const GOLD = '#eab308'
@@ -79,18 +70,6 @@ const MOBILE_HEADER_BTN: CSSProperties = {
   fontSize: 13,
   padding: '8px 10px',
   flexShrink: 0,
-}
-
-const MAP_OVERLAY_BTN: CSSProperties = {
-  ...BUTTON_BASE,
-  width: 44,
-  height: 44,
-  minWidth: 44,
-  minHeight: 44,
-  padding: 0,
-  fontSize: 20,
-  lineHeight: 1,
-  touchAction: 'manipulation',
 }
 
 const OVERLAY_BOX: CSSProperties = {
@@ -347,14 +326,11 @@ export default function SfcFinal25DRpg() {
   const [data, setData] = useState<Final25DMapData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [equipmentOn, setEquipmentOn] = useState(false) // 設備・案内記号は初期状態OFF
-  const [showCandidateLabels, setShowCandidateLabels] = useState(false) // 候補名表示は初期OFF・セッション内のみ
   const [selectedBid, setSelectedBid] = useState<string | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [density, setDensity] = useState<'overview' | 'detail'>('overview')
   const [player, setPlayer] = useState<Final25DPlayerState | null>(null)
-  const [interaction, setInteraction] = useState<Final25DInteractionInfo>({ kind: 'none' })
   const [controlsReady, setControlsReady] = useState(false)
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window === 'undefined' ? false : window.innerWidth < 900,
@@ -370,7 +346,6 @@ export default function SfcFinal25DRpg() {
     setData(null)
     playerRef.current = null
     setPlayer(null)
-    setInteraction({ kind: 'none' })
     setControlsReady(false)
     padRef.current = { dx: 0, dy: 0 }
     setLoadError(null)
@@ -402,11 +377,11 @@ export default function SfcFinal25DRpg() {
     }
   }, [])
 
-  // Phase 10: 地図ラベル集合（confirmed 15中心。候補ONで候補/エリアを追加）。
-  // production JSON は変更しない。候補トグル・選択変更ではコントローラを作り直さない。
+  // Phase 10: 地図ラベル集合（confirmed 15中心）。候補名表示は内部で常にOFF。
+  // production JSON は変更しない。選択変更ではコントローラを作り直さない。
   const labels = useMemo(
-    () => buildPhase10Labels({ showCandidateLabels, selectedBuildingId: selectedBid }),
-    [showCandidateLabels, selectedBid],
+    () => buildPhase10Labels({ showCandidateLabels: false, selectedBuildingId: selectedBid }),
+    [selectedBid],
   )
   const geometry = useMemo(() => (data ? buildFinal25DGeometry(data) : null), [data])
 
@@ -456,18 +431,16 @@ export default function SfcFinal25DRpg() {
         playerRef.current = next
         setPlayer(next)
       },
-      onInteractionChange: (info) => setInteraction(info),
       onControlsReady: () => setControlsReady(true),
     })
     controllerRef.current = controller
-    setInteraction(controller.getInteractionInfo())
-    controller.setEquipment(equipmentOn)
+    controller.setEquipment(false)
     controller.setSelected(selectedBid)
     return () => {
       controller.destroy()
       if (controllerRef.current === controller) controllerRef.current = null
     }
-    // labels / equipmentOn / selectedBid は別effectで同期する（このeffectはデータ単位で作り直す）。
+    // labels / selectedBid は別effectで同期する（このeffectはデータ単位で作り直す）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, geometry, getLabelObstacles])
 
@@ -485,11 +458,7 @@ export default function SfcFinal25DRpg() {
 
   useEffect(() => {
     controllerRef.current?.refreshLabels()
-  }, [selectedBid, listOpen, equipmentOn, showCandidateLabels, isMobile, data])
-
-  useEffect(() => {
-    controllerRef.current?.setEquipment(equipmentOn)
-  }, [equipmentOn, data])
+  }, [selectedBid, listOpen, isMobile, data])
 
   useEffect(() => {
     controllerRef.current?.setSelected(selectedBid)
@@ -510,23 +479,6 @@ export default function SfcFinal25DRpg() {
     [player?.mode, player?.buildingId],
   )
   const compactControls = isMobile && isShortViewport
-  const compactSpawnLabel = player ? player.spawnLabel.split('（')[0].trim() : ''
-  const hudActionButtonStyle: CSSProperties = {
-    pointerEvents: 'auto',
-    minWidth: 44,
-    minHeight: 44,
-    padding: compactControls ? '6px' : '8px 10px',
-    marginTop: compactControls ? 0 : 2,
-    flexShrink: compactControls ? 0 : undefined,
-    borderRadius: 10,
-    border: `2px solid ${GOLD}`,
-    background: NAVY,
-    color: WHITE,
-    fontWeight: 800,
-    fontSize: 12,
-    cursor: controlsReady ? 'pointer' : 'default',
-    touchAction: 'manipulation',
-  }
 
   const pickFromList = (buildingId: string): void => {
     setSelectedBid(buildingId)
@@ -685,40 +637,10 @@ export default function SfcFinal25DRpg() {
         <canvas
           ref={canvasRef}
           data-testid="sfc-final25d-canvas"
-          aria-label="SFCキャンパス 2.5Dマップ。ドラッグで移動、ピンチまたはホイールで拡大縮小、建物をタップで選択できます。PCではWASDまたは矢印キー、スマートフォンでは左下の十字ボタンでプレイヤーを移動できます。入口候補の近くでEnterまたはEキー、HUDの入館ボタンで入館・退出できます。"
+          aria-label="SFCキャンパス 2.5Dマップ。ドラッグで移動、ピンチまたはホイールで拡大縮小、建物をタップで選択できます。PCではWASDまたは矢印キーでプレイヤーを移動でき、入口候補の近くでEnterまたはEキーで入館・退出できます。"
           onContextMenu={(e) => e.preventDefault()}
           style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }}
         />
-
-        {/* 経路案内の安全状態（Phase 7 時点では未対応・操作を遮らない） */}
-        <div
-          data-testid="sfc-final25d-navigation-status"
-          data-label-obstacle="true"
-          style={{
-            position: 'absolute',
-            left: 'max(10px, env(safe-area-inset-left))',
-            bottom: 'max(10px, calc(10px + env(safe-area-inset-bottom)))',
-            zIndex: 5,
-            pointerEvents: 'none',
-            maxWidth: compactControls
-              ? 'max(0px, calc(100% - 242px))'
-              : isMobile
-                ? 'calc(100% - 202px)'
-                : 'calc(100% - 20px)',
-            padding: '6px 10px',
-            borderRadius: 8,
-            background: 'rgba(15,23,42,0.82)',
-            color: WHITE,
-            fontSize: 12,
-            fontWeight: 700,
-            lineHeight: 1.35,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-          }}
-        >
-          {NAVIGATION_ROUTING_ENABLED
-            ? '経路案内: 対応'
-            : '経路案内: 未対応（未検証経路は使用しません）'}
-        </div>
 
         {/* 方位（投影式から求めた北方向） */}
         {data ? (
@@ -768,175 +690,6 @@ export default function SfcFinal25DRpg() {
           </div>
         ) : null}
 
-        {/* 左上コントロール（設備レイヤー切替＋候補名表示切替。初期状態いずれもOFF） */}
-        {data ? (
-          <div
-            data-testid="sfc-final25d-controls"
-            data-label-obstacle="true"
-            data-compact={compactControls ? 'true' : 'false'}
-            style={{
-              position: 'absolute',
-              top: 'max(10px, env(safe-area-inset-top))',
-              left: 'max(10px, env(safe-area-inset-left))',
-              zIndex: 8,
-              display: 'flex',
-              flexDirection: compactControls ? 'row' : 'column',
-              alignItems: compactControls ? 'center' : 'flex-start',
-              flexWrap: compactControls ? 'wrap' : undefined,
-              gap: 8,
-              maxWidth: compactControls ? 'calc(100% - 20px)' : 230,
-              pointerEvents: 'auto',
-            }}
-          >
-            <div
-              data-testid="sfc-final25d-equipment-controls"
-              data-label-obstacle="true"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                gap: 4,
-                maxWidth: 230,
-              }}
-            >
-              <button
-                type="button"
-                data-testid="sfc-final25d-equipment-toggle"
-                aria-pressed={equipmentOn}
-                onClick={() => setEquipmentOn((v) => !v)}
-                style={{
-                  ...BUTTON_BASE,
-                  minHeight: 44,
-                  minWidth: 44,
-                  padding: '8px 12px',
-                  fontSize: 13,
-                  background: equipmentOn ? GOLD : 'rgba(30,42,90,0.92)',
-                  color: equipmentOn ? '#111827' : WHITE,
-                  border: `2px solid ${GOLD}`,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-                }}
-              >
-                設備・案内記号: {equipmentOn ? 'ON' : 'OFF'}
-              </button>
-              {compactControls ? null : (
-                <span
-                  data-testid="sfc-final25d-equipment-note"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    lineHeight: 1.35,
-                    color: NAVY,
-                    background: 'rgba(255,255,255,0.9)',
-                    padding: '4px 6px',
-                    borderRadius: 6,
-                  }}
-                >
-                  原資料の案内記号（未確認を含む）／初期状態OFF
-                </span>
-              )}
-            </div>
-            <div
-              data-testid="sfc-final25d-candidate-label-controls"
-              data-label-obstacle="true"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                gap: 4,
-                maxWidth: 230,
-              }}
-            >
-              <button
-                type="button"
-                data-testid="sfc-final25d-candidate-label-toggle"
-                aria-pressed={showCandidateLabels}
-                onClick={() => setShowCandidateLabels((v) => !v)}
-                style={{
-                  ...BUTTON_BASE,
-                  minHeight: 44,
-                  minWidth: 44,
-                  padding: '8px 12px',
-                  fontSize: 13,
-                  background: showCandidateLabels ? '#fde68a' : 'rgba(30,42,90,0.92)',
-                  color: showCandidateLabels ? '#111827' : WHITE,
-                  border: '2px solid #7dd3fc',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-                }}
-              >
-                候補名を表示: {showCandidateLabels ? 'ON' : 'OFF'}
-              </button>
-              {compactControls ? null : (
-                <span
-                  data-testid="sfc-final25d-candidate-label-note"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    lineHeight: 1.35,
-                    color: NAVY,
-                    background: 'rgba(255,255,255,0.9)',
-                    padding: '4px 6px',
-                    borderRadius: 6,
-                  }}
-                >
-                  黄色は候補・位置ラベル（正式名称ではありません）／地図表示のみ（選択・検索・パネルには影響しません）／初期状態OFF
-                </span>
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        {/* 拡大・縮小ボタン（PC・スマホ両対応の補助操作） */}
-        {data ? (
-          <div
-            data-testid="sfc-final25d-zoom-controls"
-            data-label-obstacle="true"
-            style={{
-              position: 'absolute',
-              top: 64,
-              right: 'max(10px, env(safe-area-inset-right))',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              zIndex: 8,
-            }}
-          >
-            <button
-              type="button"
-              data-label-obstacle="true"
-              data-testid="sfc-final25d-zoom-in"
-              aria-label="拡大"
-              onClick={() => controllerRef.current?.zoomBy(1.5)}
-              style={MAP_OVERLAY_BTN}
-            >
-              ＋
-            </button>
-            <button
-              type="button"
-              data-label-obstacle="true"
-              data-testid="sfc-final25d-zoom-out"
-              aria-label="縮小"
-              onClick={() => controllerRef.current?.zoomBy(1 / 1.5)}
-              style={MAP_OVERLAY_BTN}
-            >
-              −
-            </button>
-          </div>
-        ) : null}
-
-        {/* スマートフォン用の十字ボタン（既存SfcDpadを再利用。一覧・パネル・館内表示中は隠す） */}
-        {data &&
-        isMobile &&
-        !listOpen &&
-        selectedBid === null &&
-        (player?.mode === 'outdoor' || (player?.mode === 'indoor' && indoorMap !== null)) ? (
-          <SfcDpad
-            padRef={padRef}
-            disabled={!controlsReady}
-            compact={compactControls}
-            onChange={(dx, dy) => controllerRef.current?.setExternalDirection(dx, dy)}
-          />
-        ) : null}
-
         {/* Phase 19: 公式フロア図由来の模式館内マップ（現地未確認） */}
         {data && player?.mode === 'indoor' && indoorMap && !listOpen && selectedBid === null ? (
           <SfcFinal25DIndoorMap
@@ -945,154 +698,6 @@ export default function SfcFinal25DRpg() {
             isMobile={isMobile}
             compactControls={compactControls}
           />
-        ) : null}
-
-        {/* プレイヤーHUD（スポーンは暫定候補。一覧・パネル表示中は隠す） */}
-        {data && player && !listOpen && selectedBid === null ? (
-          <div
-            data-testid="sfc-final25d-player-hud"
-            data-label-obstacle="true"
-            data-compact={compactControls ? 'true' : 'false'}
-            data-spawn-status={player.spawnStatus}
-            data-player-mode={player.mode}
-            data-interaction={interaction.kind}
-            data-controls-ready={controlsReady ? 'true' : 'false'}
-            data-player-moving={player.moving ? 'true' : 'false'}
-            style={{
-              position: 'absolute',
-              right: 'max(12px, env(safe-area-inset-right))',
-              bottom: 'max(12px, calc(12px + env(safe-area-inset-bottom)))',
-              zIndex: 7,
-              pointerEvents: 'none',
-              maxWidth: compactControls
-                ? 'min(210px, max(0px, calc(100% - 204px)))'
-                : isMobile
-                  ? 'min(160px, max(0px, calc(100% - 204px)))'
-                  : 240,
-              minWidth: 0,
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: compactControls ? 'row' : 'column',
-              alignItems: compactControls ? 'center' : undefined,
-              gap: compactControls ? 6 : 4,
-              padding: compactControls ? '6px 8px' : '8px 10px',
-              borderRadius: 10,
-              background: 'rgba(15,23,42,0.86)',
-              border: `1px solid ${GOLD}`,
-              color: WHITE,
-              fontSize: compactControls ? 11 : 12,
-              fontWeight: 700,
-              lineHeight: compactControls ? 1.3 : 1.35,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-            }}
-          >
-            <div
-              style={{
-                flex: 1,
-                minWidth: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: compactControls ? 2 : 4,
-              }}
-            >
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                <span
-                  data-testid="sfc-final25d-player-mode"
-                  style={{ fontWeight: 800, color: '#facc15' }}
-                >
-                  {player.mode === 'outdoor' ? '屋外' : '館内'}
-                </span>
-                <span
-                  data-testid="sfc-final25d-player-controls"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: controlsReady ? '#bbf7d0' : '#fde68a',
-                  }}
-                >
-                  {controlsReady ? '操作可能' : '準備中'}
-                </span>
-              </div>
-              <div data-testid="sfc-final25d-player-position">
-                位置: {Math.round(player.x)}, {Math.round(player.y)}
-              </div>
-              {interaction.kind === 'indoor' ? (
-                <div
-                  data-testid="sfc-final25d-player-building"
-                  data-indoor-map-available={indoorMap ? 'true' : 'false'}
-                  style={{ wordBreak: 'break-word' }}
-                >
-                  {indoorMap
-                    ? `館内: ${interaction.buildingName}（公式フロア図由来・現地未確認）`
-                    : `館内: ${interaction.buildingName}（入口候補・未確認）`}
-                </div>
-              ) : player.mode === 'outdoor' && interaction.kind === 'entrance' ? (
-                <div
-                  data-testid="sfc-final25d-player-building"
-                  style={{ wordBreak: 'break-word' }}
-                >
-                  入口候補: {interaction.buildingName}（未確認）
-                </div>
-              ) : (
-                <div
-                  data-testid="sfc-final25d-player-spawn"
-                  title={player.spawnLabel}
-                  style={{ wordBreak: 'break-word' }}
-                >
-                  スポーン: {SPAWN_STATUS_TEXT[player.spawnStatus]} /{' '}
-                  {compactControls ? compactSpawnLabel : player.spawnLabel}
-                </div>
-              )}
-              {compactControls || (player.mode === 'indoor' && !indoorMap) ? null : (
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#cbd5e1' }}>
-                  {player.mode === 'indoor'
-                    ? isMobile
-                      ? '十字ボタンで館内移動（階段/EVセルでフロア移動）'
-                      : 'WASD/矢印キーで館内移動（階段/EVセルでフロア移動）'
-                    : isMobile
-                      ? '左下の十字ボタンで移動'
-                      : 'WASD / 矢印キーで移動'}
-                </div>
-              )}
-            </div>
-            {interaction.kind === 'indoor' ? (
-              <button
-                type="button"
-                data-testid="sfc-final25d-player-action"
-                aria-label="館外へ出る"
-                onClick={() => controllerRef.current?.triggerInteraction()}
-                disabled={!controlsReady || !interaction.exitAvailable}
-                style={{
-                  ...hudActionButtonStyle,
-                  opacity: !controlsReady || !interaction.exitAvailable ? 0.55 : 1,
-                }}
-              >
-                退出
-              </button>
-            ) : player.mode === 'outdoor' && interaction.kind === 'entrance' ? (
-              <button
-                type="button"
-                data-testid="sfc-final25d-player-action"
-                aria-label="入口候補から館内へ入る"
-                onClick={() => controllerRef.current?.triggerInteraction()}
-                disabled={!controlsReady}
-                style={hudActionButtonStyle}
-              >
-                入館
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-testid="sfc-final25d-player-center"
-                aria-label="プレイヤーを中心に表示"
-                onClick={() => controllerRef.current?.centerOnPlayer()}
-                disabled={!controlsReady}
-                style={hudActionButtonStyle}
-              >
-                中心へ
-              </button>
-            )}
-          </div>
         ) : null}
 
         {!data && !loadError ? (
