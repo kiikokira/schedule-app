@@ -19,11 +19,7 @@ import {
   createFinal25DViewController,
   type Final25DViewController,
 } from '../lib/sfcFinal25DView'
-import type { Final25DPlayerState } from '../lib/sfcFinal25DPlayer'
-import type { PadState } from '../lib/sfcCampusMovement'
-import { loadSharedPlayerState, saveSharedPlayerState } from '../lib/sfcFinal25DModeBridge'
-import SfcFinal25DIndoorMap from './SfcFinal25DIndoorMap'
-import { getFinal25DIndoorMap } from '../lib/sfcFinal25DIndoorMaps'
+import { saveSharedPlayerState } from '../lib/sfcFinal25DModeBridge'
 import { isSfcMobileOnly25D, useSfcMobileOnly25D } from '../lib/sfcMobileMapPolicy'
 
 const NAVY = '#1e2a5a'
@@ -314,14 +310,6 @@ export default function SfcFinal25DRpg() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<Final25DViewController | null>(null)
-  const padRef = useRef<PadState>({ dx: 0, dy: 0 })
-  const playerRef = useRef<Final25DPlayerState | null>(null)
-  const bridgedInitialPlayer = useMemo(() => {
-    if (typeof window === 'undefined') return null
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('sfcmap') !== 'final25d' || params.get('bridge') !== '1') return null
-    return loadSharedPlayerState()
-  }, [])
 
   const [data, setData] = useState<Final25DMapData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -330,13 +318,8 @@ export default function SfcFinal25DRpg() {
   const [listOpen, setListOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [density, setDensity] = useState<'overview' | 'detail'>('overview')
-  const [player, setPlayer] = useState<Final25DPlayerState | null>(null)
-  const [controlsReady, setControlsReady] = useState(false)
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window === 'undefined' ? false : window.innerWidth < 900,
-  )
-  const [isShortViewport, setIsShortViewport] = useState<boolean>(() =>
-    typeof window === 'undefined' ? false : window.innerHeight < 520,
   )
   const [isLandscape, setIsLandscape] = useState<boolean>(() =>
     typeof window === 'undefined' ? false : window.innerWidth > window.innerHeight,
@@ -347,10 +330,6 @@ export default function SfcFinal25DRpg() {
   useEffect(() => {
     let cancelled = false
     setData(null)
-    playerRef.current = null
-    setPlayer(null)
-    setControlsReady(false)
-    padRef.current = { dx: 0, dy: 0 }
     setLoadError(null)
     setSelectedBid(null)
     loadFinal25DMapData()
@@ -369,7 +348,6 @@ export default function SfcFinal25DRpg() {
   useEffect(() => {
     const update = (): void => {
       setIsMobile(window.innerWidth < 900)
-      setIsShortViewport(window.innerHeight < 520)
       setIsLandscape(window.innerWidth > window.innerHeight)
     }
     update()
@@ -430,12 +408,6 @@ export default function SfcFinal25DRpg() {
         setSelectedBid(bid)
       },
       onDensityChange: (next) => setDensity(next),
-      player: { initial: playerRef.current ?? bridgedInitialPlayer, introMs: 200, autoFocus: true },
-      onPlayerChange: (next) => {
-        playerRef.current = next
-        setPlayer(next)
-      },
-      onControlsReady: () => setControlsReady(true),
     })
     controllerRef.current = controller
     controller.setEquipment(false)
@@ -447,14 +419,6 @@ export default function SfcFinal25DRpg() {
     // labels / selectedBid は別effectで同期する（このeffectはデータ単位で作り直す）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, geometry, getLabelObstacles])
-
-  // 情報パネル・建物一覧の表示中はプレイヤー移動を一時停止する。
-  useEffect(() => {
-    const paused = selectedBid !== null || listOpen
-    if (paused) padRef.current = { dx: 0, dy: 0 }
-    controllerRef.current?.setPaused(paused)
-    if (paused) controllerRef.current?.setExternalDirection(0, 0)
-  }, [selectedBid, listOpen, data])
 
   useEffect(() => {
     controllerRef.current?.setLabels(labels)
@@ -478,11 +442,6 @@ export default function SfcFinal25DRpg() {
   )
 
   const results = useMemo(() => searchBuildings(query), [query])
-  const indoorMap = useMemo(
-    () => (player?.mode === 'indoor' ? getFinal25DIndoorMap(player.buildingId) : null),
-    [player?.mode, player?.buildingId],
-  )
-  const compactControls = isMobile && isShortViewport
   const isLandscapeMobile = isMobile && isLandscape
 
   const pickFromList = (buildingId: string): void => {
@@ -612,7 +571,7 @@ export default function SfcFinal25DRpg() {
             type="button"
             data-testid="sfc-final25d-aerial"
             aria-label="航空写真・一人称マップへ切替"
-            onClick={() => navigateToAerialCampus(playerRef.current)}
+            onClick={() => navigateToAerialCampus()}
             style={{ ...MOBILE_HEADER_BTN, padding: '8px 6px', fontSize: 12 }}
           >
             航空
@@ -628,22 +587,12 @@ export default function SfcFinal25DRpg() {
         >
           一覧
         </button>
-        <button
-          type="button"
-          data-testid="sfc-final25d-fit"
-          onClick={() => controllerRef.current?.fit()}
-          style={MOBILE_HEADER_BTN}
-        >
-          全体表示
-        </button>
       </header>
 
       <div
         ref={wrapperRef}
         data-testid="sfc-final25d-map-area"
         data-label-density={density}
-        data-player-mode={player?.mode ?? 'none'}
-        data-controls-ready={controlsReady ? 'true' : 'false'}
         style={{
           position: 'relative',
           flex: 1,
@@ -660,7 +609,7 @@ export default function SfcFinal25DRpg() {
         <canvas
           ref={canvasRef}
           data-testid="sfc-final25d-canvas"
-          aria-label="SFCキャンパス 2.5Dマップ。ドラッグで移動、ピンチまたはホイールで拡大縮小、建物をタップで選択できます。PCではWASDまたは矢印キーでプレイヤーを移動でき、入口候補の近くでEnterまたはEキーで入館・退出できます。"
+          aria-label="SFCキャンパス 2.5Dマップ。ドラッグで移動、ピンチまたはホイールで拡大縮小、建物をタップで選択できます。"
           onContextMenu={(e) => e.preventDefault()}
           style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }}
         />
@@ -711,16 +660,6 @@ export default function SfcFinal25DRpg() {
               北
             </span>
           </div>
-        ) : null}
-
-        {/* Phase 19: 公式フロア図由来の模式館内マップ（現地未確認） */}
-        {data && player?.mode === 'indoor' && indoorMap && !listOpen && selectedBid === null ? (
-          <SfcFinal25DIndoorMap
-            map={indoorMap}
-            padRef={padRef}
-            isMobile={isMobile}
-            compactControls={compactControls}
-          />
         ) : null}
 
         {!data && !loadError ? (
