@@ -46,7 +46,11 @@ vi.mock('./SfcCampusCanvas', () => ({
 
 // 既定の最終2.5D画面はルーティング検証用に軽量スタブへ差し替える。
 vi.mock('./SfcFinal25DRpg', () => ({
-  default: () => <div data-testid="sfc-final25d-screen" />,
+  default: ({ onBackHome }: { onBackHome?: () => void }) => (
+    <div data-testid="sfc-final25d-screen">
+      <button type="button" data-testid="sfc-final25d-home-mock" onClick={() => onBackHome?.()} />
+    </div>
+  ),
 }))
 
 const base = {
@@ -289,6 +293,31 @@ describe('SfcCampusRpg', () => {
       expect(await screen.findByTestId('sfc-final25d-screen')).toBeInTheDocument()
       expect(screen.queryByTestId('sfc-gsi-rpg')).toBeNull()
       expect(screen.queryByTestId('sfc-campus-rpg')).toBeNull()
+    })
+
+    it('既定表示では onBackHome を最終2.5D画面へ渡す', async () => {
+      const onBackHome = vi.fn()
+      window.history.pushState({}, '', '/')
+      render(<SfcCampusRpg {...base} onBackHome={onBackHome} />)
+      expect(await screen.findByTestId('sfc-final25d-screen')).toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('sfc-final25d-home-mock'))
+      expect(onBackHome).toHaveBeenCalledTimes(1)
+    })
+
+    it('スマートフォン表示でも onBackHome を最終2.5D画面へ渡す', async () => {
+      const onBackHome = vi.fn()
+      const originalWidth = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+      window.history.pushState({}, '', '/?sfcmap=tiled')
+      try {
+        render(<SfcCampusRpg {...base} onBackHome={onBackHome} />)
+        expect(await screen.findByTestId('sfc-final25d-screen')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('sfc-final25d-home-mock'))
+        expect(onBackHome).toHaveBeenCalledTimes(1)
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth })
+        window.history.pushState({}, '', '/')
+      }
     })
 
     it('スマートフォンでは sfcmap 指定に関係なく2.5D画面だけを表示する', async () => {

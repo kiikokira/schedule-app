@@ -306,7 +306,11 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
   )
 }
 
-export default function SfcFinal25DRpg() {
+type Props = {
+  onBackHome?: () => void
+}
+
+export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<Final25DViewController | null>(null)
@@ -549,7 +553,20 @@ export default function SfcFinal25DRpg() {
           >
             ← 戻る
           </button>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            data-testid="sfc-final25d-home"
+            aria-label="ホーム画面へ戻る"
+            onClick={() => {
+              if (onBackHome) onBackHome()
+              else if (typeof window !== 'undefined') window.location.assign(import.meta.env.BASE_URL)
+            }}
+            style={MOBILE_HEADER_BTN}
+          >
+            ← ホーム
+          </button>
+        )}
         <h1
           data-testid="sfc-final25d-title"
           style={{

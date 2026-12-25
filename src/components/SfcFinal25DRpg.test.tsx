@@ -1776,6 +1776,57 @@ describe('SfcFinal25DRpg screen', () => {
     }
   })
 
+  it('スマートフォンでは← ホームボタンを表示し、クリックでonBackHomeを呼ぶ', async () => {
+    const onBackHome = vi.fn()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+    try {
+      render(<SfcFinal25DRpg onBackHome={onBackHome} />)
+      await screen.findByTestId('sfc-final25d-title')
+      const home = screen.getByTestId('sfc-final25d-home')
+      expect(home).toHaveTextContent('← ホーム')
+      expect(home).toHaveAttribute('aria-label', 'ホーム画面へ戻る')
+      expect(screen.queryByTestId('sfc-final25d-back')).toBeNull()
+      const style = window.getComputedStyle(home)
+      expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
+      expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
+      fireEvent.click(home)
+      expect(onBackHome).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth })
+    }
+  })
+
+  it('スマートフォンでonBackHomeが無ければアプリルートへ遷移する', async () => {
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: { href: window.location.href, assign },
+    })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+    try {
+      render(<SfcFinal25DRpg />)
+      await screen.findByTestId('sfc-final25d-title')
+      fireEvent.click(screen.getByTestId('sfc-final25d-home'))
+      expect(assign).toHaveBeenCalledTimes(1)
+      expect(assign).toHaveBeenCalledWith(import.meta.env.BASE_URL)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth })
+    }
+  })
+
+  it('デスクトップではホームボタンを表示せず旧マップへの← 戻るを表示する', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1440 })
+    try {
+      render(<SfcFinal25DRpg onBackHome={vi.fn()} />)
+      await screen.findByTestId('sfc-final25d-title')
+      expect(screen.queryByTestId('sfc-final25d-home')).toBeNull()
+      expect(screen.getByTestId('sfc-final25d-back')).toBeInTheDocument()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth })
+    }
+  })
+
   it('shows an error with retry; retry reloads the map', async () => {
     mockedLoad.mockRejectedValueOnce(new Error('offline'))
     render(<SfcFinal25DRpg />)

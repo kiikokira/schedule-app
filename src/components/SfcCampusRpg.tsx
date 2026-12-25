@@ -40,6 +40,7 @@ type Props = {
   bulletin?: string
   onOpenToday: () => void
   onOpenBook: (bookId: string) => void
+  onBackHome?: () => void
 }
 
 type Panel =
@@ -115,6 +116,7 @@ export default function SfcCampusRpg({
   bulletin,
   onOpenToday,
   onOpenBook,
+  onBackHome,
 }: Props) {
   // 既定2.5D化に伴い、legacy専用のセーブ復元が既定表示時にlocalStorageを読まないよう、
   // 表示パス判定をhooksより前で確定させる（Phase8由来の復元仕様自体は変えない）。
@@ -236,7 +238,7 @@ export default function SfcCampusRpg({
   if (mobileOnly25D) {
     return (
       <Suspense fallback={<div data-testid="sfc-final25d-lazy-loading">地図読込中…</div>}>
-        <SfcFinal25DRpg />
+        <SfcFinal25DRpg onBackHome={onBackHome} />
       </Suspense>
     )
   }
@@ -291,7 +293,7 @@ export default function SfcCampusRpg({
   if (sfcmapParam !== 'legacy') {
     return (
       <Suspense fallback={<div data-testid="sfc-final25d-lazy-loading">地図読込中…</div>}>
-        <SfcFinal25DRpg />
+        <SfcFinal25DRpg onBackHome={onBackHome} />
       </Suspense>
     )
   }

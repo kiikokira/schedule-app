@@ -680,6 +680,7 @@ export default function RankingScreen({ onBack, today: todayProp, onOpenStage }:
             bulletin={campusBulletin}
             onOpenToday={() => onOpenStage?.({ name: 'today' })}
             onOpenBook={(bookId) => onOpenStage?.({ name: 'detail', bookId })}
+            onBackHome={onBack}
           />
         </div>
       )}
