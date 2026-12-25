@@ -12,7 +12,6 @@ import { layoutFinal25DLabels } from '../lib/sfcFinal25DArt'
 import { getBuildingMasterEntry } from '../lib/sfcBuildingMaster'
 import phase19Manifest from '../../scripts/phase19/phase19-official-photo-sources.json'
 import { searchBuildings } from '../lib/sfcBuildingSearch'
-import { NAVIGATION_ROUTING_ENABLED } from '../lib/sfcNavigationSafety'
 import { buildFinal25DGeometry, createFinal25DPicker } from '../lib/sfcFinal25DPicking'
 import { fitCamera, mapToCanvas, pointInRings } from '../lib/sfcFinal25DProjection'
 import {
@@ -119,6 +118,8 @@ const {
   controllerRefreshCalls,
   controllerSetPausedCalls,
   controllerCreateOptions,
+  controllerPlayerChanges,
+  controllerInteractionChanges,
   injectedPlayerState,
 } = vi.hoisted(() => ({
   controllerFocusCalls: [] as Array<{ bid: string; options?: { bottomInset?: number } }>,
@@ -129,6 +130,8 @@ const {
   controllerRefreshCalls: [] as number[],
   controllerSetPausedCalls: [] as boolean[],
   controllerCreateOptions: [] as Array<Record<string, unknown>>,
+  controllerPlayerChanges: [] as Array<Record<string, unknown>>,
+  controllerInteractionChanges: [] as Array<Record<string, unknown>>,
   injectedPlayerState: { current: null as unknown },
 }))
 
@@ -151,7 +154,18 @@ vi.mock('../lib/sfcFinal25DView', async (importOriginal) => {
             }
           : options
         controllerCreateOptions.push(effectiveOptions as unknown as Record<string, unknown>)
-        const controller = actual.createFinal25DViewController(effectiveOptions)
+        const wrappedOptions = {
+          ...effectiveOptions,
+          onPlayerChange: (next: Final25DPlayerState) => {
+            controllerPlayerChanges.push(next as unknown as Record<string, unknown>)
+            effectiveOptions.onPlayerChange?.(next)
+          },
+          onInteractionChange: (info: { kind: string }) => {
+            controllerInteractionChanges.push(info as unknown as Record<string, unknown>)
+            effectiveOptions.onInteractionChange?.(info as never)
+          },
+        }
+        const controller = actual.createFinal25DViewController(wrappedOptions)
         const originalFocus = controller.focusBuilding.bind(controller)
         const originalSetLabels = controller.setLabels.bind(controller)
         const originalRefreshLabels = controller.refreshLabels.bind(controller)
@@ -388,11 +402,21 @@ function overviewLabelBoxes(): { left: number; top: number; right: number; botto
 type MapCamera = ReturnType<typeof fitCamera>
 const VIEWPORT = { width: 800, height: 600 }
 
+function latestPlayer(): Final25DPlayerState {
+  const last = controllerPlayerChanges.at(-1)
+  if (!last) throw new Error('player change not captured')
+  return last as unknown as Final25DPlayerState
+}
+
+function latestInteractionKind(): string {
+  return String(controllerInteractionChanges.at(-1)?.kind ?? 'none')
+}
+
 function readPlayerPosition(): { x: number; y: number; text: string } {
-  const text = screen.getByTestId('sfc-final25d-player-position').textContent ?? ''
-  const match = text.match(/位置:\s*(-?\d+),\s*(-?\d+)/)
-  if (!match) throw new Error(`player position text not found: ${text}`)
-  return { x: Number(match[1]), y: Number(match[2]), text }
+  const last = latestPlayer()
+  const x = Math.round(last.x)
+  const y = Math.round(last.y)
+  return { x, y, text: `位置: ${x}, ${y}` }
 }
 
 function tapMapPoint(
@@ -410,7 +434,7 @@ function tapMapPoint(
 async function renderAndOpenPanelFromList(bid: string) {
   mockMapRects()
   const view = render(<SfcFinal25DRpg />)
-  await screen.findByTestId('sfc-final25d-equipment-toggle')
+  await screen.findByTestId('sfc-final25d-compass')
   fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
   const item = await screen.findByTestId(`sfc-final25d-building-item-${bid}`)
   fireEvent.click(item)
@@ -424,6 +448,8 @@ beforeEach(() => {
   controllerRefreshCalls.length = 0
   controllerSetPausedCalls.length = 0
   controllerCreateOptions.length = 0
+  controllerPlayerChanges.length = 0
+  controllerInteractionChanges.length = 0
   injectedPlayerState.current = null
   observedFillTexts.length = 0
   mockedLoad.mockReset()
@@ -474,7 +500,7 @@ const base = {
 }
 
 describe('SfcFinal25DRpg screen', () => {
-  it('shows loading, then title and 44px header buttons with equipment OFF by default', async () => {
+  it('shows loading, then title and 44px header buttons, and no longer renders deleted map overlays', async () => {
     render(<SfcFinal25DRpg />)
     expect(screen.getByTestId('sfc-final25d-loading')).toBeInTheDocument()
     expect(await screen.findByTestId('sfc-final25d-title')).toHaveTextContent('SFC 2.5Dマップ')
@@ -489,127 +515,60 @@ describe('SfcFinal25DRpg screen', () => {
     }
     expect(screen.getByTestId('sfc-final25d-canvas')).toBeInTheDocument()
     expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-label-density', 'overview')
-    const hud = await screen.findByTestId('sfc-final25d-player-hud')
-    expect(hud).toHaveAttribute('data-spawn-status', 'provisional')
-    expect(hud).toHaveAttribute('data-player-mode', 'outdoor')
-    expect(screen.getByTestId('sfc-final25d-player-mode')).toHaveTextContent('屋外')
-    const spawn = screen.getByTestId('sfc-final25d-player-spawn')
-    expect(spawn).toHaveTextContent('仮設定')
-    expect(spawn).toHaveTextContent('南門')
-    expect(spawn).not.toHaveTextContent('確認済み')
-    expect(spawn.textContent ?? '').not.toContain('名称確認中')
+    await screen.findByTestId('sfc-final25d-compass')
+    // 赤枠UIは全削除: トグル/注記、ズーム、Dpad、HUD、経路ステータスは描画しない
+    for (const id of [
+      'sfc-final25d-equipment-toggle',
+      'sfc-final25d-equipment-note',
+      'sfc-final25d-candidate-label-toggle',
+      'sfc-final25d-candidate-label-note',
+      'sfc-final25d-controls',
+      'sfc-final25d-zoom-controls',
+      'sfc-final25d-zoom-in',
+      'sfc-final25d-zoom-out',
+      'sfc-dpad',
+      'sfc-final25d-player-hud',
+      'sfc-final25d-player-center',
+      'sfc-final25d-player-action',
+      'sfc-final25d-navigation-status',
+    ]) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
     await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
+      () => expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-controls-ready', 'true'),
       { timeout: 2000 },
     )
-
-    const navStatus = screen.getByTestId('sfc-final25d-navigation-status')
-    expect(navStatus).toHaveTextContent('未対応')
-    expect(navStatus).toHaveTextContent('未検証')
-    expect(navStatus.style.pointerEvents).toBe('none')
-    expect(NAVIGATION_ROUTING_ENABLED).toBe(false)
-
-    const toggle = screen.getByTestId('sfc-final25d-equipment-toggle')
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    expect(toggle).toHaveTextContent('設備・案内記号: OFF')
-    expect(screen.getByTestId('sfc-final25d-equipment-note')).toHaveTextContent(
-      '原資料の案内記号（未確認を含む）',
-    )
+    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
+    const canvas = screen.getByTestId('sfc-final25d-canvas')
+    expect(canvas.getAttribute('aria-label')).not.toContain('十字ボタン')
+    expect(canvas.getAttribute('aria-label')).not.toContain('HUD')
   })
 
-  it('toggles the equipment/guidance symbols layer (initial OFF → ON → OFF)', async () => {
-    render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
-    const toggle = screen.getByTestId('sfc-final25d-equipment-toggle')
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.click(toggle)
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveTextContent('設備・案内記号: ON')
-    fireEvent.click(screen.getByTestId('sfc-final25d-equipment-toggle'))
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveTextContent('設備・案内記号: OFF')
-  })
-
-  it('shows the candidate-label toggle initially OFF, independent from equipment, with 44px and sky accent', async () => {
-    render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-candidate-label-toggle')
-    const toggle = screen.getByTestId('sfc-final25d-candidate-label-toggle')
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    expect(toggle).toHaveTextContent('候補名を表示: OFF')
-    const style = window.getComputedStyle(toggle)
-    expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
-    expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
-    expect(document.body.innerHTML).toContain('rgb(125, 211, 252)')
-    expect(screen.getByTestId('sfc-final25d-candidate-label-controls')).toBeInTheDocument()
-    const note = screen.getByTestId('sfc-final25d-candidate-label-note')
-    expect(note).toHaveTextContent('黄色は候補・位置ラベル')
-    expect(note).toHaveTextContent('正式名称ではありません')
-    expect(note.textContent).toContain('地図表示のみ')
-    expect(note.textContent).toContain('選択')
-    expect(note.textContent).toContain('検索')
-    expect(note.textContent).toContain('パネル')
-    expect(note.textContent).toContain('初期状態OFF')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'false')
-
-    fireEvent.click(toggle)
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toHaveTextContent('候補名を表示: ON')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'false')
-
-    fireEvent.click(screen.getByTestId('sfc-final25d-equipment-toggle'))
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByTestId('sfc-final25d-candidate-label-toggle'))
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toHaveTextContent('候補名を表示: OFF')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('draws official labels when OFF and adds provisional positional labels + area labels when ON without 名称確認中', async () => {
+  it('draws only official labels (candidate labels stay OFF internally) without 名称確認中', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-candidate-label-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     await waitFor(() => expect(observedFillTexts.length).toBeGreaterThan(0))
     expect(observedFillTexts).not.toContain('名称確認中')
     expect(observedFillTexts.some((t) => t.includes('名称確認中'))).toBe(false)
-    const offLabels = controllerSetLabelsCalls.at(-1)
-    expect(offLabels?.detail).toHaveLength(51)
-    expect(offLabels?.detail.some((l) => l.labelKind === 'candidate')).toBe(false)
-    expect(offLabels?.detail.some((l) => l.labelKind === 'area')).toBe(false)
-    expect(offLabels?.detail.some((l) => l.text.includes('名称確認中'))).toBe(false)
-
-    observedFillTexts.length = 0
-    fireEvent.click(screen.getByTestId('sfc-final25d-candidate-label-toggle'))
-    await waitFor(() => expect(controllerSetLabelsCalls.at(-1)?.detail.length).toBe(75))
-    const onLabels = controllerSetLabelsCalls.at(-1)
-    const texts = onLabels?.detail.map((l) => l.text) ?? []
-    expect(texts).toContain('渡り廊下（共用棟・本館間）')
-    expect(texts).toContain('βヴィレッジ')
-    expect(texts).toContain('中等部・高等部')
-    expect(texts.some((t) => t.includes('名称確認中'))).toBe(false)
-    expect(new Set(texts).size).toBe(75)
-    expect(onLabels?.detail.some((l) => l.labelKind === 'candidate')).toBe(true)
-    expect(onLabels?.detail.some((l) => l.labelKind === 'area')).toBe(true)
-    // 非建物マーカー（B046等）は候補ONでも地図ラベル集合に含めない
-    expect(onLabels?.detail.some((l) => l.buildingId === 'B046')).toBe(false)
-    await waitFor(() => expect(observedFillTexts.length).toBeGreaterThan(0))
-    expect(observedFillTexts).not.toContain('名称確認中')
-
-    observedFillTexts.length = 0
-    fireEvent.click(screen.getByTestId('sfc-final25d-candidate-label-toggle'))
-    await waitFor(() => expect(controllerSetLabelsCalls.at(-1)?.detail.length).toBe(51))
-    await waitFor(() => expect(observedFillTexts.length).toBeGreaterThan(0))
-    expect(observedFillTexts).not.toContain('名称確認中')
+    const labels = controllerSetLabelsCalls.at(-1)
+    expect(labels?.detail).toHaveLength(51)
+    expect(labels?.detail.some((l) => l.labelKind === 'candidate')).toBe(false)
+    expect(labels?.detail.some((l) => l.labelKind === 'area')).toBe(false)
+    expect(labels?.detail.some((l) => l.text.includes('名称確認中'))).toBe(false)
+    // 非建物マーカー（B046等）は候補OFF固定の地図ラベル集合に含めない
+    expect(labels?.detail.some((l) => l.buildingId === 'B046')).toBe(false)
+    expect(screen.queryByTestId('sfc-final25d-candidate-label-toggle')).toBeNull()
   })
 
-  it('keeps unconfirmed marker B046 panel on candidate toggle, map shows 選択中 not 名称確認中, and clearing removes it', async () => {
+  it('keeps unconfirmed marker B046 panel, map shows 選択中 not 名称確認中, and clearing removes it', async () => {
     await renderAndOpenPanelFromList('B046')
     const panel = await screen.findByTestId('sfc-final25d-panel')
     expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('α館西側 点状マーカー1')
     expect(screen.getByTestId('sfc-final25d-panel-title')).not.toHaveTextContent('名称確認中')
     expect(panel).toHaveAttribute('data-label-obstacle', 'true')
     observedFillTexts.length = 0
-    fireEvent.click(screen.getByTestId('sfc-final25d-candidate-label-toggle'))
+    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
     await waitFor(() => expect(observedFillTexts).toContain('選択中'))
     expect(observedFillTexts).not.toContain('名称確認中')
     expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('α館西側 点状マーカー1')
@@ -622,24 +581,20 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull()
   })
 
-  it('marks UI obstacles, passes labels/obstacles to controller, and refreshes on state changes', async () => {
+  it('marks remaining UI obstacles, passes labels/obstacles to controller, and refreshes on state changes', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-candidate-label-toggle')
-    expect(screen.getByTestId('sfc-final25d-controls')).toHaveAttribute('data-label-obstacle', 'true')
-    expect(
-      screen.getByTestId('sfc-final25d-candidate-label-controls').closest('[data-label-obstacle="true"]'),
-    ).not.toBeNull()
-    expect(
-      screen.getByTestId('sfc-final25d-equipment-controls').closest('[data-label-obstacle="true"]'),
-    ).not.toBeNull()
+    await screen.findByTestId('sfc-final25d-compass')
     expect(screen.getByTestId('sfc-final25d-compass')).toHaveAttribute('data-label-obstacle', 'true')
-    expect(screen.getByTestId('sfc-final25d-zoom-in').closest('[data-label-obstacle="true"]')).not.toBeNull()
-    expect(screen.getByTestId('sfc-final25d-zoom-out').closest('[data-label-obstacle="true"]')).not.toBeNull()
-    expect(screen.getByTestId('sfc-final25d-navigation-status')).toHaveAttribute(
-      'data-label-obstacle',
-      'true',
-    )
+    for (const id of [
+      'sfc-final25d-controls',
+      'sfc-final25d-zoom-in',
+      'sfc-final25d-zoom-out',
+      'sfc-final25d-navigation-status',
+      'sfc-final25d-player-hud',
+    ]) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
     expect(controllerCreateOptions.length).toBeGreaterThan(0)
     const createOpts = controllerCreateOptions.at(-1) as unknown as {
       labels?: { detail: Array<{ text: string }> }
@@ -658,7 +613,7 @@ describe('SfcFinal25DRpg screen', () => {
     )
     await waitFor(() => expect(controllerRefreshCalls.length).toBeGreaterThan(refreshBefore))
 
-    // 一覧表示中の候補トグルは一覧・検索結果を変えない
+    // 一覧・検索は候補トグル削除後も従来どおり動作する
     fireEvent.change(screen.getByTestId('sfc-final25d-building-search'), {
       target: { value: '中等部' },
     })
@@ -666,23 +621,19 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.getByTestId('sfc-final25d-building-count')).toHaveTextContent(
       `${expectedCount}棟 / 全80棟`,
     )
-    fireEvent.click(screen.getByTestId('sfc-final25d-candidate-label-toggle'))
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('sfc-final25d-building-list')).toBeInTheDocument()
-    expect(screen.getByTestId('sfc-final25d-building-count')).toHaveTextContent(
-      `${expectedCount}棟 / 全80棟`,
-    )
     expect(screen.getByTestId('sfc-final25d-building-search')).toHaveValue('中等部')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('switches label density overview ↔ detail with zoom and restores on 全体表示', async () => {
+  it('switches label density overview ↔ detail with wheel zoom and restores on 全体表示', async () => {
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     const area = screen.getByTestId('sfc-final25d-map-area')
     expect(area).toHaveAttribute('data-label-density', 'overview')
-    fireEvent.click(screen.getByTestId('sfc-final25d-zoom-in'))
-    fireEvent.click(screen.getByTestId('sfc-final25d-zoom-in'))
+    expect(screen.queryByTestId('sfc-final25d-zoom-in')).toBeNull()
+    const canvas = screen.getByTestId('sfc-final25d-canvas')
+    fireEvent.wheel(canvas, { deltaY: -600 })
+    fireEvent.wheel(canvas, { deltaY: -600 })
     await waitFor(() => expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-label-density', 'detail'))
     fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
     await waitFor(() => expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-label-density', 'overview'))
@@ -691,7 +642,7 @@ describe('SfcFinal25DRpg screen', () => {
   it('selects confirmed B080 by tapping its roof and deselects on empty tap', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
     const canvas = screen.getByTestId('sfc-final25d-canvas')
     const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
@@ -1422,7 +1373,7 @@ describe('SfcFinal25DRpg screen', () => {
 
   it('opens the building list with all 80 unique display labels, status badges and candidate notes without B###', async () => {
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     expect(screen.queryByTestId('sfc-final25d-building-list')).toBeNull()
     const toggle = screen.getByTestId('sfc-final25d-list-toggle')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -1480,7 +1431,7 @@ describe('SfcFinal25DRpg screen', () => {
 
   it('filters the list by facility/official/candidate/reading/alias names and clears back to 80', async () => {
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
     const search = screen.getByTestId('sfc-final25d-building-search')
 
@@ -1536,7 +1487,7 @@ describe('SfcFinal25DRpg screen', () => {
   it('selecting a provisional list item closes the list, opens its positional panel, focuses detail, and keeps panel on close', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     const area = screen.getByTestId('sfc-final25d-map-area')
     expect(area).toHaveAttribute('data-label-density', 'overview')
 
@@ -1578,7 +1529,7 @@ describe('SfcFinal25DRpg screen', () => {
   it('selecting a confirmed building from the list closes the list and opens its own panel', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
     fireEvent.click(screen.getByTestId('sfc-final25d-building-item-B048'))
     expect(screen.queryByTestId('sfc-final25d-building-list')).toBeNull()
@@ -1597,7 +1548,7 @@ describe('SfcFinal25DRpg screen', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
     mockMapRects()
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     const area = screen.getByTestId('sfc-final25d-map-area')
     Object.defineProperty(area, 'clientHeight', { configurable: true, value: 782 })
 
@@ -1883,119 +1834,6 @@ describe('SfcFinal25DRpg screen', () => {
     expect(Number.isFinite(end.y)).toBe(true)
   })
 
-  it('shows mobile D-pad, moves the player by touch, and hides/restores HUD and D-pad for list and panel', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    const dpad = await screen.findByTestId('sfc-dpad')
-    const hud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(dpad).toHaveAttribute('data-label-obstacle', 'true')
-    expect(hud).toHaveTextContent('左下の十字ボタンで移動')
-    expect(hud).toHaveAttribute('data-compact', 'false')
-    expect(hud.style.flexDirection).toBe('column')
-    expect(screen.getByTestId('sfc-final25d-player-spawn')).toHaveTextContent(
-      'スポーン: 仮設定 / 南門付近（公式2023図の歩行候補）',
-    )
-    expect(screen.getByTestId('sfc-final25d-player-spawn')).toHaveAttribute(
-      'title',
-      '南門付近（公式2023図の歩行候補）',
-    )
-    expect(hud.style.pointerEvents).toBe('none')
-    expect(hud.style.maxWidth).toBe('min(160px, max(0px, calc(100% - 204px)))')
-    expect(hud.style.boxSizing).toBe('border-box')
-    expect(dpad.style.left).toBe('12px')
-    expect(dpad).toHaveAttribute('data-compact', 'false')
-    const portraitControls = screen.getByTestId('sfc-final25d-controls')
-    expect(portraitControls).toHaveAttribute('data-compact', 'false')
-    expect(portraitControls.style.flexDirection).toBe('column')
-    expect(portraitControls.style.maxWidth).toBe('230px')
-    expect(screen.getByTestId('sfc-final25d-equipment-note')).toBeInTheDocument()
-    expect(screen.getByTestId('sfc-final25d-candidate-label-note')).toBeInTheDocument()
-    const navStatus = screen.getByTestId('sfc-final25d-navigation-status')
-    expect(navStatus.style.maxWidth).toBe('calc(100% - 202px)')
-    // 320/360/390px幅でもD-pad(左12+幅172=184)とHUD(right12)の間に8px以上の余白を確保し、
-    // 経路案内ステータス右端がHUD左端より左に収まることを確認する。
-    const dpadRight = 12 + (3 * 56 + 2 * 2)
-    for (const viewportWidth of [390, 360, 320]) {
-      const hudMaxWidth = Math.min(160, Math.max(0, viewportWidth - 204))
-      const hudLeft = viewportWidth - 12 - hudMaxWidth
-      expect(hudLeft).toBeGreaterThanOrEqual(dpadRight + 8)
-      const navStatusRight = 10 + (viewportWidth - 202)
-      expect(navStatusRight).toBeLessThan(hudLeft)
-    }
-    for (const dir of ['up', 'down', 'left', 'right']) {
-      const btn = screen.getByTestId(`sfc-dpad-${dir}`)
-      const style = window.getComputedStyle(btn)
-      expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
-      expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
-      expect(btn.getAttribute('aria-label')).toBeTruthy()
-    }
-    await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
-      { timeout: 2000 },
-    )
-    const start = readPlayerPosition()
-    const right = screen.getByTestId('sfc-dpad-right')
-    fireEvent.pointerDown(right)
-    try {
-      await waitFor(
-        () => {
-          expect(readPlayerPosition().x).toBeGreaterThan(start.x)
-          expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute(
-            'data-player-moving',
-            'true',
-          )
-        },
-        { timeout: 2000 },
-      )
-    } finally {
-      fireEvent.pointerUp(right)
-    }
-    await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-player-moving', 'false'),
-      { timeout: 2000 },
-    )
-
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
-    expect(screen.getByTestId('sfc-final25d-building-list')).toBeInTheDocument()
-    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
-    await waitFor(() => expect(screen.getByTestId('sfc-dpad')).toBeInTheDocument())
-    expect(screen.getByTestId('sfc-final25d-player-hud')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
-    fireEvent.click(screen.getByTestId('sfc-final25d-building-item-B048'))
-    await screen.findByTestId('sfc-final25d-panel')
-    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
-    fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
-    await waitFor(() => expect(screen.getByTestId('sfc-dpad')).toBeInTheDocument())
-    expect(screen.getByTestId('sfc-final25d-player-hud')).toBeInTheDocument()
-  })
-
-  it('hides the D-pad on desktop with keyboard hint and shows it on mobile', async () => {
-    mockMapRects()
-    const desktop = render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-hud')
-    expect(screen.getByTestId('sfc-final25d-player-hud').style.maxWidth).toBe('240px')
-    expect(screen.getByTestId('sfc-final25d-navigation-status').style.maxWidth).toBe(
-      'calc(100% - 20px)',
-    )
-    const desktopControls = screen.getByTestId('sfc-final25d-controls')
-    expect(desktopControls.style.flexDirection).toBe('column')
-    expect(desktopControls.style.flexWrap).toBe('')
-    expect(desktopControls.style.maxWidth).toBe('230px')
-    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveTextContent('WASD / 矢印キーで移動')
-    desktop.unmount()
-
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
-    render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-dpad')
-    expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveTextContent('左下の十字ボタンで移動')
-  })
-
   it('pauses the controller while list or panel is open and resumes movement after close', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
@@ -2051,144 +1889,9 @@ describe('SfcFinal25DRpg screen', () => {
     )
   })
 
-  it('uses compact controls in short mobile landscape: 44px D-pad, notes hidden, toggles and HUD kept', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    const dpad = await screen.findByTestId('sfc-dpad')
-    const controls = screen.getByTestId('sfc-final25d-controls')
-    expect(dpad).toHaveAttribute('data-compact', 'true')
-    expect(dpad.style.left).toBe('8px')
-    expect(controls).toHaveAttribute('data-compact', 'true')
-    expect(controls.style.flexDirection).toBe('row')
-    expect(controls.style.flexWrap).toBe('wrap')
-    expect(controls.style.alignItems).toBe('center')
-    expect(controls.style.maxWidth).toBe('calc(100% - 20px)')
-    expect(screen.getByTestId('sfc-final25d-equipment-toggle')).toBeInTheDocument()
-    expect(screen.getByTestId('sfc-final25d-candidate-label-toggle')).toBeInTheDocument()
-    const hud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(hud).toBeInTheDocument()
-    expect(hud).toHaveAttribute('data-compact', 'true')
-    expect(hud.style.flexDirection).toBe('row')
-    expect(hud.style.maxWidth).toBe('min(210px, max(0px, calc(100% - 204px)))')
-    expect(hud.style.padding).toBe('6px 8px')
-    expect(hud.style.fontSize).toBe('11px')
-    expect(hud.style.lineHeight).toBe('1.3')
-    expect(screen.queryByTestId('sfc-final25d-equipment-note')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-candidate-label-note')).toBeNull()
-    const spawn = screen.getByTestId('sfc-final25d-player-spawn')
-    expect(spawn).toHaveTextContent('スポーン: 仮設定 / 南門付近')
-    expect(spawn.textContent ?? '').not.toContain('公式2023図')
-    expect(spawn).toHaveAttribute('title', '南門付近（公式2023図の歩行候補）')
-    expect(hud.textContent ?? '').not.toContain('左下の十字ボタンで移動')
-    const center = screen.getByTestId('sfc-final25d-player-center')
-    expect(center).toHaveTextContent('中心へ')
-    expect(center).toHaveAttribute('aria-label', 'プレイヤーを中心に表示')
-    expect(Number.parseFloat(window.getComputedStyle(center).minWidth)).toBeGreaterThanOrEqual(44)
-    expect(Number.parseFloat(window.getComputedStyle(center).minHeight)).toBeGreaterThanOrEqual(44)
-    expect(center.style.padding).toBe('6px')
-    expect(center.style.marginTop).toBe('0px')
-    expect(center.style.flexShrink).toBe('0')
-    const compactNavStatus = screen.getByTestId('sfc-final25d-navigation-status')
-    expect(compactNavStatus.style.maxWidth).toBe('max(0px, calc(100% - 242px))')
-    for (const viewportWidth of [844, 568, 320]) {
-      const compactHudMaxWidth = Math.min(210, Math.max(0, viewportWidth - 204))
-      const compactHudLeft = viewportWidth - 12 - compactHudMaxWidth
-      const compactDpadRight = 8 + (3 * 44 + 2 * 2)
-      expect(compactHudLeft).toBeGreaterThanOrEqual(compactDpadRight + 8)
-      const compactNavRight = 10 + Math.max(0, viewportWidth - 242)
-      expect(compactNavRight).toBeLessThan(compactHudLeft)
-    }
-    for (const dir of ['up', 'down', 'left', 'right']) {
-      const btn = screen.getByTestId(`sfc-dpad-${dir}`)
-      const style = window.getComputedStyle(btn)
-      expect(Number.parseFloat(style.width)).toBeGreaterThanOrEqual(44)
-      expect(Number.parseFloat(style.height)).toBeGreaterThanOrEqual(44)
-      expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
-      expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
-    }
-
-    act(() => {
-      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 568 })
-      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 320 })
-      window.dispatchEvent(new Event('resize'))
-    })
-    await waitFor(() => expect(screen.getByTestId('sfc-dpad')).toHaveAttribute('data-compact', 'true'))
-    expect(screen.getByTestId('sfc-final25d-player-hud')).toHaveAttribute('data-compact', 'true')
-    const compact568Controls = screen.getByTestId('sfc-final25d-controls')
-    expect(compact568Controls).toHaveAttribute('data-compact', 'true')
-    expect(compact568Controls.style.flexDirection).toBe('row')
-    expect(compact568Controls.style.flexWrap).toBe('wrap')
-    expect(compact568Controls.style.maxWidth).toBe('calc(100% - 20px)')
-    expect(screen.getByTestId('sfc-final25d-player-hud').style.maxWidth).toBe(
-      'min(210px, max(0px, calc(100% - 204px)))',
-    )
-    expect(screen.getByTestId('sfc-final25d-navigation-status').style.maxWidth).toBe(
-      'max(0px, calc(100% - 242px))',
-    )
-
-    act(() => {
-      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 700 })
-      window.dispatchEvent(new Event('resize'))
-    })
-    await waitFor(() => expect(screen.getByTestId('sfc-dpad')).toHaveAttribute('data-compact', 'false'))
-    const restoredControls = screen.getByTestId('sfc-final25d-controls')
-    expect(restoredControls).toHaveAttribute('data-compact', 'false')
-    expect(restoredControls.style.flexDirection).toBe('column')
-    expect(restoredControls.style.flexWrap).toBe('')
-    expect(restoredControls.style.maxWidth).toBe('230px')
-    expect(screen.getByTestId('sfc-final25d-equipment-note')).toBeInTheDocument()
-    expect(screen.getByTestId('sfc-final25d-candidate-label-note')).toBeInTheDocument()
-    expect(screen.getByTestId('sfc-dpad').style.left).toBe('12px')
-    const restoredHud = screen.getByTestId('sfc-final25d-player-hud')
-    expect(restoredHud).toHaveAttribute('data-compact', 'false')
-    expect(restoredHud.style.flexDirection).toBe('column')
-    expect(restoredHud.style.maxWidth).toBe('min(160px, max(0px, calc(100% - 204px)))')
-    expect(restoredHud).toHaveTextContent('左下の十字ボタンで移動')
-    expect(screen.getByTestId('sfc-final25d-player-spawn')).toHaveTextContent(
-      'スポーン: 仮設定 / 南門付近（公式2023図の歩行候補）',
-    )
-    expect(screen.getByTestId('sfc-final25d-player-spawn')).toHaveAttribute(
-      'title',
-      '南門付近（公式2023図の歩行候補）',
-    )
-    expect(screen.getByTestId('sfc-final25d-navigation-status').style.maxWidth).toBe(
-      'calc(100% - 202px)',
-    )
-  })
-
-  it('center button is a 44px control that centers on player and 全体表示 returns to overview', async () => {
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-player-hud')
-    await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-player-controls')).toHaveTextContent('操作可能'),
-      { timeout: 2000 },
-    )
-    const center = screen.getByTestId('sfc-final25d-player-center')
-    expect(center).toHaveAttribute('aria-label', 'プレイヤーを中心に表示')
-    expect(center).toHaveTextContent('中心へ')
-    expect(center).not.toBeDisabled()
-    const style = window.getComputedStyle(center)
-    expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
-    expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
-    expect(center.style.pointerEvents).toBe('auto')
-    expect(screen.getByTestId('sfc-final25d-player-hud').style.pointerEvents).toBe('none')
-    const area = screen.getByTestId('sfc-final25d-map-area')
-    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
-    await waitFor(() => expect(area).toHaveAttribute('data-label-density', 'overview'))
-    fireEvent.click(center)
-    await waitFor(() => expect(area).toHaveAttribute('data-label-density', 'detail'), {
-      timeout: 2000,
-    })
-    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
-    await waitFor(() => expect(area).toHaveAttribute('data-label-density', 'overview'))
-  })
-
   it('handles viewport resize events without losing controls or the list', async () => {
     render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-equipment-toggle')
+    await screen.findByTestId('sfc-final25d-compass')
     for (const width of [390, 844, 1440]) {
       act(() => {
         Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
