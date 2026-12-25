@@ -556,6 +556,21 @@ function isConfirmedPhotoRecord(record: BuildingPhotoRecord): boolean {
   return record.targetConfidence !== 'provisional'
 }
 
+/**
+ * マスターJSONの写真URLは `/images/...` 絶対パスであり、そのままでは
+ * サブパス配信（GitHub Pages の `<repo>/`、vite base `./`）で404になる。
+ * 先頭スラッシュを取り、配信ベース（import.meta.env.BASE_URL）を前置して
+ * ベース相対化する（`./` → `./images/...`、テスト環境の `/` → `/images/...`）。
+ * 外部URL（https:・//始まり）は変更しない。
+ */
+function resolveBaseRelativePhotoUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  if (!url.startsWith('/') || url.startsWith('//')) return url
+  const base = import.meta.env.BASE_URL || '/'
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`
+  return `${normalizedBase}${url.slice(1)}`
+}
+
 function photoModeOf(
   entry: NonNullable<ReturnType<typeof getBuildingMasterEntry>>,
   isNonBuilding: boolean,
@@ -663,7 +678,7 @@ export function describeBuildingInfo(b: Final25DBuilding): Final25DBuildingInfo 
       : entry.groupPhotos.filter((p) => p.adopted && p.url)
   const isGroupPhoto = !entry.individualPhotos.some((p) => p.adopted && p.url)
   const photoGallery: Final25DPhotoItem[] = galleryPhotos.map((p) => ({
-    url: p.url as string,
+    url: resolveBaseRelativePhotoUrl(p.url as string) as string,
     alt: isGroupPhoto
       ? `${entry.displayName} 施設群写真（${p.title}）`
       : `${entry.displayName} ${p.title}`,
@@ -729,7 +744,7 @@ export function describeBuildingInfo(b: Final25DBuilding): Final25DBuildingInfo 
     facilityId: status === 'confirmed' ? entry.stableFacilityId : null,
     hasInformationPanel: true,
     photoMode,
-    photoUrl: isNonBuilding ? null : entry.photo.url,
+    photoUrl: isNonBuilding ? null : resolveBaseRelativePhotoUrl(entry.photo.url),
     photoAlt:
       photoMode === 'group_local_image' || photoMode === 'group_photo_link'
         ? `${entry.displayName} 施設群写真（個別建物写真ではありません）`

@@ -86,6 +86,7 @@ const data = validateFinal25DMapData(raw)
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('SFC final 2.5D data loading / integrity', () => {
@@ -399,6 +400,25 @@ describe('Phase 11 building master integration', () => {
     }
     expect(titles.size).toBe(80)
     expect(truncatedOverviewCount).toBeGreaterThan(0)
+  })
+
+  it('resolves photo URLs relative to BASE_URL (./) so subpath deployment does not 404', () => {
+    vi.stubEnv('BASE_URL', './')
+    try {
+      const b048 = data.buildings.find((b) => b.bid === 'B048')!
+      const info048 = describeBuildingInfo(b048)
+      expect(info048.photoUrl).toBe('./images/sfc-buildings/omega-east.webp')
+      expect(info048.photoUrl?.startsWith('/images/')).toBe(false)
+      expect(info048.photoGallery.length).toBeGreaterThan(0)
+      for (const photo of info048.photoGallery) {
+        expect(photo.url.startsWith('./images/sfc-buildings/')).toBe(true)
+        expect(photo.url.startsWith('/images/')).toBe(false)
+      }
+      // マスターJSON自体のURLは変更しない
+      expect(getBuildingMasterEntry('B048')!.photo.url).toBe('/images/sfc-buildings/omega-east.webp')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('shows official/Commons photo metadata and official photo links correctly', () => {
