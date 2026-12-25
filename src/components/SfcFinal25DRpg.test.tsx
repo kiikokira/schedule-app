@@ -14,26 +14,6 @@ import phase19Manifest from '../../scripts/phase19/phase19-official-photo-source
 import { searchBuildings } from '../lib/sfcBuildingSearch'
 import { buildFinal25DGeometry, createFinal25DPicker } from '../lib/sfcFinal25DPicking'
 import { fitCamera, mapToCanvas, pointInRings } from '../lib/sfcFinal25DProjection'
-import {
-  createFinal25DEnhancedWalkGrid,
-  computeFinal25DReachableMask,
-  isFinal25DPointReachable,
-} from '../lib/sfcFinal25DEnhancedWalk'
-import {
-  FINAL25D_ENTRANCES,
-  getBuildingEntranceRecord,
-  isUsableEntrance,
-} from '../lib/sfcFinal25DEntrances'
-import {
-  FINAL25D_EXIT_ACCESS_MAX_DISTANCE,
-  getInteractionInfo,
-  resolveEntranceAccessPoint,
-} from '../lib/sfcFinal25DFacilities'
-import {
-  createFinal25DPlayerState,
-  type Final25DPlayerState,
-  type Final25DWalkGrid,
-} from '../lib/sfcFinal25DPlayer'
 import SfcCampusRpg from './SfcCampusRpg'
 import SfcFinal25DRpg, { navigateToAerialCampus, navigateToOldSfcMap } from './SfcFinal25DRpg'
 
@@ -116,11 +96,7 @@ const {
   controllerFocusCalls,
   controllerSetLabelsCalls,
   controllerRefreshCalls,
-  controllerSetPausedCalls,
   controllerCreateOptions,
-  controllerPlayerChanges,
-  controllerInteractionChanges,
-  injectedPlayerState,
 } = vi.hoisted(() => ({
   controllerFocusCalls: [] as Array<{ bid: string; options?: { bottomInset?: number } }>,
   controllerSetLabelsCalls: [] as Array<{
@@ -128,11 +104,7 @@ const {
     overview: Array<{ text: string; buildingId?: string; labelKind?: string }>
   }>,
   controllerRefreshCalls: [] as number[],
-  controllerSetPausedCalls: [] as boolean[],
   controllerCreateOptions: [] as Array<Record<string, unknown>>,
-  controllerPlayerChanges: [] as Array<Record<string, unknown>>,
-  controllerInteractionChanges: [] as Array<Record<string, unknown>>,
-  injectedPlayerState: { current: null as unknown },
 }))
 
 vi.mock('../lib/sfcFinal25DView', async (importOriginal) => {
@@ -141,35 +113,11 @@ vi.mock('../lib/sfcFinal25DView', async (importOriginal) => {
     ...actual,
     createFinal25DViewController: vi.fn(
       (options: Parameters<typeof actual.createFinal25DViewController>[0]) => {
-        const injected = injectedPlayerState.current as Final25DPlayerState | null
-        const effectiveOptions = injected
-          ? {
-              ...options,
-              player: {
-                ...(options.player ?? {}),
-                initial: injected,
-                introMs: 0,
-                autoFocus: true,
-              },
-            }
-          : options
-        controllerCreateOptions.push(effectiveOptions as unknown as Record<string, unknown>)
-        const wrappedOptions = {
-          ...effectiveOptions,
-          onPlayerChange: (next: Final25DPlayerState) => {
-            controllerPlayerChanges.push(next as unknown as Record<string, unknown>)
-            effectiveOptions.onPlayerChange?.(next)
-          },
-          onInteractionChange: (info: { kind: string }) => {
-            controllerInteractionChanges.push(info as unknown as Record<string, unknown>)
-            effectiveOptions.onInteractionChange?.(info as never)
-          },
-        }
-        const controller = actual.createFinal25DViewController(wrappedOptions)
+        controllerCreateOptions.push(options as unknown as Record<string, unknown>)
+        const controller = actual.createFinal25DViewController(options)
         const originalFocus = controller.focusBuilding.bind(controller)
         const originalSetLabels = controller.setLabels.bind(controller)
         const originalRefreshLabels = controller.refreshLabels.bind(controller)
-        const originalSetPaused = controller.setPaused.bind(controller)
         return {
           ...controller,
           focusBuilding(bid: string, focusOptions?: { bottomInset?: number }) {
@@ -184,10 +132,6 @@ vi.mock('../lib/sfcFinal25DView', async (importOriginal) => {
             controllerRefreshCalls.push(1)
             return originalRefreshLabels()
           },
-          setPaused(paused: boolean) {
-            controllerSetPausedCalls.push(paused)
-            return originalSetPaused(paused)
-          },
         }
       },
     ),
@@ -198,73 +142,6 @@ const realData = validateFinal25DMapData(JSON.parse(mapRaw) as unknown)
 const realGeometry = buildFinal25DGeometry(realData)
 const realPicker = createFinal25DPicker(realData.meta.projection.params, realGeometry)
 const mockedLoad = vi.mocked(loadFinal25DMapData)
-
-type ComponentEntranceFixture = {
-  state: Final25DPlayerState
-  grid: Final25DWalkGrid
-  entranceId: string
-  buildingId: string
-  buildingName: string
-  accessPoint: { x: number; y: number }
-  direction: { dx: number; dy: number; key: string }
-}
-
-function makeComponentEntranceFixture(): ComponentEntranceFixture {
-  const grid = createFinal25DEnhancedWalkGrid(realData)
-  const spawn = createFinal25DPlayerState(realData, grid)
-  const reachable = computeFinal25DReachableMask(grid, spawn)
-  for (const entrance of FINAL25D_ENTRANCES.entrances) {
-    if (!isUsableEntrance(entrance) || entrance.status !== 'candidate') continue
-    const record = getBuildingEntranceRecord(FINAL25D_ENTRANCES, entrance.buildingId)
-    if (!record || record.canEnter !== true || !record.usableEntranceIds.includes(entrance.id)) continue
-    const accessPoint = resolveEntranceAccessPoint(
-      entrance,
-      grid,
-      FINAL25D_EXIT_ACCESS_MAX_DISTANCE,
-    )
-    if (!accessPoint) continue
-    if (!isFinal25DPointReachable(reachable, grid, accessPoint)) continue
-    const base = createFinal25DPlayerState(realData, grid)
-    const state: Final25DPlayerState = {
-      ...base,
-      x: accessPoint.x,
-      y: accessPoint.y,
-      facing: 'down',
-      moving: false,
-      mode: 'outdoor',
-      buildingId: null,
-      spawned: true,
-      currentEntranceId: null,
-      currentExitId: null,
-      indoorMapState: 'not_verified',
-      transitionState: 'idle',
-    }
-    if (!grid.isWalkableAt(state.x, state.y)) continue
-    const info = getInteractionInfo(state, FINAL25D_ENTRANCES, grid)
-    if (info.kind !== 'entrance') continue
-    if (info.entranceId !== entrance.id || info.buildingId !== entrance.buildingId) continue
-    const directions = [
-      { dx: 1, dy: 0, key: 'ArrowRight' },
-      { dx: -1, dy: 0, key: 'ArrowLeft' },
-      { dx: 0, dy: 1, key: 'ArrowDown' },
-      { dx: 0, dy: -1, key: 'ArrowUp' },
-    ]
-    const direction = directions.find((dir) =>
-      grid.isWalkableAt(accessPoint.x + dir.dx * grid.cell, accessPoint.y + dir.dy * grid.cell),
-    )
-    if (!direction) continue
-    return {
-      state,
-      grid,
-      entranceId: entrance.id,
-      buildingId: entrance.buildingId,
-      buildingName: info.buildingName,
-      accessPoint,
-      direction,
-    }
-  }
-  throw new Error('component entrance fixture not found')
-}
 
 const originalWindowLocation = window.location
 const originalInnerWidth = window.innerWidth
@@ -402,23 +279,6 @@ function overviewLabelBoxes(): { left: number; top: number; right: number; botto
 type MapCamera = ReturnType<typeof fitCamera>
 const VIEWPORT = { width: 800, height: 600 }
 
-function latestPlayer(): Final25DPlayerState {
-  const last = controllerPlayerChanges.at(-1)
-  if (!last) throw new Error('player change not captured')
-  return last as unknown as Final25DPlayerState
-}
-
-function latestInteractionKind(): string {
-  return String(controllerInteractionChanges.at(-1)?.kind ?? 'none')
-}
-
-function readPlayerPosition(): { x: number; y: number; text: string } {
-  const last = latestPlayer()
-  const x = Math.round(last.x)
-  const y = Math.round(last.y)
-  return { x, y, text: `位置: ${x}, ${y}` }
-}
-
 function tapMapPoint(
   canvas: HTMLElement,
   cam: MapCamera,
@@ -446,11 +306,7 @@ beforeEach(() => {
   controllerFocusCalls.length = 0
   controllerSetLabelsCalls.length = 0
   controllerRefreshCalls.length = 0
-  controllerSetPausedCalls.length = 0
   controllerCreateOptions.length = 0
-  controllerPlayerChanges.length = 0
-  controllerInteractionChanges.length = 0
-  injectedPlayerState.current = null
   observedFillTexts.length = 0
   mockedLoad.mockReset()
   mockedLoad.mockResolvedValue(realData)
@@ -505,10 +361,11 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.getByTestId('sfc-final25d-loading')).toBeInTheDocument()
     expect(await screen.findByTestId('sfc-final25d-title')).toHaveTextContent('SFC 2.5Dマップ')
     expect(screen.getByTestId('sfc-final25d-back')).toHaveTextContent('戻る')
-    expect(screen.getByTestId('sfc-final25d-fit')).toHaveTextContent('全体表示')
+    expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
+    expect(document.body).not.toHaveTextContent('全体表示')
     expect(screen.getByTestId('sfc-final25d-list-toggle')).toHaveTextContent('一覧')
     expect(screen.getByTestId('sfc-final25d-list-toggle')).toHaveAttribute('aria-expanded', 'false')
-    for (const id of ['sfc-final25d-back', 'sfc-final25d-fit', 'sfc-final25d-list-toggle']) {
+    for (const id of ['sfc-final25d-back', 'sfc-final25d-list-toggle']) {
       const style = window.getComputedStyle(screen.getByTestId(id))
       expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44)
       expect(Number.parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44)
@@ -534,14 +391,20 @@ describe('SfcFinal25DRpg screen', () => {
     ]) {
       expect(screen.queryByTestId(id), id).toBeNull()
     }
-    await waitFor(
-      () => expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-controls-ready', 'true'),
-      { timeout: 2000 },
-    )
-    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    expect(area).not.toHaveAttribute('data-player-mode')
+    expect(area).not.toHaveAttribute('data-controls-ready')
+    const createOpts = controllerCreateOptions.at(-1) as Record<string, unknown> | undefined
+    expect(createOpts).toBeTruthy()
+    expect(createOpts).not.toHaveProperty('player')
+    expect(createOpts?.onPlayerChange).toBeUndefined()
+    expect(createOpts?.onInteractionChange).toBeUndefined()
+    expect(createOpts?.onControlsReady).toBeUndefined()
     const canvas = screen.getByTestId('sfc-final25d-canvas')
     expect(canvas.getAttribute('aria-label')).not.toContain('十字ボタン')
     expect(canvas.getAttribute('aria-label')).not.toContain('HUD')
+    expect(canvas.getAttribute('aria-label')).not.toContain('WASD')
+    expect(canvas.getAttribute('aria-label')).not.toContain('プレイヤー')
   })
 
   it('draws only official labels (candidate labels stay OFF internally) without 名称確認中', async () => {
@@ -568,7 +431,8 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.getByTestId('sfc-final25d-panel-title')).not.toHaveTextContent('名称確認中')
     expect(panel).toHaveAttribute('data-label-obstacle', 'true')
     observedFillTexts.length = 0
-    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
+    expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
+    fireEvent.wheel(screen.getByTestId('sfc-final25d-canvas'), { deltaY: -600 })
     await waitFor(() => expect(observedFillTexts).toContain('選択中'))
     expect(observedFillTexts).not.toContain('名称確認中')
     expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('α館西側 点状マーカー1')
@@ -625,7 +489,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.getByTestId('sfc-final25d-building-search')).toHaveValue('中等部')
   })
 
-  it('switches label density overview ↔ detail with wheel zoom and restores on 全体表示', async () => {
+  it('switches label density overview ↔ detail with wheel zoom and restores overview on zoom-out to fit', async () => {
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
     const area = screen.getByTestId('sfc-final25d-map-area')
@@ -635,7 +499,8 @@ describe('SfcFinal25DRpg screen', () => {
     fireEvent.wheel(canvas, { deltaY: -600 })
     fireEvent.wheel(canvas, { deltaY: -600 })
     await waitFor(() => expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-label-density', 'detail'))
-    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
+    expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
+    for (let i = 0; i < 8; i += 1) fireEvent.wheel(canvas, { deltaY: 600 })
     await waitFor(() => expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-label-density', 'overview'))
   })
 
@@ -643,7 +508,7 @@ describe('SfcFinal25DRpg screen', () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
-    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
+    expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
     const canvas = screen.getByTestId('sfc-final25d-canvas')
     const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
 
@@ -1518,9 +1383,10 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.queryByTestId('sfc-final25d-building-list')).toBeNull()
     expect(screen.getByTestId('sfc-final25d-panel')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('sfc-final25d-fit'))
-    await waitFor(() => expect(area).toHaveAttribute('data-label-density', 'overview'))
+    expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
     const canvas = screen.getByTestId('sfc-final25d-canvas')
+    for (let i = 0; i < 8; i += 1) fireEvent.wheel(canvas, { deltaY: 600 })
+    await waitFor(() => expect(area).toHaveAttribute('data-label-density', 'overview'))
     const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
     tapMapPoint(canvas, cam, { x: 30, y: 30 })
     await waitFor(() => expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull())
@@ -1740,46 +1606,48 @@ describe('SfcFinal25DRpg screen', () => {
     }
   })
 
-  it('spawns the player provisionally outdoors while rendering no HUD and keeps spawn after list open/close', async () => {
+  it('renders map-viewer only: no player passed to the controller, no fit button or player data attributes', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
     for (const id of [
+      'sfc-final25d-fit',
       'sfc-final25d-player-hud',
       'sfc-final25d-player-mode',
       'sfc-final25d-player-controls',
       'sfc-final25d-player-spawn',
       'sfc-final25d-player-position',
       'sfc-final25d-player-center',
+      'sfc-final25d-indoor-map',
       'sfc-dpad',
     ]) {
       expect(screen.queryByTestId(id), id).toBeNull()
     }
+    expect(document.body).not.toHaveTextContent('全体表示')
     const area = screen.getByTestId('sfc-final25d-map-area')
-    await waitFor(() => expect(area).toHaveAttribute('data-controls-ready', 'true'), {
-      timeout: 2000,
-    })
-    expect(area).toHaveAttribute('data-player-mode', 'outdoor')
-    const spawned = latestPlayer()
-    expect(spawned.mode).toBe('outdoor')
-    expect(spawned.spawnStatus).toBe('provisional')
-    expect(spawned.spawnLabel).toContain('南門')
-    expect(spawned.spawnLabel).not.toContain('名称確認中')
+    expect(area).not.toHaveAttribute('data-player-mode')
+    expect(area).not.toHaveAttribute('data-controls-ready')
+    expect(area).toHaveAttribute('data-label-density', 'overview')
+    expect(controllerCreateOptions.length).toBeGreaterThan(0)
+    for (const opts of controllerCreateOptions) {
+      expect(opts).not.toHaveProperty('player')
+      expect(opts.onPlayerChange).toBeUndefined()
+      expect(opts.onInteractionChange).toBeUndefined()
+      expect(opts.onControlsReady).toBeUndefined()
+    }
     const canvas = screen.getByTestId('sfc-final25d-canvas')
-    expect(canvas.getAttribute('aria-label')).toContain('WASD')
-    expect(canvas.getAttribute('aria-label')).not.toContain('十字ボタン')
-    expect(canvas.getAttribute('aria-label')).not.toContain('HUD')
+    expect(canvas.getAttribute('aria-label')).not.toContain('WASD')
+    expect(canvas.getAttribute('aria-label')).not.toContain('Enter')
+    expect(canvas.getAttribute('aria-label')).not.toContain('プレイヤー')
 
     const createCount = controllerCreateOptions.length
     fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
     expect(screen.getByTestId('sfc-final25d-building-list')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
     expect(controllerCreateOptions.length).toBe(createCount)
-    expect(latestPlayer().spawnStatus).toBe('provisional')
-    expect(latestPlayer().mode).toBe('outdoor')
   })
 
-  it('renders a single screen under StrictMode without duplicate HUD or spawn', async () => {
+  it('renders a single screen under StrictMode without duplicate map, player or fit button', async () => {
     mockMapRects()
     render(
       <StrictMode>
@@ -1789,122 +1657,43 @@ describe('SfcFinal25DRpg screen', () => {
     await screen.findByTestId('sfc-final25d-compass')
     expect(screen.getAllByTestId('sfc-final25d-screen')).toHaveLength(1)
     expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
+    expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
     expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    const pos = readPlayerPosition()
-    expect(Number.isFinite(pos.x)).toBe(true)
-    expect(Number.isFinite(pos.y)).toBe(true)
-    if (controllerCreateOptions.length >= 2) {
-      const last = controllerCreateOptions.at(-1) as {
-        player?: { initial?: { x?: number; y?: number; spawnStatus?: string } | null }
-      }
-      expect(last.player?.initial).toBeTruthy()
-      expect(last.player?.initial?.spawnStatus).toBe('provisional')
-      expect(Math.round(last.player?.initial?.x ?? NaN)).toBe(pos.x)
-      expect(Math.round(last.player?.initial?.y ?? NaN)).toBe(pos.y)
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    expect(area).not.toHaveAttribute('data-player-mode')
+    expect(area).not.toHaveAttribute('data-controls-ready')
+    for (const opts of controllerCreateOptions) {
+      expect(opts).not.toHaveProperty('player')
     }
-    await waitFor(
-      () =>
-        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
-          'data-controls-ready',
-          'true',
-        ),
-      { timeout: 2000 },
-    )
   })
 
-  it('moves the player with keyboard arrow keys and clears moving state on keyup', async () => {
+  it('does not spawn or move a player, or enter a building, with keyboard input', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
-    await waitFor(
-      () =>
-        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
-          'data-controls-ready',
-          'true',
-        ),
-      { timeout: 2000 },
-    )
-    const start = readPlayerPosition()
-    const down = new KeyboardEvent('keydown', {
-      key: 'ArrowRight',
-      bubbles: true,
-      cancelable: true,
-    })
-    act(() => {
-      window.dispatchEvent(down)
-    })
-    expect(down.defaultPrevented).toBe(true)
-    try {
-      await waitFor(
-        () => {
-          expect(readPlayerPosition().x).toBeGreaterThan(start.x)
-          expect(latestPlayer().moving).toBe(true)
-        },
-        { timeout: 2000 },
-      )
-    } finally {
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    for (const key of ['ArrowRight', 'Enter', 'e']) {
       act(() => {
         window.dispatchEvent(
-          new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        )
+      })
+      act(() => {
+        window.dispatchEvent(
+          new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }),
         )
       })
     }
-    await waitFor(() => expect(latestPlayer().moving).toBe(false), { timeout: 2000 })
-    const end = readPlayerPosition()
-    expect(end.x).toBeGreaterThan(start.x)
-    expect(Number.isFinite(end.y)).toBe(true)
-  })
-
-  it('pauses the controller while list or panel is open and resumes movement after close', async () => {
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-compass')
-    await waitFor(
-      () =>
-        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
-          'data-controls-ready',
-          'true',
-        ),
-      { timeout: 2000 },
-    )
-    controllerSetPausedCalls.length = 0
-
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
-    expect(controllerSetPausedCalls.at(-1)).toBe(true)
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
-    await waitFor(() => expect(controllerSetPausedCalls.at(-1)).toBe(false))
+    expect(screen.getByTestId('sfc-final25d-canvas')).toBeInTheDocument()
     expect(screen.getByTestId('sfc-final25d-compass')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
-    expect(controllerSetPausedCalls.at(-1)).toBe(true)
-    fireEvent.click(screen.getByTestId('sfc-final25d-building-item-B048'))
-    await screen.findByTestId('sfc-final25d-panel')
-    expect(controllerSetPausedCalls.at(-1)).toBe(true)
-    fireEvent.click(screen.getByTestId('sfc-final25d-panel-close'))
-    await waitFor(() => expect(controllerSetPausedCalls.at(-1)).toBe(false))
-
-    const start = readPlayerPosition()
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
-      )
-    })
-    try {
-      await waitFor(
-        () => {
-          expect(readPlayerPosition().x).toBeGreaterThan(start.x)
-          expect(latestPlayer().moving).toBe(true)
-        },
-        { timeout: 2000 },
-      )
-    } finally {
-      act(() => {
-        window.dispatchEvent(
-          new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true, cancelable: true }),
-        )
-      })
+    expect(screen.queryByTestId('sfc-final25d-indoor-map')).toBeNull()
+    expect(area).not.toHaveAttribute('data-player-mode')
+    expect(area).not.toHaveAttribute('data-controls-ready')
+    for (const opts of controllerCreateOptions) {
+      expect(opts).not.toHaveProperty('player')
+      expect(opts.onPlayerChange).toBeUndefined()
+      expect(opts.onInteractionChange).toBeUndefined()
     }
-    await waitFor(() => expect(latestPlayer().moving).toBe(false), { timeout: 2000 })
   })
 
   it('handles viewport resize events without losing controls or the list', async () => {
@@ -1917,10 +1706,12 @@ describe('SfcFinal25DRpg screen', () => {
       })
       for (const id of [
         'sfc-final25d-title', 'sfc-final25d-list-toggle',
-        'sfc-final25d-fit', 'sfc-final25d-canvas',
+        'sfc-final25d-canvas',
       ]) {
         expect(screen.getByTestId(id)).toBeInTheDocument()
       }
+      expect(screen.queryByTestId('sfc-final25d-fit'), 'fit button must stay absent').toBeNull()
+      expect(screen.getByTestId('sfc-final25d-map-area')).not.toHaveAttribute('data-player-mode')
       if (width < 900) {
         // Smartphone: only 2.5D map is exposed; links to other maps are removed.
         expect(screen.queryByTestId('sfc-final25d-back')).toBeNull()
@@ -1936,206 +1727,6 @@ describe('SfcFinal25DRpg screen', () => {
       expect(screen.queryByTestId('sfc-final25d-building-list')).toBeNull()
       expect(screen.getByTestId('sfc-final25d-list-toggle')).toHaveAttribute('aria-expanded', 'false')
     }
-  })
-
-  it('Phase 18: entrance candidate transitions via Enter/E with no HUD, Dpad or action buttons', async () => {
-    const fixture = makeComponentEntranceFixture()
-    injectedPlayerState.current = fixture.state
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-
-    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'), { timeout: 2000 })
-    for (const id of [
-      'sfc-final25d-player-hud',
-      'sfc-final25d-player-action',
-      'sfc-final25d-player-center',
-      'sfc-dpad',
-    ]) {
-      expect(screen.queryByTestId(id), id).toBeNull()
-    }
-    const entranceInfo = controllerInteractionChanges.at(-1) as unknown as Record<string, unknown>
-    expect(String(entranceInfo.buildingName ?? '')).toContain(fixture.buildingName)
-    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
-
-    const startPos = readPlayerPosition()
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-      )
-    })
-    await waitFor(() => expect(latestInteractionKind()).toBe('indoor'))
-    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'indoor')
-    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
-
-    const indoorPos = readPlayerPosition()
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
-      )
-    })
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    expect(readPlayerPosition().x).toBe(indoorPos.x)
-    expect(readPlayerPosition().y).toBe(indoorPos.y)
-    expect(latestPlayer().moving).toBe(false)
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true, cancelable: true }),
-      )
-    })
-
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }),
-      )
-    })
-    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'))
-    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
-    expect(readPlayerPosition().x).toBe(startPos.x)
-    expect(readPlayerPosition().y).toBe(startPos.y)
-
-    const afterExitPos = readPlayerPosition()
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: fixture.direction.key,
-          bubbles: true,
-          cancelable: true,
-        }),
-      )
-    })
-    try {
-      await waitFor(
-        () => {
-          const moved = readPlayerPosition()
-          expect(moved.x !== afterExitPos.x || moved.y !== afterExitPos.y).toBe(true)
-        },
-        { timeout: 2000 },
-      )
-    } finally {
-      act(() => {
-        window.dispatchEvent(
-          new KeyboardEvent('keyup', {
-            key: fixture.direction.key,
-            bubbles: true,
-            cancelable: true,
-          }),
-        )
-      })
-    }
-    await waitFor(() => expect(latestPlayer().moving).toBe(false), { timeout: 2000 })
-
-    // 一覧を開いても削除済みUIは現れない
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
-    expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
-    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-    fireEvent.click(screen.getByTestId('sfc-final25d-list-close'))
-    expect(screen.queryByTestId('sfc-final25d-player-hud')).toBeNull()
-    expect(screen.queryByTestId('sfc-dpad')).toBeNull()
-  })
-
-  it('Phase 18: keyboard Enter and E enter and exit the nearby candidate building', async () => {
-    const fixture = makeComponentEntranceFixture()
-    injectedPlayerState.current = fixture.state
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'), { timeout: 2000 })
-    await waitFor(
-      () =>
-        expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute(
-          'data-controls-ready',
-          'true',
-        ),
-      { timeout: 2000 },
-    )
-    expect(
-      String(
-        (controllerInteractionChanges.at(-1) as unknown as Record<string, unknown>)?.buildingName ??
-          '',
-      ),
-    ).toContain(fixture.buildingName)
-
-    const enter = new KeyboardEvent('keydown', {
-      key: 'Enter',
-      bubbles: true,
-      cancelable: true,
-    })
-    act(() => {
-      window.dispatchEvent(enter)
-    })
-    expect(enter.defaultPrevented).toBe(true)
-    await waitFor(() => expect(latestInteractionKind()).toBe('indoor'))
-    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'indoor')
-    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
-
-    const exit = new KeyboardEvent('keydown', {
-      key: 'e',
-      bubbles: true,
-      cancelable: true,
-    })
-    act(() => {
-      window.dispatchEvent(exit)
-    })
-    expect(exit.defaultPrevented).toBe(true)
-    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'))
-    expect(screen.getByTestId('sfc-final25d-map-area')).toHaveAttribute('data-player-mode', 'outdoor')
-    expect(screen.queryByTestId('sfc-final25d-player-action')).toBeNull()
-  })
-
-  it('Phase 18: keeps spawn with no interaction when no entrance is nearby and never exposes unverified building actions', async () => {
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    await screen.findByTestId('sfc-final25d-compass')
-    await waitFor(() => expect(latestInteractionKind()).toBe('none'), { timeout: 2000 })
-    for (const id of [
-      'sfc-final25d-player-hud',
-      'sfc-final25d-player-spawn',
-      'sfc-final25d-player-center',
-      'sfc-final25d-player-building',
-      'sfc-final25d-player-action',
-    ]) {
-      expect(screen.queryByTestId(id), id).toBeNull()
-    }
-
-    const nonEnterable = FINAL25D_ENTRANCES.buildings.filter((building) => !building.canEnter)
-    expect(nonEnterable).toHaveLength(29)
-    for (const building of nonEnterable) {
-      expect(building.usableEntranceIds).toHaveLength(0)
-      expect(['unverified', 'blocked']).toContain(building.entranceState)
-      expect(
-        FINAL25D_ENTRANCES.entrances.some(
-          (entrance) => entrance.buildingId === building.buildingId && isUsableEntrance(entrance),
-        ),
-      ).toBe(false)
-    }
-    expect(FINAL25D_ENTRANCES.buildings.filter((building) => building.canEnter)).toHaveLength(51)
-  })
-
-  it('Phase 18: compact landscape still shows no HUD, Dpad or action buttons at an entrance candidate', async () => {
-    const fixture = makeComponentEntranceFixture()
-    injectedPlayerState.current = fixture.state
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
-    mockMapRects()
-    render(<SfcFinal25DRpg />)
-    await waitFor(() => expect(latestInteractionKind()).toBe('entrance'), { timeout: 2000 })
-    for (const id of [
-      'sfc-final25d-player-hud',
-      'sfc-final25d-player-action',
-      'sfc-final25d-player-center',
-      'sfc-dpad',
-      'sfc-final25d-controls',
-      'sfc-final25d-navigation-status',
-    ]) {
-      expect(screen.queryByTestId(id), id).toBeNull()
-    }
-    expect(
-      String(
-        (controllerInteractionChanges.at(-1) as unknown as Record<string, unknown>)?.buildingName ??
-          '',
-      ),
-    ).toContain(fixture.buildingName)
   })
 
   it('returns to the old map via ?sfcmap=tiled with the 戻る button', async () => {
@@ -2167,7 +1758,7 @@ describe('SfcFinal25DRpg screen', () => {
       expect(screen.queryByTestId('sfc-final25d-back')).toBeNull()
       expect(screen.queryByTestId('sfc-final25d-aerial')).toBeNull()
       expect(screen.getByTestId('sfc-final25d-list-toggle')).toBeInTheDocument()
-      expect(screen.getByTestId('sfc-final25d-fit')).toBeInTheDocument()
+      expect(screen.queryByTestId('sfc-final25d-fit')).toBeNull()
       navigateToOldSfcMap()
       navigateToAerialCampus({ x: 1, y: 1 })
       expect(assign).not.toHaveBeenCalled()
