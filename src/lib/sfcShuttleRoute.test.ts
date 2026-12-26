@@ -284,6 +284,55 @@ describe('sfcShuttleRoute', () => {
     expect(atLen.point.y).toBeCloseTo(at0.point.y, 9)
   })
 
+  it('bus drives the outer loop in arrow order (sfc-iv -> east -> north/main-hall -> delta -> west -> south)', () => {
+    const pts = sampleCenterline(BUS_ROUTE, 2)
+    const arcNear = (x: number, y: number) => {
+      let best = Number.POSITIVE_INFINITY, bestS = 0, acc = 0
+      for (let i = 0; i < pts.length; i++) {
+        if (i > 0) acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+        const dd = Math.hypot(pts[i].x - x, pts[i].y - y)
+        if (dd < best) { best = dd; bestS = acc }
+      }
+      return { best, s: bestS }
+    }
+    const order = [
+      [1235.2, 1019.3],  // sfc-iv
+      [818.12, 622.4],   // main-hall (east side)
+      [853.6, 451.8],    // ring east
+      [638.94, 271.25],  // delta (north side, x~639)
+      [532, 262.6],      // ring north-west
+      [401, 367.7],      // ring west
+      [537, 669.6],      // ring south
+    ]
+    const s = order.map(([x, y]) => arcNear(x, y))
+    for (const r of s) expect(r.best).toBeLessThanOrEqual(15)
+    for (let i = 1; i < s.length; i++) expect(s[i].s).toBeGreaterThan(s[i - 1].s)
+  })
+
+  it('keeps curve radius at least 18px except the nursing turnaround seam', () => {
+    const total = BUS_ROUTE_LENGTH
+    const step = 3
+    const cnt = Math.floor(total / step)
+    // s から ±9px の3点の進行角変化から曲率半径を計算（曲率≈0なら∞）
+    const radiusAt = (s: number): number => {
+      const a = pointAtLength(BUS_ROUTE, s - 9).point
+      const b = pointAtLength(BUS_ROUTE, s).point
+      const c = pointAtLength(BUS_ROUTE, s + 9).point
+      const h1 = Math.atan2(b.y - a.y, b.x - a.x)
+      const h2 = Math.atan2(c.y - b.y, c.x - b.x)
+      let dh = Math.abs(h2 - h1)
+      if (dh > Math.PI) dh = 2 * Math.PI - dh
+      return dh < 1e-4 ? Number.POSITIVE_INFINITY : 18 / dh
+    }
+    let minR = Number.POSITIVE_INFINITY
+    for (let k = 0; k < cnt; k++) {
+      const s = k * step
+      if (Math.min(s, total - s) < 32) continue
+      minR = Math.min(minR, radiusAt(s))
+    }
+    expect(minR).toBeGreaterThanOrEqual(18)
+  })
+
   it('buildRibbonPolygon and buildJunctionPolygon produce sane polygons', () => {
     const line = [
       { x: 0, y: 0 },
@@ -366,7 +415,9 @@ describe('sfcShuttleRoute', () => {
       }
 
       // 点包含で特定し、ソースコメント表記（0-based）と一致することも固定する。
-      const idx279 = roadIndexContaining(CONNECTOR_CENTERLINE[2])
+      const p279 = CONNECTOR_CENTERLINE.find((p) => pointInRings(p, roadRings[279]))
+      expect(p279).toBeDefined()
+      const idx279 = roadIndexContaining(p279!)
       const idx97 = roadIndexContaining(CONNECTOR_CENTERLINE[0])
       const idx291 = roadIndexContaining(SHUTTLE_STOPS.find((s) => s.id === 'nursing')!.point)
       expect(idx279).toBe(279)
