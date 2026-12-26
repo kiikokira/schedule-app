@@ -12,9 +12,7 @@ import {
   BUS_ROUTE,
   BUS_ROUTE_LENGTH,
   CONNECTOR_CENTERLINE,
-  CONNECTOR_JUNCTION,
   CONNECTOR_WIDTH,
-  JUNCTION_RADIUS,
   SHUTTLE_STOPS,
   buildJunctionPolygon,
   buildRibbonPolygon,
@@ -122,25 +120,11 @@ function polygonsTouch(
   return false
 }
 
-/** 点を含む（最初の）既存道路の 0-based インデックス。配列順序の意味には依存せず点包含で特定する。 */
+/** 点を含む既存道路の 0-based インデックス（配列順序の意味には依存せず点包含で特定する）。 */
 function roadIndexContaining(p: Point): number {
   const idx = roadRings.findIndex((rings) => pointInRings(p, rings))
   expect(idx).toBeGreaterThanOrEqual(0)
   return idx
-}
-
-/** 四角形スタブの両端中心（短辺2辺の中点、西→東順）。 */
-function quadEndCenters(idx: number): [Point, Point] {
-  const ring = roadRings[idx][0]
-  const edges = ring.map((p, i) => {
-    const q = ring[(i + 1) % ring.length]
-    return { a: p, b: q, len: Math.hypot(q.x - p.x, q.y - p.y) }
-  })
-  const shortEdges = [...edges].sort((e1, e2) => e1.len - e2.len).slice(0, 2)
-  const centers = shortEdges
-    .map((e) => ({ x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2 }))
-    .sort((m1, m2) => m1.x - m2.x)
-  return [centers[0], centers[1]]
 }
 
 function sampleCenterline(path: readonly Point[], step = 3): Point[] {
@@ -181,12 +165,12 @@ describe('sfcShuttleRoute', () => {
   })
 
   it('connector endpoints touch existing road polygons', () => {
-    // 実測: 両端とも既存道路ポリゴン内部（距離0）。設計pxで2以内を要求する。
+    // 両端とも既存道路ポリゴン内部（距離0）。設計pxで2以内を要求する。
     const first = CONNECTOR_CENTERLINE[0]
     const last = CONNECTOR_CENTERLINE[CONNECTOR_CENTERLINE.length - 1]
     expect(distToRoadPolygons(first)).toBeLessThanOrEqual(2)
     expect(distToRoadPolygons(last)).toBeLessThanOrEqual(2)
-    // 看護側端点は看護医療学部棟（B080）フットプリントから15px以内（道路291上）
+    // 看護側端点は看護医療学部棟（B080）フットプリント境界から60px以内（南西側の道路137上）
     const b080 = footprintRings[data.buildings.findIndex((b) => b.bid === 'B080')]
     const d =
       // フットプリント境界までの最小距離
@@ -195,10 +179,10 @@ describe('sfcShuttleRoute', () => {
           ring.map((pt, i) => distToSeg(last, pt, ring[(i + 1) % ring.length])),
         ),
       )
-    expect(d).toBeLessThanOrEqual(20)
+    expect(d).toBeLessThanOrEqual(60)
   })
 
-  it('connector does not cross any building footprint or water', () => {
+  it('connector centerline and ribbon do not touch any building footprint or water', () => {
     for (const p of sampleCenterline(CONNECTOR_CENTERLINE, 3)) {
       for (const rings of footprintRings) {
         expect(pointInRings(p, rings)).toBe(false)
@@ -206,6 +190,13 @@ describe('sfcShuttleRoute', () => {
       for (const rings of waterRings) {
         expect(pointInRings(p, rings)).toBe(false)
       }
+    }
+    const ribbonRings = [buildRibbonPolygon(CONNECTOR_CENTERLINE, CONNECTOR_WIDTH)]
+    for (const rings of footprintRings) {
+      expect(polygonsTouch(ribbonRings, rings)).toBe(false)
+    }
+    for (const rings of waterRings) {
+      expect(polygonsTouch(ribbonRings, rings)).toBe(false)
     }
   })
 
@@ -243,20 +234,17 @@ describe('sfcShuttleRoute', () => {
     expect(maxRoadDist).toBeLessThanOrEqual(2)
   })
 
-  it('sfc-iv stop lies on the connector centerline between nursing and the junction', () => {
-    // 公式ガイドp.33のF・公式シャトル案内画像②・Kanachu平面図より、
-    // SFC-IV停留所は看護と本キャンパスを結ぶ南北道路（接続道路）上にある。
+  it('sfc-iv stop lies on the southern connector near the official predicted point', () => {
+    // 公式予測点 (1251.2,1253.5) 付近の新道路上に SFC-IV 停留所を置く。
     const stop = SHUTTLE_STOPS.find((s) => s.id === 'sfc-iv')!
     let best = Number.POSITIVE_INFINITY
     for (let i = 0; i < CONNECTOR_CENTERLINE.length - 1; i++) {
       best = Math.min(best, distToSeg(stop.point, CONNECTOR_CENTERLINE[i], CONNECTOR_CENTERLINE[i + 1]))
     }
-    // 停留所点は小数1桁に丸めた派生点のため、中心線からの距離は丸め誤差範囲（0.1px）で判定する
-    expect(best).toBeLessThanOrEqual(0.1)
-    // 派生点 (1235.2, 1019.3) の±60pxボックス内に固定する
-    // （派生の根拠と残差に基づく不確かさは stop-position-verification.json を参照）
-    expect(Math.abs(stop.point.x - 1235.2)).toBeLessThanOrEqual(60)
-    expect(Math.abs(stop.point.y - 1019.3)).toBeLessThanOrEqual(60)
+    expect(best).toBeLessThanOrEqual(0.5)
+    // 公式予測点 (1251.2,1253.5) の±60pxボックス内に収まる。
+    expect(Math.abs(stop.point.x - 1251.2)).toBeLessThanOrEqual(60)
+    expect(Math.abs(stop.point.y - 1253.5)).toBeLessThanOrEqual(60)
   })
 
   it('route is a closed loop and stop lengths are strictly increasing', () => {
@@ -296,7 +284,7 @@ describe('sfcShuttleRoute', () => {
       return { best, s: bestS }
     }
     const order = [
-      [1235.2, 1019.3],  // sfc-iv
+      [1251.18, 1254.56], // sfc-iv (new southern road)
       [818.12, 622.4],   // main-hall (east side)
       [853.6, 451.8],    // ring east
       [638.94, 271.25],  // delta (north side, x~639)
@@ -348,42 +336,24 @@ describe('sfcShuttleRoute', () => {
     expect(polygonArea(junction)).toBeGreaterThan(0)
   })
 
-  it('road stub endpoint centers pin the ~296px gap to the east end (not the junction)', () => {
-    // 実測（road-connectivity-verification.json）: 道路293東端中心 (1092.95,997.65) →
-    // 道路291西端中心 (1386.65,1042.18) は297.057pxで「約296px」と一致する。
-    // 416.835pxは道路293西端＝交差点中心 (972.2,997.65) 基準の値であり、
-    // 従来の不一致は基準端点の取り違いが原因だった。
-    const idx293 = roadIndexContaining(CONNECTOR_JUNCTION)
-    const idx291 = roadIndexContaining(SHUTTLE_STOPS.find((s) => s.id === 'nursing')!.point)
-    const [west293, east293] = quadEndCenters(idx293)
-    const [west291] = quadEndCenters(idx291)
-    expect(Math.hypot(west293.x - CONNECTOR_JUNCTION.x, west293.y - CONNECTOR_JUNCTION.y)).toBeLessThanOrEqual(1e-6)
-    expect(Math.hypot(east293.x - west291.x, east293.y - west291.y)).toBeCloseTo(297.057, 1)
-    expect(Math.hypot(west293.x - west291.x, west293.y - west291.y)).toBeCloseTo(416.835, 1)
-  })
-
-  it('junction polygon no longer bulges beyond the ribbon edge', () => {
-    // 旧半径=幅全量では交差点円がリボン縁から9.41pxはみ出していた（実測）。
-    // 半径=半幅では全頂点がリボン内部または縁上に収まる。
-    expect(JUNCTION_RADIUS).toBeCloseTo(CONNECTOR_WIDTH / 2, 9)
-    const ribbon = buildRibbonPolygon(CONNECTOR_CENTERLINE, CONNECTOR_WIDTH)
-    const junction = buildJunctionPolygon(CONNECTOR_JUNCTION, JUNCTION_RADIUS)
-    for (const p of junction) {
-      const outside = pointInRings(p, [ribbon])
-        ? 0
-        : Math.min(...ribbon.map((pt, i) => distToSeg(p, pt, ribbon[(i + 1) % ribbon.length])))
-      expect(outside).toBeLessThanOrEqual(0.01)
+  it('old upper connector road polygons and junction are removed', () => {
+    // 旧道路291/293の領域（旧東側道路・旧交差点）がどの道路ポリゴンにも含まれない。
+    expect(roadRings.some((rings) => pointInRings({ x: 1386.65, y: 1042.18 }, rings))).toBe(false)
+    expect(roadRings.some((rings) => pointInRings({ x: 972.2, y: 997.65 }, rings))).toBe(false)
+    // 新ルートの東側（x > 1050）はすべて看護棟南側の新道路上（y > 1200）を通る。
+    for (const p of sampleCenterline(BUS_ROUTE, 3)) {
+      if (p.x > 1050) expect(p.y).toBeGreaterThan(1200)
     }
   })
 
   it(
-    'road polygon graph connects campus side (279/97) to nursing side (291) through the connector',
+    'road polygon graph connects road97 to road137 through the new southern ribbon',
     () => {
-      // グラフ: 既存道路295件＋新設リボン＋交差点ポリゴン。
+      // グラフ: 既存道路292件＋新設リボン。
       // 辺 = ポリゴン同士の重なり/接触（中心線距離では判定しない）。
       const ribbon = buildRibbonPolygon(CONNECTOR_CENTERLINE, CONNECTOR_WIDTH)
-      const junction = buildJunctionPolygon(CONNECTOR_JUNCTION, JUNCTION_RADIUS)
-      const nodeRings: (readonly (readonly Point[])[])[] = [...roadRings, [ribbon], [junction]]
+      const ribbonIndex = roadRings.length
+      const nodeRings: (readonly (readonly Point[])[])[] = [...roadRings, [ribbon]]
       const nodeBBoxes = nodeRings.map(ringsBBox)
       const adjCache = new Map<number, number[]>()
       const neighbours = (i: number): number[] => {
@@ -414,23 +384,20 @@ describe('sfcShuttleRoute', () => {
         return seen.has(to)
       }
 
-      // 点包含で特定し、ソースコメント表記（0-based）と一致することも固定する。
-      const p279 = CONNECTOR_CENTERLINE.find((p) => pointInRings(p, roadRings[279]))
-      expect(p279).toBeDefined()
-      const idx279 = roadIndexContaining(p279!)
+      // 点包含で道路97（始点）と道路137（終点）を特定する。
+      const last = CONNECTOR_CENTERLINE[CONNECTOR_CENTERLINE.length - 1]
       const idx97 = roadIndexContaining(CONNECTOR_CENTERLINE[0])
-      const idx291 = roadIndexContaining(SHUTTLE_STOPS.find((s) => s.id === 'nursing')!.point)
-      expect(idx279).toBe(279)
-      expect(idx97).toBe(97)
-      expect(idx291).toBe(291)
-
-      // ネガティブコントロール: 新設リボンなしでは既存スタブ同士は接触していない。
-      expect(polygonsTouch(roadRings[idx279], roadRings[roadIndexContaining(CONNECTOR_JUNCTION)])).toBe(false)
-      expect(polygonsTouch(roadRings[idx279], roadRings[idx97])).toBe(false)
-
-      // 本キャンパス側（道路279/97）から看護医療学部側（道路291）へ到達できる。
-      expect(reachable(idx279, idx291)).toBe(true)
-      expect(reachable(idx97, idx291)).toBe(true)
+      const idx137 = roadIndexContaining(last)
+      expect(idx97).not.toBe(idx137)
+      // リボンが両方の既存道路と接触している。
+      expect(polygonsTouch([ribbon], roadRings[idx97])).toBe(true)
+      expect(polygonsTouch([ribbon], roadRings[idx137])).toBe(true)
+      // ネガティブコントロール: 既存道路同士は直接接触していない。
+      expect(polygonsTouch(roadRings[idx97], roadRings[idx137])).toBe(false)
+      // 道路97からリボン経由で道路137へ到達できる。
+      expect(reachable(idx97, ribbonIndex)).toBe(true)
+      expect(reachable(ribbonIndex, idx137)).toBe(true)
+      expect(reachable(idx97, idx137)).toBe(true)
     },
     30000,
   )
