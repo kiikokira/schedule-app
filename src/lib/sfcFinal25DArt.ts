@@ -99,7 +99,7 @@ function drawShuttleConnectorLayer(
     ctx.fillStyle = roadFill
     ctx.fill()
   }
-  // 既存道路と同色・同幅で重ねるため、既存スタブ上にも隙間は生じない。
+  // 既存道路97・137と同色・同幅で重ねるため、リボン端が既存道路と重なる部分にも隙間は生じない。
   fillPolygon(CONNECTOR_RIBBON)
 
   for (const stop of SHUTTLE_STOPS) {

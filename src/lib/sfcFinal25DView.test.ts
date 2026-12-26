@@ -2998,7 +2998,7 @@ describe('Task 3 Final25D controller player integration', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Task 3 (shuttle road): 接続道路・交差点・停留所マーカー・SoKanKan走行の統合
+// Task 3 (shuttle road): 接続道路リボン・停留所マーカー・SoKanKan走行の統合
 // ---------------------------------------------------------------------------
 
 function runShuttleFrames(startTime: number, count: number, stepMs = 100): number {
@@ -3240,7 +3240,9 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     t = runShuttleFrames(t, 3)
     expect(countSoKanKan()).toBeGreaterThan(settledCount)
     const reenteredCount = countSoKanKan()
-    t = runShuttleFrames(t, 15)
+    // 新ルートでは SFC-IV 停留所（看護の次）が近く、再入直後に2.5秒の停車中となる場合がある。
+    // 停車中は再描画を省く仕様のため、停車が明けて走行中の再描画が再開するまで進める。
+    t = runShuttleFrames(t, 40)
     expect(countSoKanKan()).toBeGreaterThan(reenteredCount)
     expect(t).toBeGreaterThan(0)
   })
@@ -3278,7 +3280,7 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     expect(h.controller.getShuttleState()!.state).toBe('dwell')
   })
 
-  it('bakes the connector road, junction and stop markers into drawFinal25DBase with the existing road fill', () => {
+  it('bakes the connector road ribbon only (no junction) and stop markers into drawFinal25DBase with the existing road fill', () => {
     const data = rawMapData()
     const roadFill = data.ground.roads[0].fill
     const expectedRoadFills = data.ground.roads.filter((r) => r.fill === roadFill).length
@@ -3286,9 +3288,9 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     const textOps: ViewTextOp[] = []
     const ctx = createRecordingViewCtx(ops, textOps)
     drawFinal25DBase(ctx, data)
-    // リボン＋交差点の2ポリゴンが同色で追加され、キャッシュ再構築でも残る
+    // リボンのみ（交差点なし）が同色で追加され、キャッシュ再構築でも残る
     const roadColoredFills = ops.filter((o) => o.type === 'fill' && o.fillStyle === roadFill).length
-    expect(roadColoredFills).toBe(expectedRoadFills + 2)
+    expect(roadColoredFills).toBe(expectedRoadFills + 1)
     // 4停留所マーカーのラベルが静的レイヤーに描かれる
     const texts = fillTexts(textOps.length > 0 ? textOps : [])
     for (const stop of SHUTTLE_STOPS) {

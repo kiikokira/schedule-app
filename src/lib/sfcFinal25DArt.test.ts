@@ -18,6 +18,7 @@ import {
   type Final25DLabel,
 } from './sfcFinal25DData'
 import { PHASE10_POLICY } from './sfcLabelPolicy'
+import { SHUTTLE_STOPS } from './sfcShuttleRoute'
 import {
   FINAL25D_MAX_ZOOM_FACTOR,
   computeFitScale,
@@ -164,7 +165,7 @@ afterEach(() => {
 })
 
 describe('drawFinal25DBase production JSON rendering', () => {
-  it('draws the production layer counts with equipment OFF (1344 fills, 81 roof strokes)', () => {
+  it('draws the production layer counts with equipment OFF (1340 fills, 81 roof strokes)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
@@ -183,31 +184,33 @@ describe('drawFinal25DBase production JSON rendering', () => {
       h: data.ground.background.rect[3],
     })
 
-    // ground 304 (green 3 + roads 295 + paths 0 + water 2 + sports 4)
-    // + shuttle connector 10 (ribbon 1 + junction 1 + stop markers 4×2)
-    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 1344
-    expect(fills).toHaveLength(1344)
+    // ground 301 (green 3 + roads 292 + paths 0 + water 2 + sports 4)
+    // + shuttle connector 9 (ribbon 1 + stop markers 4×2, junction none)
+    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 1340
+    expect(fills).toHaveLength(1340)
     expect(strokes).toHaveLength(81)
 
     // Ground layer order: green -> roads -> water -> sports (paths is empty)
     expect(fills.slice(0, 3).map((f) => f.fillStyle)).toEqual(
       data.ground.green_areas.map((s) => s.fill),
     )
-    expect(fills.slice(3, 3 + 295).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(3, 295).map((f) => f.fillStyle)).toEqual(
       data.ground.roads.map((s) => s.fill),
     )
-    expect(fills.slice(298, 300).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(295, 297).map((f) => f.fillStyle)).toEqual(
       data.ground.water.map((s) => s.fill),
     )
-    expect(fills.slice(300, 304).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(297, 301).map((f) => f.fillStyle)).toEqual(
       data.ground.sports_facilities.map((s) => s.fill),
     )
+    // Shuttle connector layer: single ribbon + 4 stop markers × 2 circles
+    expect(fills.slice(301, 310)).toHaveLength(9)
     // Real JSON road / water fills are present in the draw stream
     expect(fills[3].fillStyle).toBe(data.ground.roads[0].fill)
-    expect(fills[298].fillStyle).toBe(data.ground.water[0].fill)
+    expect(fills[295].fillStyle).toBe(data.ground.water[0].fill)
 
-    // Shadows drawn after ground (+ shuttle connector 10), before buildings, with uniform alpha/color
-    const shadowFills = fills.slice(314, 395)
+    // Shadows drawn after ground (+ shuttle connector 9), before buildings, with uniform alpha/color
+    const shadowFills = fills.slice(310, 391)
     expect(shadowFills).toHaveLength(81)
     for (const f of shadowFills) {
       expect(f.fillStyle).toBe(data.shadows.color)
@@ -216,7 +219,7 @@ describe('drawFinal25DBase production JSON rendering', () => {
 
     // Buildings drawn from JSON with walls -> bands -> roofs per building
     const firstBuilding = data.buildings[0]
-    const buildingFills = fills.slice(395)
+    const buildingFills = fills.slice(391)
     expect(buildingFills).toHaveLength(949)
     const wallIndex = buildingFills.findIndex((f) => f.fillStyle === firstBuilding.colors.wall)
     const bandIndex = buildingFills.findIndex(
@@ -244,13 +247,13 @@ describe('drawFinal25DBase production JSON rendering', () => {
     })
   })
 
-  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 2506 fills)', () => {
+  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 2502 fills)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: true })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(2506)
-    expect(fills.slice(0, 1344)).toHaveLength(1344)
+    expect(fills).toHaveLength(2502)
+    expect(fills.slice(0, 1340)).toHaveLength(1340)
 
     const accessibility = data.equipmentLayers.accessibility.paths
     const direction = data.equipmentLayers.direction_markers.paths
@@ -259,18 +262,47 @@ describe('drawFinal25DBase production JSON rendering', () => {
     expect(direction).toHaveLength(46)
     expect(facilities).toHaveLength(29)
 
-    expect(fills.slice(1344, 1344 + 1087).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(1340, 1340 + 1087).map((f) => f.fillStyle)).toEqual(
       accessibility.map((s) => s.fill),
     )
-    expect(fills.slice(2431, 2431 + 46).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(2427, 2427 + 46).map((f) => f.fillStyle)).toEqual(
       direction.map((s) => s.fill),
     )
-    expect(fills.slice(2477, 2506).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(2473, 2502).map((f) => f.fillStyle)).toEqual(
       facilities.map((item) => item.fill),
     )
-    expect(fills[1344].fillStyle).toBe(accessibility[0].fill)
-    expect(fills[2431].fillStyle).toBe(direction[0].fill)
-    expect(fills[2477].fillStyle).toBe(facilities[0].fill)
+    expect(fills[1340].fillStyle).toBe(accessibility[0].fill)
+    expect(fills[2427].fillStyle).toBe(direction[0].fill)
+    expect(fills[2473].fillStyle).toBe(facilities[0].fill)
+  })
+
+  it('draws every shuttle stop marker and label centered on SHUTTLE_STOPS point (no offset)', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBase(ctx, data, { showEquipment: false })
+
+    const arcs = ops.filter((o): o is Extract<PathOp, { type: 'arc' }> => o.type === 'arc')
+    const fillsText = ops.filter((o): o is TextOp => o.type === 'fillText')
+    const hasArc = (x: number, y: number, radius: number): boolean =>
+      arcs.some(
+        (a) =>
+          Math.abs(a.x - x) < 1e-9 &&
+          Math.abs(a.y - y) < 1e-9 &&
+          a.radius === radius,
+      )
+
+    for (const stop of SHUTTLE_STOPS) {
+      expect(hasArc(stop.point.x, stop.point.y, 7), `outer ring arc for ${stop.id}`).toBe(true)
+      expect(hasArc(stop.point.x, stop.point.y, 4.5), `inner fill arc for ${stop.id}`).toBe(true)
+      const label = fillsText.find(
+        (o) =>
+          o.text === stop.label &&
+          Math.abs(o.x - stop.point.x) < 1e-9 &&
+          Math.abs(o.y - (stop.point.y - 9)) < 1e-9,
+      )
+      expect(label, `label at stop.point.y - 9 for ${stop.id}`).toBeDefined()
+    }
+    expect(arcs).toHaveLength(SHUTTLE_STOPS.length * 2)
   })
 })
 

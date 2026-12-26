@@ -29,7 +29,7 @@ import {
   type Point,
 } from './sfcFinal25DProjection'
 import { final25DLabelFontSizePx, layoutFinal25DLabels } from './sfcFinal25DArt'
-import { CONNECTOR_CENTERLINE, CONNECTOR_JUNCTION } from './sfcShuttleRoute'
+import { CONNECTOR_CENTERLINE } from './sfcShuttleRoute'
 
 const data = validateFinal25DMapData(JSON.parse(mapRaw) as unknown)
 const P = data.meta.projection.params
@@ -189,7 +189,7 @@ describe('camera fit / zoom / pan / density', () => {
     { label: '430x932 landscape', width: 932, height: 430 },
   ]
   it.each(phoneSizes)(
-    'initial fit contains nursing building + label + connector + junction ($label)',
+    'initial fit contains nursing building + label + connector ribbon ($label)',
     ({ width, height }) => {
       const viewport: Final25DViewport = { width, height }
       const cam = fitCamera(MAP_W, MAP_H, viewport)
@@ -220,13 +220,11 @@ describe('camera fit / zoom / pan / density', () => {
       expect(anchor.y - fontPx).toBeGreaterThanOrEqual(0)
       expect(anchor.y + fontPx * 0.25).toBeLessThanOrEqual(viewport.height)
 
-      // 接続道路中心線と交差点
+      // 接続道路中心線（リボン）
       for (const p of CONNECTOR_CENTERLINE) {
         const s = mapToCanvas(cam, viewport, p)
         expect(inside(s.x, s.y, 0)).toBe(true)
       }
-      const junction = mapToCanvas(cam, viewport, CONNECTOR_JUNCTION)
-      expect(inside(junction.x, junction.y, 0)).toBe(true)
 
       // 全体fitが維持されること（極端な縮小でないこと）
       expect(cam.scale).toBe(cam.fitScale)

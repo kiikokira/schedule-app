@@ -118,7 +118,7 @@ describe('SFC final 2.5D data loading / integrity', () => {
     }
 
     expect(data.ground.green_areas).toHaveLength(3)
-    expect(data.ground.roads).toHaveLength(295)
+    expect(data.ground.roads).toHaveLength(292)
     expect(data.ground.paths).toHaveLength(0)
     expect(data.ground.water).toHaveLength(2)
     expect(data.ground.sports_facilities).toHaveLength(4)
