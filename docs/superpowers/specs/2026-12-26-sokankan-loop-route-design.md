@@ -120,9 +120,9 @@ SoKanKanバスの走行ルートが、λ館/Θ館周辺の西側細道・Δ館�
 
 ## Builder check での確認事項と回答
 
-1. **確定座標の供給**: 解析出力の `CONNECTOR_CENTERLINE`（43点）と `LOOP_CONTROL_POINTS`（175点）を `docs/superpowers/specs/2026-12-26-sokankan-loop-route-geometry.md` に逐語で記載した。実装はこれをそのまま埋め込み、再生成しない（リング179点も `LOOP_CONTROL_POINTS` に内包済み）。停留所 `main-hall`/`delta` は同ルート上の最近傍点座標をそのまま使い、`stopLengths` の1e-6一致を満たす。
+1. **確定座標の供給**: 解析出力の `CONNECTOR_CENTERLINE`（43点）と `LOOP_CONTROL_POINTS`（175点）を `docs/superpowers/specs/2026-12-26-sokankan-loop-route-geometry.md` に逐語で記載した。実装はこれをそのまま埋め込み、再生成しない（リング179点も `LOOP_CONTROL_POINTS` に内包済み）。停留所 `main-hall`/`delta`/`sfc-iv` は同ルート上の最近傍点座標（解析出力の丸め値ではなく `pointAtLength` で求めたスナップ座標、計画書の丸め値とは最大約5e-4px の差）を使い、`stopLengths` の1e-6一致を満たす。
 2. **看護ループ継ぎ目の旋回**: 接続道路を往復する形状では、`s=0` に到達した瞬間に西向きへ切り替わる。既存の最大旋回速度2.2rad/sで2.5s停車中に180°旋回が完了する（1.43s）ため、leg-awareな特別扱いは追加しない。ただし到着直前（sが全長の約3.5px手前）は `smoothedAngleAt`（±14px）の前後サンプルが同じ接続道路を往復して分離が7px未満になるため、フォールバックを `here→ahead` ではなく局所接線 `pointAtLength(BUS_ROUTE, s).angle` とし、到着まで東向きを維持して旋回を停車中に限定する（回帰テストで検証。`s=0` では局所接線が西向きになる）。
-3. **バス矩形-建物非干渉の検証対象**: 実際の走行モーション（`createShuttleMotion` の `point` と `angle`、1/60sステップ）から車体矩形（幅18.82×長さ43.29、`SHUTTLE_BUS_WIDTH`/`SHUTTLE_BUS_LENGTH`）を作り、走行中（速度>0）の全サンプルで建物フットプリントと交差しないことをテストする。停車中の看護折り返し回転は現行踏襲のため対象外（解析でも走行中衝突0を確認済み。回転中は現行と同じ挙動で、看護停留所中心から約14.5pxのB080角と車体矩形が重なる既知の制限として設計上対象外。停車中の固定中心回転は本変更で導入したものではない）。
+3. **バス矩形-建物非干渉の検証対象**: 実際の走行モーション（`createShuttleMotion` の `point` と `angle`、1/60sステップ）から車体矩形（幅18.82×長さ43.29、`SHUTTLE_BUS_WIDTH`/`SHUTTLE_BUS_LENGTH`）を作り、走行中（`state !== 'dwell'` かつ速度>1px/s）の全サンプルで建物フットプリントと交差しないことをテストする。停車中の看護折り返し回転は現行踏襲のため対象外（解析でも走行中衝突0を確認済み。回転中は現行と同じ挙動で、看護停留所中心から約14.5pxのB080角と車体矩形が重なる既知の制限として設計上対象外。停車中の固定中心回転は本変更で導入したものではない）。
 
 ## 未確認事項（推定として明記）
 

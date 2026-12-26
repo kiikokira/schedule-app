@@ -110,7 +110,7 @@ Expected: 新ルートテストが失敗（現行ルートは周回順・半径�
 - [ ] **Step 3: `src/lib/sfcShuttleRoute.ts` を実装**
 
 - ヘッダーコメントを新方針（外周一方向ループ、接続道路西端R24合流、既存道路・JSON不変）に更新。
-- `SHUTTLE_STOPS` の `main-hall` を `{ x: 818.124204, y: 622.401035 }`、`delta` を `{ x: 638.939894, y: 271.246311 }`、`sfc-iv` を `{ x: 1235.200843, y: 1019.294336 }` に変更（nursing は現行）。
+- `SHUTTLE_STOPS` の `main-hall` を `{ x: 818.124204, y: 622.401035 }`、`delta` を `{ x: 638.939894, y: 271.246311 }`、`sfc-iv` を `{ x: 1235.200843, y: 1019.294336 }` に近傍へ変更（nursing は現行）。実装値は `pointAtLength` によるスナップ座標（丸め差最大約5e-4px、1e-6一致のため）。
 - `CONNECTOR_CENTERLINE` を geometry doc の43点配列に差し替え。コメントで「西端R24合流＋R20フィレット、先頭=道路97内部、末尾=道路291内部」を明記。
 - `OUTBOUND_ROUTE` を削除し、`LOOP_CONTROL_POINTS`（geometry docの175点、非export）と以下を追加:
   ```ts
