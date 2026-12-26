@@ -59,6 +59,27 @@ import {
   type Final25DInteractionInfo,
 } from './sfcFinal25DFacilities'
 import { drawFinal25DPlayer } from './sfcFinal25DPlayerArt'
+import {
+  createShuttleMotion,
+  drawShuttleGlbBus,
+  SHUTTLE_BUS_WIDTH,
+  type ShuttleMotion,
+  type ShuttleMotionSnapshot,
+} from './sfcShuttleBus'
+import {
+  createShuttleGlbRenderer,
+  type ShuttleGlbRenderer,
+  type ShuttleGlbStateSnapshot,
+} from './sfcShuttleGlb'
+
+export type Final25DShuttleState = ShuttleMotionSnapshot & {
+  /** prefers-reduced-motion 有効時はアニメーションせず停留所位置に静止する。 */
+  reducedMotion: boolean
+  /** 現在 rAF ループでバスを進めているか（非表示・reduced・破棄時は false）。 */
+  running: boolean
+  /** GLBレンダラの状態・エラー理由（additive）。loading/error の間バスは描かれない。 */
+  glb: ShuttleGlbStateSnapshot
+}
 
 export type Final25DPlayerOptions = Final25DPlayerInit & {
   /** Initial overview -> player camera transition. 0 disables animation; default 200. */
@@ -82,6 +103,8 @@ export type Final25DViewOptions = {
   onPlayerChange?: (state: Final25DPlayerState) => void
   onInteractionChange?: (info: Final25DInteractionInfo) => void
   onControlsReady?: () => void
+  /** シャトルバスGLBレンダラ。省略時は実WebGLレンダラを生成し、生成直後にロードを開始する。 */
+  shuttleGlbRenderer?: ShuttleGlbRenderer
 }
 
 export type Final25DViewController = {
@@ -100,6 +123,7 @@ export type Final25DViewController = {
   triggerInteraction(): boolean
   getInteractionInfo(): Final25DInteractionInfo
   getPlayerState(): Final25DPlayerState | null
+  getShuttleState(): Final25DShuttleState | null
   destroy(): void
 }
 
@@ -120,6 +144,10 @@ const PLAYER_WALK_HALF_CYCLE_S = 0.16
 const PLAYER_MAX_DT_S = 0.05
 const PLAYER_STALE_GAP_S = 0.2
 const PLAYER_FALLBACK_DT_S = 1 / 60
+// バス進行の1フレーム最大dt（タブ復帰直後などの大きな隙間を吸収する）。
+const SHUTTLE_MAX_DT_S = 0.1
+const SHUTTLE_REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+const SHUTTLE_GLB_URL = `${import.meta.env.BASE_URL}models/sfc-shuttle/sokankan-simple-lowpoly.glb`
 const PLAYER_KEYS = new Set([
   'w',
   'a',
@@ -322,6 +350,50 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
   let lastDensity: 'overview' | 'detail' = labelDensityForCamera(cam)
   let lastPlacedLabels: Final25DPlacedLabel[] = []
 
+  // ---- シャトルバス（SoKanKan） -------------------------------------------
+  const shuttleMotion: ShuttleMotion = createShuttleMotion()
+  let shuttleSnapshot: ShuttleMotionSnapshot = shuttleMotion.update(0)
+  const shuttleReducedQuery: MediaQueryList | null =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(SHUTTLE_REDUCED_MOTION_QUERY)
+      : null
+  let shuttleReducedMotion = Boolean(shuttleReducedQuery?.matches)
+  let shuttleLastFrameTime: number | null = null
+  // バス停車中・画面外など描画入力が前フレームと同一のときは再描画を省く（下記 shuttleRenderKey）。
+  // 外部要因（パン/ズーム/選択/ラベル更新等）で scheduleDraw された場合は常に再描画する。
+  let lastRenderedShuttleKey: string | null = null
+  let forceNextRender = true
+  // GLB: 生成直後にロード開始。ready になるまでバスは描かず（2D代替もしない）、
+  // error は console.error に記録し getShuttleState().glb で観測可能にする。
+  const shuttleGlbRenderer: ShuttleGlbRenderer =
+    options.shuttleGlbRenderer ?? createShuttleGlbRenderer()
+  let lastReportedGlbError: string | null = null
+  function reportShuttleGlbErrorIfNew(): void {
+    const s = shuttleGlbRenderer.getState()
+    if (s.state === 'error' && s.error && s.error !== lastReportedGlbError) {
+      lastReportedGlbError = s.error
+      console.error(`[sfcFinal25DView] shuttle GLB error: ${s.error} (${s.url ?? SHUTTLE_GLB_URL})`)
+    }
+  }
+  void shuttleGlbRenderer
+    .load(SHUTTLE_GLB_URL)
+    .then((snapshot) => {
+      if (destroyed) return
+      if (snapshot.state === 'error') {
+        reportShuttleGlbErrorIfNew()
+      } else if (snapshot.state === 'ready') {
+        // 停車中スキップを破って次フレームでGLBバスを表示する。
+        scheduleDraw()
+      }
+    })
+    .catch((err: unknown) => {
+      if (!destroyed) {
+        console.error(
+          `[sfcFinal25DView] shuttle GLB load failed: ${err instanceof Error ? err.message : String(err)}`,
+        )
+      }
+    })
+
   let cacheCanvas: HTMLCanvasElement | null = null
   let cacheTier = 0
   let cacheEquip: boolean | null = null
@@ -411,8 +483,98 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     }
   }
 
+  function isShuttleHidden(): boolean {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden'
+  }
+
+  function isShuttleRunning(): boolean {
+    return !destroyed && !shuttleReducedMotion && !isShuttleHidden()
+  }
+
+  /**
+   * バスモーションを1フレーム進める。既存の scheduleDraw ループに統合し、
+   * 別ループを増やさない。停止条件（reduced-motion / 非表示 / 破棄）のときは
+   * 次フレームを要求せず、位置は現在スナップショットのまま静止する。
+   * 戻り値 true の間、scheduleDraw がループを継続する。
+   */
+  function tickShuttle(frameNow: number): boolean {
+    if (destroyed || shuttleReducedMotion || isShuttleHidden()) {
+      shuttleLastFrameTime = null
+      return false
+    }
+    if (shuttleLastFrameTime === null || !Number.isFinite(frameNow)) {
+      shuttleLastFrameTime = Number.isFinite(frameNow) ? frameNow : null
+      return true
+    }
+    const gap = (frameNow - shuttleLastFrameTime) / 1000
+    shuttleLastFrameTime = frameNow
+    if (!Number.isFinite(gap) || gap <= 0) return true
+    shuttleSnapshot = shuttleMotion.update(Math.min(gap, SHUTTLE_MAX_DT_S))
+    return true
+  }
+
+  /**
+   * 再描画の要否判定キー。ループ内フレーム（runPlayerFrame / tickShuttle）で変化する
+   * 入力（カメラ・選択・プレイヤー・バス位置）だけを含める。バスが画面外のときは
+   * バス位置を含めないため、画面外を走る間は再描画されない（マージンは車体サイズ＋余白）。
+   */
+  function shuttleRenderKey(): string {
+    const scaleX = cam.scale * FINAL25D_HORIZONTAL_COMPENSATION
+    const busScreenX = viewport.width / 2 + (shuttleSnapshot.point.x - cam.cx) * scaleX
+    const busScreenY = viewport.height / 2 + (shuttleSnapshot.point.y - cam.cy) * cam.scale
+    const margin = 48 + 40 * Math.max(scaleX, cam.scale)
+    const busOffScreen =
+      busScreenX < -margin ||
+      busScreenX > viewport.width + margin ||
+      busScreenY < -margin ||
+      busScreenY > viewport.height + margin
+    const shuttlePart = busOffScreen
+      ? 'off'
+      : `${shuttleSnapshot.point.x}|${shuttleSnapshot.point.y}|${shuttleSnapshot.angle}`
+    const playerPart = player
+      ? [
+          player.x,
+          player.y,
+          player.facing,
+          player.moving ? 1 : 0,
+          player.mode,
+          player.buildingId ?? '',
+          player.spawned ? 1 : 0,
+          player.currentEntranceId ?? '',
+          player.indoorMapState ?? '',
+          player.transitionState ?? '',
+          walkAnimTime,
+        ].join('|')
+      : ''
+    return [
+      viewport.width,
+      viewport.height,
+      cam.cx,
+      cam.cy,
+      cam.scale,
+      cam.fitScale,
+      selectedBid ?? '',
+      playerPart,
+      shuttlePart,
+    ].join('/')
+  }
+
+  function getShuttleState(): Final25DShuttleState | null {
+    if (destroyed) return null
+    return {
+      ...shuttleSnapshot,
+      point: { ...shuttleSnapshot.point },
+      reducedMotion: shuttleReducedMotion,
+      running: isShuttleRunning(),
+      glb: shuttleGlbRenderer.getState(),
+    }
+  }
+
   // ---- 描画スケジュール -------------------------------------------------
-  function scheduleDraw(): void {
+  function scheduleDraw(fromLoop = false): void {
+    // ループ継続のための再予約以外（操作API・イベント・キャッシュ再構築）は
+    // 次フレームでの再描画を保証する。予約済みでもフラグだけ立てておく。
+    if (!fromLoop) forceNextRender = true
     if (destroyed || rafId !== null || !ctx) return
     const run = (frameTime?: number): void => {
       rafId = null
@@ -422,10 +584,19 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
         typeof frameTime === 'number' && Number.isFinite(frameTime)
           ? frameTime
           : performance.now()
-      const keepGoing = hasPlayer ? runPlayerFrame(now) : false
+      const playerKeepGoing = hasPlayer ? runPlayerFrame(now) : false
       if (destroyed) return
-      render()
-      if (keepGoing && !destroyed && rafId === null) scheduleDraw()
+      const shuttleKeepGoing = tickShuttle(now)
+      if (destroyed) return
+      // 描画入力が前回描画と同一（バス停車中・画面外など）なら再描画を省き、
+      // フレーム予約だけを続ける（モーション更新は tickShuttle で継続する）。
+      const renderKey = shuttleRenderKey()
+      if (forceNextRender || renderKey !== lastRenderedShuttleKey) {
+        render()
+        lastRenderedShuttleKey = renderKey
+      }
+      forceNextRender = false
+      if ((playerKeepGoing || shuttleKeepGoing) && !destroyed && rafId === null) scheduleDraw(true)
     }
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       rafSource = 'raf'
@@ -914,6 +1085,27 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
       ctx.drawImage(cacheCanvas, 0, 0, mapW, mapH)
       ctx.restore()
     }
+    // SoKanKanバス: キャッシュ画像と同じカメラ変換で描く（ズーム／パンでずれない）。
+    // 選択・プレイヤー・ラベルより前に置き、既存の奥行き描画（プレイヤー遮蔽建物の再描画）順序を壊さない。
+    // GLB ready のときだけオフスクリーン描画し、同一変換下で接地アンカー付き矩形に合成する。
+    // loading/error では何も描かない（2D代替なし）。render() 自体がスキップ条件外でしか
+    // 呼ばれないため、フレームを描かないときはオフスクリーン描画も走らない。
+    if (typeof ctx.drawImage === 'function') {
+      ctx.save()
+      ctx.translate(vw / 2, vh / 2)
+      ctx.scale(cam.scale * FINAL25D_HORIZONTAL_COMPENSATION, cam.scale)
+      ctx.translate(-cam.cx, -cam.cy)
+      drawShuttleGlbBus(
+        ctx,
+        shuttleGlbRenderer,
+        shuttleSnapshot.point,
+        shuttleSnapshot.angle,
+        SHUTTLE_BUS_WIDTH,
+        cam.scale * pixelScaleY,
+      )
+      reportShuttleGlbErrorIfNew()
+      ctx.restore()
+    }
     if (selectedBid) drawFinal25DSelection(ctx, geometry, selectedBid, cam, viewport)
     if (player && player.spawned && player.mode === 'outdoor') {
       const frame: 0 | 1 =
@@ -1384,6 +1576,20 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     stopInputMovement(performance.now())
   }
 
+  const onShuttleVisibilityChange = (): void => {
+    if (destroyed) return
+    // 非表示時は次フレーム以降 tickShuttle が継続しない。再表示時は時計をリセットして再開する。
+    shuttleLastFrameTime = null
+    if (!shuttleReducedMotion && !isShuttleHidden()) scheduleDraw()
+  }
+
+  const onShuttleReducedMotionChange = (e: MediaQueryListEvent): void => {
+    if (destroyed) return
+    shuttleReducedMotion = Boolean(e?.matches ?? shuttleReducedQuery?.matches)
+    shuttleLastFrameTime = null
+    if (!shuttleReducedMotion && !isShuttleHidden()) scheduleDraw()
+  }
+
   canvas.addEventListener('pointerdown', onPointerDown)
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)
@@ -1397,6 +1603,16 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     window.addEventListener('blur', onPlayerBlur)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onPlayerVisibilityChange)
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onShuttleVisibilityChange)
+  }
+  if (shuttleReducedQuery) {
+    if (typeof shuttleReducedQuery.addEventListener === 'function') {
+      shuttleReducedQuery.addEventListener('change', onShuttleReducedMotionChange)
+    } else if (typeof shuttleReducedQuery.addListener === 'function') {
+      shuttleReducedQuery.addListener(onShuttleReducedMotionChange)
     }
   }
   const visualViewport = (
@@ -1437,6 +1653,18 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
         document.removeEventListener('visibilitychange', onPlayerVisibilityChange)
       }
     }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onShuttleVisibilityChange)
+    }
+    if (shuttleReducedQuery) {
+      if (typeof shuttleReducedQuery.removeEventListener === 'function') {
+        shuttleReducedQuery.removeEventListener('change', onShuttleReducedMotionChange)
+      } else if (typeof shuttleReducedQuery.removeListener === 'function') {
+        shuttleReducedQuery.removeListener(onShuttleReducedMotionChange)
+      }
+    }
+    shuttleLastFrameTime = null
+    shuttleGlbRenderer.dispose()
     if (visualViewport && typeof visualViewport.removeEventListener === 'function') {
       visualViewport.removeEventListener('resize', onResize)
     }
@@ -1493,6 +1721,7 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     triggerInteraction,
     getInteractionInfo,
     getPlayerState,
+    getShuttleState,
     destroy,
   }
 }

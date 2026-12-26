@@ -4,6 +4,7 @@ import mapRaw from '../../public/maps/sfc-final-2.5d.json?raw'
 import { validateFinal25DMapData } from './sfcFinal25DData'
 import {
   FINAL25D_DETAIL_ZOOM_THRESHOLD,
+  FINAL25D_FIT_PADDING,
   FINAL25D_HORIZONTAL_COMPENSATION,
   FINAL25D_MAX_ZOOM_FACTOR,
   computeFitScale,
@@ -27,7 +28,8 @@ import {
   type Final25DViewport,
   type Point,
 } from './sfcFinal25DProjection'
-import { layoutFinal25DLabels } from './sfcFinal25DArt'
+import { final25DLabelFontSizePx, layoutFinal25DLabels } from './sfcFinal25DArt'
+import { CONNECTOR_CENTERLINE, CONNECTOR_JUNCTION } from './sfcShuttleRoute'
 
 const data = validateFinal25DMapData(JSON.parse(mapRaw) as unknown)
 const P = data.meta.projection.params
@@ -120,8 +122,8 @@ describe('horizontal squash compensation', () => {
     const fit = fitCamera(MAP_W, MAP_H, viewport)
     expect(fit.fitScale).toBeCloseTo(
       Math.min(
-        (viewport.width - 16) / (MAP_W * FINAL25D_HORIZONTAL_COMPENSATION),
-        (viewport.height - 16) / MAP_H,
+        (viewport.width - FINAL25D_FIT_PADDING * 2) / (MAP_W * FINAL25D_HORIZONTAL_COMPENSATION),
+        (viewport.height - FINAL25D_FIT_PADDING * 2) / MAP_H,
       ),
       9,
     )
@@ -172,6 +174,65 @@ describe('camera fit / zoom / pan / density', () => {
     expect(labelDensityForCamera(cam)).toBe('overview')
     expect(labelsForCamera(data.labels, cam)).toHaveLength(4)
   })
+
+  // スマホ代表サイズ（縦・横）すべてで初期fit時に看護医療学部棟＋ラベル＋
+  // 接続道路＋交差点が画面内に収まること。ラベルは最小12px・画面空間描画のため
+  // 地図矩形のフィットだけでは右端からはみ出す（2026-12-25監査スクショ由来の回帰防止）。
+  const phoneSizes: { label: string; width: number; height: number }[] = [
+    { label: '375x667 portrait', width: 375, height: 667 },
+    { label: '375x667 landscape', width: 667, height: 375 },
+    { label: '390x844 portrait', width: 390, height: 844 },
+    { label: '390x844 landscape', width: 844, height: 390 },
+    { label: '402x874 portrait', width: 402, height: 874 },
+    { label: '402x874 landscape', width: 874, height: 402 },
+    { label: '430x932 portrait', width: 430, height: 932 },
+    { label: '430x932 landscape', width: 932, height: 430 },
+  ]
+  it.each(phoneSizes)(
+    'initial fit contains nursing building + label + connector + junction ($label)',
+    ({ width, height }) => {
+      const viewport: Final25DViewport = { width, height }
+      const cam = fitCamera(MAP_W, MAP_H, viewport)
+      const inside = (x: number, y: number, margin: number) =>
+        x >= margin && x <= viewport.width - margin && y >= margin && y <= viewport.height - margin
+
+      // 看護医療学部棟（B080）の屋根・壁・帯の全ポリゴン頂点
+      const nursing = data.buildings.find((b) => b.bid === 'B080')!
+      const nursingPts = [...nursing.roofs, ...nursing.walls, ...nursing.bands].flatMap((d) =>
+        parsePathRings(d),
+      )
+      expect(nursingPts.length).toBeGreaterThan(0)
+      for (const ring of nursingPts) {
+        for (const p of ring) {
+          const s = mapToCanvas(cam, viewport, p)
+          expect(inside(s.x, s.y, 0)).toBe(true)
+        }
+      }
+
+      // ラベル箱（画面空間・最小12px前提）。縁取り分として4pxの内側余白を要求する
+      const label = data.labels.overview.find((l) => l.text === '看護医療学部棟')!
+      const fontPx = final25DLabelFontSizePx(cam, 'official')
+      const textW = [...label.text].length * fontPx
+      const padX = Math.max(3, fontPx * 0.25)
+      const anchor = mapToCanvas(cam, viewport, { x: label.x, y: label.y })
+      expect(anchor.x - textW / 2 - padX).toBeGreaterThanOrEqual(4)
+      expect(anchor.x + textW / 2 + padX).toBeLessThanOrEqual(viewport.width - 4)
+      expect(anchor.y - fontPx).toBeGreaterThanOrEqual(0)
+      expect(anchor.y + fontPx * 0.25).toBeLessThanOrEqual(viewport.height)
+
+      // 接続道路中心線と交差点
+      for (const p of CONNECTOR_CENTERLINE) {
+        const s = mapToCanvas(cam, viewport, p)
+        expect(inside(s.x, s.y, 0)).toBe(true)
+      }
+      const junction = mapToCanvas(cam, viewport, CONNECTOR_JUNCTION)
+      expect(inside(junction.x, junction.y, 0)).toBe(true)
+
+      // 全体fitが維持されること（極端な縮小でないこと）
+      expect(cam.scale).toBe(cam.fitScale)
+      expect(labelDensityForCamera(cam)).toBe('overview')
+    },
+  )
 
   it.each(viewports)('zoom clamps to min=fit and max=fit*4 and keeps anchor fixed (%o)', (viewport) => {
     const fit = fitCamera(MAP_W, MAP_H, viewport)

@@ -14,6 +14,15 @@ import {
   type Final25DViewport,
 } from './sfcFinal25DProjection'
 import type { Final25DGeometry } from './sfcFinal25DPicking'
+import {
+  buildJunctionPolygon,
+  buildRibbonPolygon,
+  CONNECTOR_CENTERLINE,
+  CONNECTOR_JUNCTION,
+  CONNECTOR_WIDTH,
+  JUNCTION_RADIUS,
+  SHUTTLE_STOPS,
+} from './sfcShuttleRoute'
 
 const FONT_STACK = '"Yu Gothic", "Yu Gothic UI", Meiryo, "MS Gothic", sans-serif'
 
@@ -74,6 +83,72 @@ export function drawFinal25DBuilding(ctx: CanvasRenderingContext2D, b: Final25DB
   }
 }
 
+// SoKanKan接続道路の静的形状（モジュール読み込み時に1回だけ生成）。
+const CONNECTOR_RIBBON = buildRibbonPolygon(CONNECTOR_CENTERLINE, CONNECTOR_WIDTH)
+const CONNECTOR_JUNCTION_POLYGON = buildJunctionPolygon(CONNECTOR_JUNCTION, JUNCTION_RADIUS)
+// 停留所マーカーの路肩オフセット（設計px）。停留所点の道路中心からずらし、
+// 建物フットプリントを避けてマーカー＋ラベルを置く。
+const SHUTTLE_STOP_MARKER_OFFSETS: Readonly<Record<string, { x: number; y: number }>> = {
+  nursing: { x: 0, y: -16 },
+  // SFC-IVは停留所点を接続道路上 (1235.2,1019.3) に置くため（路肩位置は未検証）、
+  // マーカーも同位置（y+6のみ）で緑地にはみ出さないよう最小調整。
+  'sfc-iv': { x: 0, y: 6 },
+  // 本館・デルタ館はTask 4検証で建物フットプリント重なりを確認し、
+  // 道路上に収まる最小オフセットへ調整（詳細は検証レポート参照）。
+  'main-hall': { x: -12, y: -8 },
+  delta: { x: -16, y: 26 },
+}
+const SHUTTLE_STOP_MARKER_FILL = '#2f6f5e'
+const SHUTTLE_STOP_MARKER_RING = '#ffffff'
+const SHUTTLE_STOP_LABEL_FILL = '#1f3d34'
+
+function drawShuttleConnectorLayer(
+  ctx: CanvasRenderingContext2D,
+  roadFill: string,
+): void {
+  const fillPolygon = (pts: readonly { x: number; y: number }[]): void => {
+    if (pts.length === 0) return
+    ctx.beginPath()
+    ctx.moveTo(pts[0].x, pts[0].y)
+    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y)
+    ctx.closePath()
+    ctx.fillStyle = roadFill
+    ctx.fill()
+  }
+  // 既存道路と同色・同幅で重ねるため、既存スタブ上にも隙間は生じない。
+  fillPolygon(CONNECTOR_RIBBON)
+  fillPolygon(CONNECTOR_JUNCTION_POLYGON)
+
+  for (const stop of SHUTTLE_STOPS) {
+    const off = SHUTTLE_STOP_MARKER_OFFSETS[stop.id] ?? { x: 0, y: 0 }
+    const mx = stop.point.x + off.x
+    const my = stop.point.y + off.y
+    ctx.save()
+    if (typeof ctx.arc === 'function') {
+      ctx.beginPath()
+      ctx.arc(mx, my, 7, 0, Math.PI * 2)
+      ctx.fillStyle = SHUTTLE_STOP_MARKER_RING
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(mx, my, 4.5, 0, Math.PI * 2)
+      ctx.fillStyle = SHUTTLE_STOP_MARKER_FILL
+      ctx.fill()
+    } else {
+      ctx.fillStyle = SHUTTLE_STOP_MARKER_FILL
+      ctx.fillRect(mx - 5, my - 5, 10, 10)
+    }
+    ctx.font = `700 13px ${FONT_STACK}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'bottom'
+    ctx.lineWidth = 3
+    ctx.strokeStyle = SHUTTLE_STOP_MARKER_RING
+    if (typeof ctx.strokeText === 'function') ctx.strokeText(stop.label, mx, my - 9)
+    ctx.fillStyle = SHUTTLE_STOP_LABEL_FILL
+    ctx.fillText(stop.label, mx, my - 9)
+    ctx.restore()
+  }
+}
+
 export type Final25DDrawOptions = { showEquipment?: boolean }
 
 /**
@@ -104,6 +179,10 @@ export function drawFinal25DBase(
   drawShapes(data.ground.paths)
   drawShapes(data.ground.water)
   drawShapes(data.ground.sports_facilities)
+
+  // SoKanKan接続道路＋交差点＋停留所マーカー（既存道路の上・建物の下）。
+  // 色は既存道路の fill（最初の道路に合わせる）に統一する。
+  drawShuttleConnectorLayer(ctx, data.ground.roads[0]?.fill ?? '#fbfaf5')
 
   // 影は全建物の手前に一括描画（統一オフセット・統一色）
   ctx.globalAlpha = data.shadows.opacity

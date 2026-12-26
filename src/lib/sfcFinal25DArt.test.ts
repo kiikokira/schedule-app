@@ -164,7 +164,7 @@ afterEach(() => {
 })
 
 describe('drawFinal25DBase production JSON rendering', () => {
-  it('draws the production layer counts with equipment OFF (1334 fills, 81 roof strokes)', () => {
+  it('draws the production layer counts with equipment OFF (1344 fills, 81 roof strokes)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
@@ -184,8 +184,9 @@ describe('drawFinal25DBase production JSON rendering', () => {
     })
 
     // ground 304 (green 3 + roads 295 + paths 0 + water 2 + sports 4)
-    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 1334
-    expect(fills).toHaveLength(1334)
+    // + shuttle connector 10 (ribbon 1 + junction 1 + stop markers 4×2)
+    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 1344
+    expect(fills).toHaveLength(1344)
     expect(strokes).toHaveLength(81)
 
     // Ground layer order: green -> roads -> water -> sports (paths is empty)
@@ -205,8 +206,8 @@ describe('drawFinal25DBase production JSON rendering', () => {
     expect(fills[3].fillStyle).toBe(data.ground.roads[0].fill)
     expect(fills[298].fillStyle).toBe(data.ground.water[0].fill)
 
-    // Shadows drawn after ground, before buildings, with uniform alpha/color
-    const shadowFills = fills.slice(304, 385)
+    // Shadows drawn after ground (+ shuttle connector 10), before buildings, with uniform alpha/color
+    const shadowFills = fills.slice(314, 395)
     expect(shadowFills).toHaveLength(81)
     for (const f of shadowFills) {
       expect(f.fillStyle).toBe(data.shadows.color)
@@ -215,7 +216,7 @@ describe('drawFinal25DBase production JSON rendering', () => {
 
     // Buildings drawn from JSON with walls -> bands -> roofs per building
     const firstBuilding = data.buildings[0]
-    const buildingFills = fills.slice(385)
+    const buildingFills = fills.slice(395)
     expect(buildingFills).toHaveLength(949)
     const wallIndex = buildingFills.findIndex((f) => f.fillStyle === firstBuilding.colors.wall)
     const bandIndex = buildingFills.findIndex(
@@ -243,13 +244,13 @@ describe('drawFinal25DBase production JSON rendering', () => {
     })
   })
 
-  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 2496 fills)', () => {
+  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 2506 fills)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: true })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(2496)
-    expect(fills.slice(0, 1334)).toHaveLength(1334)
+    expect(fills).toHaveLength(2506)
+    expect(fills.slice(0, 1344)).toHaveLength(1344)
 
     const accessibility = data.equipmentLayers.accessibility.paths
     const direction = data.equipmentLayers.direction_markers.paths
@@ -258,18 +259,18 @@ describe('drawFinal25DBase production JSON rendering', () => {
     expect(direction).toHaveLength(46)
     expect(facilities).toHaveLength(29)
 
-    expect(fills.slice(1334, 1334 + 1087).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(1344, 1344 + 1087).map((f) => f.fillStyle)).toEqual(
       accessibility.map((s) => s.fill),
     )
-    expect(fills.slice(2421, 2421 + 46).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(2431, 2431 + 46).map((f) => f.fillStyle)).toEqual(
       direction.map((s) => s.fill),
     )
-    expect(fills.slice(2467, 2496).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(2477, 2506).map((f) => f.fillStyle)).toEqual(
       facilities.map((item) => item.fill),
     )
-    expect(fills[1334].fillStyle).toBe(accessibility[0].fill)
-    expect(fills[2421].fillStyle).toBe(direction[0].fill)
-    expect(fills[2467].fillStyle).toBe(facilities[0].fill)
+    expect(fills[1344].fillStyle).toBe(accessibility[0].fill)
+    expect(fills[2431].fillStyle).toBe(direction[0].fill)
+    expect(fills[2477].fillStyle).toBe(facilities[0].fill)
   })
 })
 

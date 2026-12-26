@@ -12,6 +12,8 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
+        // シャトルバスGLB描画（three）統合後のマップchunkが2MB超のため上限を上げる。
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // GSIマップJSONは初回取得後にキャッシュし、データ版(?v=)更新で置換する。
         // 既定のprecacheには含めない（初回DL量を増やさない）。
         runtimeCaching: [
@@ -21,6 +23,16 @@ export default defineConfig({
             options: {
               cacheName: 'gsi-maps',
               expiration: { maxEntries: 5, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // SoKanKanシャトルバスGLBは初回取得後にキャッシュする（precacheには含めない）。
+            urlPattern: ({ url }: { url: URL }) => url.pathname.includes('/models/sfc-shuttle/'),
+            handler: 'CacheFirst' as const,
+            options: {
+              cacheName: 'sokankan-glb',
+              expiration: { maxEntries: 4, maxAgeSeconds: 30 * 24 * 3600 },
               cacheableResponse: { statuses: [200] },
             },
           },

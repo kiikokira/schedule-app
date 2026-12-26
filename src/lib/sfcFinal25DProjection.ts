@@ -126,7 +126,18 @@ export function pointInRings(pt: Point, rings: readonly Point[][]): boolean {
 export type Final25DViewport = { width: number; height: number }
 export type Final25DCamera = { cx: number; cy: number; scale: number; fitScale: number }
 
-export const FINAL25D_FIT_PADDING = 8
+/**
+ * フィット時の余白（CSS px）。
+ * 旧8pxでは看護医療学部棟ラベル（アンカー design x=1486.4、地図右端1655の
+ * 近傍）が画面右端に接した。ラベルは画面空間で最小12pxフォントにより
+ * 描画され（横補償の対象外）、「看護医療学部棟」7字で半幅+pad ≒45px。
+ * 最も厳しい想定サイズ375px幅（縦）で、ラベル箱右端に8px以上の余白を
+ * 確保するには padding ≥ 18.6px が必要（anchor右端オフセット =
+ * (1486.4-1655/2) * (375-2p)/1655 = 0.398*(375-2p) ≤ 375/2-45-8）。
+ * 20pxとすると375px幅で余白約9px、390px幅で約11px。幅優先フィットでは
+ * 従来比約6%の縮小に留まり、全体の視認性は保たれる。
+ */
+export const FINAL25D_FIT_PADDING = 20
 export const FINAL25D_MAX_ZOOM_FACTOR = 4
 /**
  * 横潰れ補正率（カメラ/描画層のみ。焼き込み形状・投影パラメータは不変）。

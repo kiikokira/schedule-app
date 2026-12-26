@@ -29,10 +29,17 @@ import {
   type Final25DViewport,
 } from './sfcFinal25DProjection'
 import {
+  drawFinal25DBase,
   drawFinal25DLabels,
   type Final25DPlacedLabel,
   type Final25DRect,
 } from './sfcFinal25DArt'
+import { SHUTTLE_STOPS } from './sfcShuttleRoute'
+import { SHUTTLE_BUS_WIDTH, shuttleGlbDrawRect } from './sfcShuttleBus'
+import type {
+  ShuttleGlbRenderer,
+  ShuttleGlbStateSnapshot,
+} from './sfcShuttleGlb'
 import {
   buildFinal25DGeometry,
   createFinal25DPicker,
@@ -174,6 +181,8 @@ function createFakeViewCtx(textOps?: ViewTextOp[]): CanvasRenderingContext2D {
     restore() {},
     setTransform() {},
     translate() {},
+    rotate() {},
+    arc() {},
     scale() {},
     fillRect() {},
     drawImage() {},
@@ -270,6 +279,54 @@ type ControllerHarness = {
 type LabelViewOptions = {
   labels?: { detail: Final25DLabel[]; overview: Final25DLabel[] }
   getLabelObstacles?: () => Final25DRect[]
+  shuttleGlbRenderer?: ShuttleGlbRenderer
+}
+
+type FakeShuttleGlb = {
+  renderer: ShuttleGlbRenderer
+  loadSpy: ReturnType<typeof vi.fn>
+  renderBusSpy: ReturnType<typeof vi.fn>
+  disposeSpy: ReturnType<typeof vi.fn>
+  sprite: HTMLCanvasElement
+  setSnapshot: (s: ShuttleGlbStateSnapshot) => void
+}
+
+function makeFakeShuttleGlbRenderer(
+  initial: ShuttleGlbStateSnapshot = { state: 'loading', error: null, url: null },
+  loadResult?: ShuttleGlbStateSnapshot,
+): FakeShuttleGlb {
+  let snapshot: ShuttleGlbStateSnapshot = { ...initial }
+  const sprite = document.createElement('canvas')
+  sprite.width = 80
+  sprite.height = 40
+  const loadSpy = vi.fn(async (url: string) => {
+    snapshot = loadResult
+      ? { ...loadResult, url }
+      : snapshot.state === 'loading'
+        ? { ...snapshot, url }
+        : { ...snapshot }
+    return { ...snapshot }
+  })
+  const renderBusSpy = vi.fn(() => (snapshot.state === 'ready' ? sprite : null))
+  const disposeSpy = vi.fn(() => {
+    snapshot = { state: 'idle', error: null, url: snapshot.url }
+  })
+  const renderer: ShuttleGlbRenderer = {
+    load: loadSpy as ShuttleGlbRenderer['load'],
+    renderBus: renderBusSpy as ShuttleGlbRenderer['renderBus'],
+    dispose: disposeSpy,
+    getState: () => ({ ...snapshot }),
+  }
+  return {
+    renderer,
+    loadSpy,
+    renderBusSpy,
+    disposeSpy,
+    sprite,
+    setSnapshot: (s) => {
+      snapshot = { ...s }
+    },
+  }
 }
 
 let rafQueue: FrameRequestCallback[] = []
@@ -324,6 +381,8 @@ function setupController(
     data,
     labels,
     getLabelObstacles: extra.getLabelObstacles,
+    // 既定は loading のフェイク（実WebGL/GLB取得をテストで走らせない）。ready が要るテストは明示注入する。
+    shuttleGlbRenderer: extra.shuttleGlbRenderer ?? makeFakeShuttleGlbRenderer().renderer,
     onSelect,
     onDensityChange: (d) => densityChanges.push(d),
   })
@@ -368,7 +427,8 @@ function offlinePlacedLabels(
 }
 
 function fillTexts(ops: readonly ViewTextOp[]): ViewTextOp[] {
-  return ops.filter((o) => o.type === 'fillText')
+  // 'SoKanKan' はバス側面文字であり地図ラベルではないため、ラベル検証から除外する。
+  return ops.filter((o) => o.type === 'fillText' && o.text !== 'SoKanKan')
 }
 
 // 指定した画面点を受け取るラベル（buildingId付き）を合成する。密度によらず同じラベルを返す。
@@ -408,7 +468,31 @@ function findRoofScreenPoint(
   return best
 }
 
+// 既存テストはシャトルバスの常時rAFループに影響されないよう、
+// 既定では prefers-reduced-motion 有効（バス静止）としてスタブする。
+// シャトルアニメーションのテストは個別に false へ差し替える。
+function stubReducedMotion(reduced: boolean): void {
+  const mql = {
+    matches: reduced,
+    media: '(prefers-reduced-motion: reduce)',
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent() {
+      return true
+    },
+  }
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(() => mql),
+  })
+}
+
 beforeEach(() => {
+  stubReducedMotion(true)
   rafQueue = []
   rafIdCounter = 1
   originalRaf = window.requestAnimationFrame
@@ -465,9 +549,10 @@ describe('Phase 9 Final25DViewController focusBuilding', () => {
     ;(h.ctx as unknown as { drawImage: (img: unknown) => void }).drawImage = (img: unknown) => {
       drawn.push(img as HTMLCanvasElement)
     }
-    // fit * 1.6 at DPR3: cam.scale * dpr (~0.87) stays LOW, but
-    // cam.scale * FINAL25D_HORIZONTAL_COMPENSATION * dpr (~1.09) exceeds 1.02 -> HIGH tier (1.5x).
-    h.controller.zoomBy(1.6)
+    // fit * 1.7 at DPR3: cam.scale * dpr (~0.86) stays LOW, but
+    // cam.scale * FINAL25D_HORIZONTAL_COMPENSATION * dpr (~1.08) exceeds 1.02 -> HIGH tier (1.5x).
+    // （fit余白20px化で基準倍率が下がったため、補償の有無で閾値を跨ぐ倍率に調整）
+    h.controller.zoomBy(1.7)
     flushRaf()
     h.controller.setEquipment(true) // forces an immediate rebuild at desiredTier()
     flushRaf()
@@ -2909,5 +2994,306 @@ describe('Task 3 Final25D controller player integration', () => {
     expect(exited.y).toBeCloseTo(safePoint.y, 6)
     expect(isFinal25DPointReachable(mask, grid, exited)).toBe(true)
     expect(grid.isWalkableAt(exited.x, exited.y)).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Task 3 (shuttle road): 接続道路・交差点・停留所マーカー・SoKanKan走行の統合
+// ---------------------------------------------------------------------------
+
+function runShuttleFrames(startTime: number, count: number, stepMs = 100): number {
+  let t = startTime
+  for (let i = 0; i < count; i += 1) {
+    t += stepMs
+    const q = rafQueue
+    rafQueue = []
+    for (const cb of q) cb(t)
+  }
+  return t
+}
+
+function setDocumentVisibility(state: 'visible' | 'hidden'): void {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state,
+  })
+}
+
+describe('Task 3 shuttle bus integration in Final25DViewController', () => {
+  afterEach(() => {
+    setDocumentVisibility('visible')
+  })
+
+  it('getShuttleState() returns the initial nursing-stop snapshot and null after destroy', () => {
+    const h = setupController()
+    const state = h.controller.getShuttleState()
+    expect(state).not.toBeNull()
+    expect(state!.point.x).toBeCloseTo(SHUTTLE_STOPS[0].point.x, 6)
+    expect(state!.point.y).toBeCloseTo(SHUTTLE_STOPS[0].point.y, 6)
+    expect(state!.state).toBe('dwell')
+    expect(state!.s).toBeCloseTo(0, 6)
+    expect(state!.speed).toBe(0)
+    expect(Number.isFinite(state!.angle)).toBe(true)
+    // GLB状態は additive に観測可能（既定フェイクは loading）
+    expect(state!.glb.state).toBe('loading')
+    expect(state!.glb.error).toBeNull()
+    // スナップショットはコピーであり、参照を保持しても内部状態は変わらない
+    state!.point.x = -1
+    expect(h.controller.getShuttleState()!.point.x).not.toBe(-1)
+
+    h.controller.destroy()
+    expect(h.controller.getShuttleState()).toBeNull()
+  })
+
+  it('draws the GLB bus in render() when ready (and never the old 2D bus) under the static reduced-motion default', () => {
+    const glb = makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: glb.renderer })
+    expect(glb.loadSpy).toHaveBeenCalledTimes(1)
+    expect(String(glb.loadSpy.mock.calls[0][0])).toContain('models/sfc-shuttle/sokankan-simple-lowpoly.glb')
+    expect(String(glb.loadSpy.mock.calls[0][0])).toContain(import.meta.env.BASE_URL)
+    expect(glb.renderBusSpy.mock.calls.length).toBeGreaterThan(0)
+    expect(glb.renderBusSpy.mock.calls[0][1]).toBe(SHUTTLE_BUS_WIDTH)
+    // 旧2D描画は呼ばれない（側面文字が出ない）
+    expect(h.textOps.some((o) => o.type === 'fillText' && o.text === 'SoKanKan')).toBe(false)
+    expect(h.controller.getShuttleState()).not.toBeNull()
+    expect(h.controller.getShuttleState()!.glb.state).toBe('ready')
+  })
+
+  it('composites the GLB sprite under the camera transform with the ground-origin anchor rect', () => {
+    const glb = makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: glb.renderer })
+    const drawImageCalls: unknown[][] = []
+    ;(h.ctx as unknown as { drawImage: (...a: unknown[]) => void }).drawImage = (...a: unknown[]) => {
+      drawImageCalls.push(a)
+    }
+    h.controller.fit()
+    flushRaf()
+    const spriteCalls = drawImageCalls.filter((c) => c[0] === glb.sprite)
+    expect(spriteCalls.length).toBeGreaterThan(0)
+    const snap = h.controller.getShuttleState()!
+    const rect = shuttleGlbDrawRect(snap.point, snap.angle, SHUTTLE_BUS_WIDTH, 1)
+    const args = spriteCalls[spriteCalls.length - 1]
+    expect(Number(args[2])).toBe(0)
+    expect(Number(args[3])).toBe(glb.sprite.width)
+    expect(Number(args[5])).toBeCloseTo(rect.destX, 6)
+    expect(Number(args[6])).toBeCloseTo(rect.destY, 6)
+    expect(Number(args[7])).toBeCloseTo(rect.destW, 6)
+    expect(Number(args[8])).toBeCloseTo(rect.destH, 6)
+  })
+
+  it('draws nothing for the bus while GLB is loading, and nothing (with recorded error) on error; destroy disposes the renderer', async () => {
+    const loading = makeFakeShuttleGlbRenderer({ state: 'loading', error: null, url: null })
+    const h1 = setupController(undefined, undefined, { shuttleGlbRenderer: loading.renderer })
+    expect(loading.renderBusSpy).not.toHaveBeenCalled()
+    expect(h1.textOps.some((o) => o.type === 'fillText' && o.text === 'SoKanKan')).toBe(false)
+    expect(h1.controller.getShuttleState()!.glb.state).toBe('loading')
+    h1.controller.destroy()
+    expect(loading.disposeSpy).toHaveBeenCalledTimes(1)
+
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const failing = makeFakeShuttleGlbRenderer(
+        { state: 'loading', error: null, url: null },
+        { state: 'error', error: '404 GLB not found', url: 'x.glb' },
+      )
+      const h2 = setupController(undefined, undefined, { shuttleGlbRenderer: failing.renderer })
+      await Promise.resolve()
+      await Promise.resolve()
+      flushRaf()
+      expect(failing.renderBusSpy).not.toHaveBeenCalled()
+      expect(h2.textOps.some((o) => o.type === 'fillText' && o.text === 'SoKanKan')).toBe(false)
+      expect(h2.controller.getShuttleState()!.glb).toMatchObject({
+        state: 'error',
+        error: '404 GLB not found',
+      })
+      expect(errSpy.mock.calls.some((c) => String(c[0]).includes('404 GLB not found'))).toBe(true)
+      h2.controller.destroy()
+      expect(failing.disposeSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      errSpy.mockRestore()
+    }
+  })
+
+  it('animates the bus along the route when reduced motion is off', () => {
+    stubReducedMotion(false)
+    const h = setupController()
+    const initial = h.controller.getShuttleState()!
+    expect(initial.reducedMotion).toBe(false)
+
+    const end = runShuttleFrames(performance.now(), 60)
+    const moved = h.controller.getShuttleState()!
+    const dist = Math.hypot(moved.point.x - initial.point.x, moved.point.y - initial.point.y)
+    expect(dist).toBeGreaterThan(20)
+    expect(moved.s).toBeGreaterThan(0)
+    // ループ継続中は次フレームが予約されている
+    expect(rafQueue.length).toBeGreaterThan(0)
+    expect(end).toBeGreaterThan(0)
+  })
+
+  it('keeps the bus stationary at the first stop under prefers-reduced-motion', () => {
+    stubReducedMotion(true)
+    const h = setupController()
+    const initial = h.controller.getShuttleState()!
+    expect(initial.reducedMotion).toBe(true)
+    expect(initial.running).toBe(false)
+
+    runShuttleFrames(performance.now(), 30)
+    const state = h.controller.getShuttleState()!
+    expect(state.point.x).toBeCloseTo(initial.point.x, 9)
+    expect(state.point.y).toBeCloseTo(initial.point.y, 9)
+    expect(state.s).toBeCloseTo(0, 9)
+    expect(state.speed).toBe(0)
+    expect(rafQueue.length).toBe(0)
+  })
+
+  it('skips redraws (and offscreen GLB renders) while the bus dwells unchanged but keeps the rAF loop alive, then redraws once moving', () => {
+    stubReducedMotion(false)
+    const glb = makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+    setupController(undefined, undefined, { shuttleGlbRenderer: glb.renderer })
+    const countBusDraws = () => glb.renderBusSpy.mock.calls.length
+    const duringSetup = countBusDraws()
+    expect(duringSetup).toBeGreaterThan(0)
+
+    // 停車時間（2.5秒）内はバス位置・角度とも不変のため再描画されないが、ループは継続する。
+    let t = runShuttleFrames(performance.now(), 10)
+    expect(countBusDraws()).toBe(duringSetup)
+    expect(rafQueue.length).toBeGreaterThan(0)
+
+    // 停車を終えて動き出すと再描画が再開する。
+    t = runShuttleFrames(t, 40)
+    expect(countBusDraws()).toBeGreaterThan(duringSetup)
+    expect(t).toBeGreaterThan(0)
+  })
+
+  it('stops advancing while the document is hidden and resumes when visible again', () => {
+    stubReducedMotion(false)
+    const h = setupController()
+    let t = runShuttleFrames(performance.now(), 40)
+    const beforeHide = h.controller.getShuttleState()!
+    expect(beforeHide.s).toBeGreaterThan(0)
+
+    setDocumentVisibility('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    t = runShuttleFrames(t, 20)
+    const hidden = h.controller.getShuttleState()!
+    expect(hidden.s).toBeCloseTo(beforeHide.s, 9)
+    expect(hidden.point.x).toBeCloseTo(beforeHide.point.x, 9)
+    expect(hidden.point.y).toBeCloseTo(beforeHide.point.y, 9)
+    expect(hidden.running).toBe(false)
+
+    setDocumentVisibility('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    runShuttleFrames(t, 20)
+    const resumed = h.controller.getShuttleState()!
+    expect(resumed.s).toBeGreaterThan(hidden.s)
+  })
+
+  it('skips redraws while the moving bus is off-screen, then resumes rendering on re-entry via fit()', () => {
+    stubReducedMotion(false)
+    const glb = makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: glb.renderer })
+    const countSoKanKan = () => glb.renderBusSpy.mock.calls.length
+
+    // バスを走らせてから、現在地から最も遠い建物へフォーカスしてバスを画面外へ置く。
+    let t = runShuttleFrames(performance.now(), 40)
+    const moving = h.controller.getShuttleState()!
+    expect(moving.s).toBeGreaterThan(0)
+    const geometry = buildFinal25DGeometry(h.data)
+    let farthestBid = ''
+    let farthestDist = -1
+    for (const g of geometry.byBid.values()) {
+      const cx = (g.roofBBox.minX + g.roofBBox.maxX) / 2
+      const cy = (g.roofBBox.minY + g.roofBBox.maxY) / 2
+      const d = Math.hypot(cx - moving.point.x, cy - moving.point.y)
+      if (d > farthestDist) {
+        farthestDist = d
+        farthestBid = g.building.bid
+      }
+    }
+    expect(farthestBid).not.toBe('')
+    expect(h.controller.focusBuilding(farthestBid)).toBe(true)
+    // フォーカス時の強制描画1回で落ち着かせる。
+    t = runShuttleFrames(t, 3)
+    const settledCount = countSoKanKan()
+    const settledS = h.controller.getShuttleState()!.s
+
+    // 画面外を走る間もモーションは進むが、再描画はされない（rAF予約は継続）。
+    t = runShuttleFrames(t, 20)
+    expect(h.controller.getShuttleState()!.s).toBeGreaterThan(settledS)
+    expect(countSoKanKan()).toBe(settledCount)
+    expect(rafQueue.length).toBeGreaterThan(0)
+
+    // 再入: fit() で全体表示に戻すと強制描画され、動きながらの再描画が再開する。
+    h.controller.fit()
+    t = runShuttleFrames(t, 3)
+    expect(countSoKanKan()).toBeGreaterThan(settledCount)
+    const reenteredCount = countSoKanKan()
+    t = runShuttleFrames(t, 15)
+    expect(countSoKanKan()).toBeGreaterThan(reenteredCount)
+    expect(t).toBeGreaterThan(0)
+  })
+
+  it('force-redraws during dwell when labels refresh or the camera zooms (dwell skip does not swallow requests)', () => {
+    stubReducedMotion(false)
+    const glb = makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: glb.renderer })
+    const countSoKanKan = () => glb.renderBusSpy.mock.calls.length
+    const duringSetup = countSoKanKan()
+    expect(duringSetup).toBeGreaterThan(0)
+
+    // 停車中（開始直後〜2.5秒）: 変化がないため再描画されない。
+    let t = runShuttleFrames(performance.now(), 10)
+    expect(h.controller.getShuttleState()!.state).toBe('dwell')
+    expect(countSoKanKan()).toBe(duringSetup)
+
+    // ラベル配置の更新（refreshLabels）は描画キー外の変化だが、強制描画で1回だけ描かれる。
+    h.controller.refreshLabels()
+    t = runShuttleFrames(t, 1)
+    expect(countSoKanKan()).toBe(duringSetup + 1)
+    // その後も停車中は再びスキップされ、ループは継続する。
+    t = runShuttleFrames(t, 5)
+    expect(h.controller.getShuttleState()!.state).toBe('dwell')
+    expect(countSoKanKan()).toBe(duringSetup + 1)
+    expect(rafQueue.length).toBeGreaterThan(0)
+
+    // ズーム（カメラ変化）も停車中に即時描画される。
+    h.controller.zoomBy(1.2)
+    t = runShuttleFrames(t, 1)
+    expect(countSoKanKan()).toBe(duringSetup + 2)
+    expect(h.controller.getShuttleState()!.state).toBe('dwell')
+  })
+
+  it('bakes the connector road, junction and stop markers into drawFinal25DBase with the existing road fill', () => {
+    const data = rawMapData()
+    const roadFill = data.ground.roads[0].fill
+    const expectedRoadFills = data.ground.roads.filter((r) => r.fill === roadFill).length
+    const ops: RecordedDrawOp[] = []
+    const textOps: ViewTextOp[] = []
+    const ctx = createRecordingViewCtx(ops, textOps)
+    drawFinal25DBase(ctx, data)
+    // リボン＋交差点の2ポリゴンが同色で追加され、キャッシュ再構築でも残る
+    const roadColoredFills = ops.filter((o) => o.type === 'fill' && o.fillStyle === roadFill).length
+    expect(roadColoredFills).toBe(expectedRoadFills + 2)
+    // 4停留所マーカーのラベルが静的レイヤーに描かれる
+    const texts = fillTexts(textOps.length > 0 ? textOps : [])
+    for (const stop of SHUTTLE_STOPS) {
+      expect(textOps.some((o) => o.type === 'fillText' && o.text === stop.label)).toBe(true)
+    }
+    expect(texts.length).toBeGreaterThan(0)
   })
 })
