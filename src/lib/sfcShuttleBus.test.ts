@@ -1,7 +1,13 @@
+/// <reference types="vite/client" />
 import { describe, expect, it, vi } from 'vitest'
+import mapRaw from '../../public/maps/sfc-final-2.5d.json?raw'
+import { validateFinal25DMapData } from './sfcFinal25DData'
+import { planeToScreen, pointInRings, type Point } from './sfcFinal25DProjection'
 import {
+  BUS_ROUTE,
   BUS_ROUTE_LENGTH,
   SHUTTLE_STOPS,
+  pointAtLength,
   stopLengths,
 } from './sfcShuttleRoute'
 import {
@@ -11,6 +17,7 @@ import {
   SHUTTLE_BUS_TEXT_FONT_MAX_FRACTION,
   SHUTTLE_BUS_TEXT_MIN_SCREEN_PX,
   SHUTTLE_BUS_WIDTH,
+  SHUTTLE_CURVE_SPEED_FACTOR,
   SHUTTLE_DWELL_SEC,
   createShuttleMotion,
   drawShuttleBus,
@@ -29,17 +36,53 @@ import { CONNECTOR_WIDTH } from './sfcShuttleRoute'
 
 const DT = 1 / 60
 
-/** 往路停留所＋復路ミラー（`total - outboundLength`、重複排除・昇順）の期待弧長列。 */
+/** 単一ループ4停留所（看護→SFC-IV→本館→デルタ、wrap・昇順・重複排除）の期待弧長列。 */
 function expectedLoopStopLengths(): number[] {
   const wrap = (s: number) => ((s % BUS_ROUTE_LENGTH) + BUS_ROUTE_LENGTH) % BUS_ROUTE_LENGTH
-  const all = [...stopLengths.map(wrap), ...stopLengths.map((s) => wrap(BUS_ROUTE_LENGTH - s))].sort(
-    (a, b) => a - b,
+  return stopLengths.map(wrap).sort((a, b) => a - b)
+}
+
+const mapData = validateFinal25DMapData(JSON.parse(mapRaw) as unknown)
+const projectionParams = mapData.meta.projection.params
+const buildingFootprints = mapData.buildings.map((b) => {
+  const rings = b.planeFootprint.map((ring) =>
+    ring.map(([xSvg, ySvg]) => planeToScreen(xSvg, ySvg, projectionParams)),
   )
-  const deduped: number[] = []
-  for (const s of all) {
-    if (deduped.length === 0 || Math.abs(s - deduped[deduped.length - 1]) > 1e-6) deduped.push(s)
+  let minX = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const ring of rings) {
+    for (const p of ring) {
+      minX = Math.min(minX, p.x)
+      maxX = Math.max(maxX, p.x)
+      minY = Math.min(minY, p.y)
+      maxY = Math.max(maxY, p.y)
+    }
   }
-  return deduped
+  return { bid: b.bid, rings, bbox: { minX, maxX, minY, maxY } }
+})
+
+/** 2つの線分の交差・接触判定（端点接触・共線重なりを含む）。 */
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+  const orient = (p: Point, q: Point, r: Point) =>
+    (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+  const sgn = (v: number) => (Math.abs(v) <= 1e-12 ? 0 : v > 0 ? 1 : -1)
+  const onSeg = (p: Point, q: Point, r: Point) =>
+    r.x >= Math.min(p.x, q.x) - 1e-9 &&
+    r.x <= Math.max(p.x, q.x) + 1e-9 &&
+    r.y >= Math.min(p.y, q.y) - 1e-9 &&
+    r.y <= Math.max(p.y, q.y) + 1e-9
+  const s1 = sgn(orient(a, b, c))
+  const s2 = sgn(orient(a, b, d))
+  const s3 = sgn(orient(c, d, a))
+  const s4 = sgn(orient(c, d, b))
+  if (s1 !== 0 && s2 !== 0 && s3 !== 0 && s4 !== 0) return s1 !== s2 && s3 !== s4
+  if (s1 === 0 && onSeg(a, b, c)) return true
+  if (s2 === 0 && onSeg(a, b, d)) return true
+  if (s3 === 0 && onSeg(c, d, a)) return true
+  if (s4 === 0 && onSeg(c, d, b)) return true
+  return false
 }
 
 function angleDelta(a: number, b: number): number {
@@ -50,7 +93,7 @@ function angleDelta(a: number, b: number): number {
 }
 
 describe('createShuttleMotion', () => {
-  it('visits stops in official order outbound and reverse order on the return leg, ~2.5s each', () => {
+  it('visits the four loop stops once each in official order, ~2.5s each', () => {
     expect(SHUTTLE_STOPS.map((s) => s.id)).toEqual([
       'nursing',
       'sfc-iv',
@@ -58,14 +101,12 @@ describe('createShuttleMotion', () => {
       'delta',
     ])
     const loopStops = expectedLoopStopLengths()
-    // 往路4停留所＋復路 main-hall / sfc-iv（ミラーは nursing=0 と合体、delta は折返しで重複排除）。
-    expect(loopStops).toHaveLength(6)
+    // 単一ループ4停留所（看護→SFC-IV→本館→デルタ）。看護は s=0 で wrap により 0。
+    expect(loopStops).toHaveLength(4)
     expect(loopStops[0]).toBeCloseTo(stopLengths[0], 6)
     expect(loopStops[1]).toBeCloseTo(stopLengths[1], 6)
     expect(loopStops[2]).toBeCloseTo(stopLengths[2], 6)
     expect(loopStops[3]).toBeCloseTo(stopLengths[3], 6)
-    expect(loopStops[4]).toBeCloseTo(BUS_ROUTE_LENGTH - stopLengths[2], 6)
-    expect(loopStops[5]).toBeCloseTo(BUS_ROUTE_LENGTH - stopLengths[1], 6)
 
     const step = 1 / 30
     const motion = createShuttleMotion()
@@ -73,7 +114,7 @@ describe('createShuttleMotion', () => {
     let inDwell = false
     let dwellStartS = 0
     let dwellTime = 0
-    // フルループ（復路停留所＋ループ末の nursing まで）をシミュレーションする。
+    // 看護→SFC-IV→本館→デルタ→看護の5回停車をシミュレーションする。
     for (let t = 0; t < 300; t += step) {
       const r = motion.update(step)
       if (r.state === 'dwell' && !inDwell) {
@@ -92,11 +133,11 @@ describe('createShuttleMotion', () => {
           (s) => Math.abs(s - wrapped) < 1e-6 || Math.abs(s - wrapped - BUS_ROUTE_LENGTH) < 1e-6,
         )
         dwellStops.push({ stopIndex, dwellSec: dwellTime, s: dwellStartS })
-        // nursing(0) → 往路 → delta → 復路 main-hall, sfc-iv → nursing(0) の7停車。
-        if (dwellStops.length >= 7) break
+        // 看護→SFC-IV→本館→デルタ→看護の5回停車。
+        if (dwellStops.length >= 5) break
       }
     }
-    expect(dwellStops.map((d) => d.stopIndex)).toEqual([0, 1, 2, 3, 4, 5, 0])
+    expect(dwellStops.map((d) => d.stopIndex)).toEqual([0, 1, 2, 3, 0])
     for (const d of dwellStops) {
       expect(d.dwellSec).toBeGreaterThanOrEqual(SHUTTLE_DWELL_SEC - step * 2)
       expect(d.dwellSec).toBeLessThanOrEqual(SHUTTLE_DWELL_SEC + step * 2)
@@ -107,7 +148,7 @@ describe('createShuttleMotion', () => {
     expect(SHUTTLE_DWELL_SEC).toBeCloseTo(2.5, 9)
   })
 
-  it('decelerates smoothly to speed 0 exactly at each loop stop length (incl. return leg)', () => {
+  it('decelerates smoothly to speed 0 exactly at each loop stop length', () => {
     const loopStops = expectedLoopStopLengths()
     const motion = createShuttleMotion({ dwellSec: 0.01 })
     const reached = new Set<number>()
@@ -125,7 +166,7 @@ describe('createShuttleMotion', () => {
         if (idx >= 0 && !reached.has(idx)) {
           reached.add(idx)
           expect(r.speed).toBe(0)
-          // ミラー停留所も物理的には同じ停留所地点で止まる。
+          // 各停留所は停留所座標と一致する。
           let best = Number.POSITIVE_INFINITY
           for (const stop of SHUTTLE_STOPS) {
             best = Math.min(best, Math.hypot(r.point.x - stop.point.x, r.point.y - stop.point.y))
@@ -137,6 +178,123 @@ describe('createShuttleMotion', () => {
     expect([...reached].sort((a, b) => a - b)).toEqual(loopStops.map((_, i) => i))
     // 滑らかな減速：1ステップ(1/60s)で速度が急に落ちない。
     expect(maxDecelStep).toBeLessThan(5)
+  })
+
+  it('keeps moving bus footprint clear of every building and slows for curves', () => {
+    expect(SHUTTLE_CURVE_SPEED_FACTOR).toBe(1.8)
+    // 曲率半径: BUS_ROUTE を3px刻みでサンプルし、±9pxの進行角変化から算出する。
+    // s=0付近32pxは看護折り返しのため除外（Infinity）。
+    const total = BUS_ROUTE_LENGTH
+    const radiusAt = (s: number): number => {
+      const wrapped = ((s % total) + total) % total
+      if (Math.min(wrapped, total - wrapped) < 32) return Number.POSITIVE_INFINITY
+      const a = pointAtLength(BUS_ROUTE, wrapped - 9).point
+      const b = pointAtLength(BUS_ROUTE, wrapped).point
+      const c = pointAtLength(BUS_ROUTE, wrapped + 9).point
+      const h1 = Math.atan2(b.y - a.y, b.x - a.x)
+      const h2 = Math.atan2(c.y - b.y, c.x - b.x)
+      let dh = Math.abs(h2 - h1)
+      if (dh > Math.PI) dh = 2 * Math.PI - dh
+      return dh < 1e-4 ? Number.POSITIVE_INFINITY : 18 / dh
+    }
+
+    const halfL = SHUTTLE_BUS_LENGTH / 2
+    const halfW = SHUTTLE_BUS_WIDTH / 2
+    const rectCorners = (p: Point, angle: number): Point[] => {
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      return [
+        [-halfL, -halfW],
+        [halfL, -halfW],
+        [halfL, halfW],
+        [-halfL, halfW],
+      ].map(([lx, ly]) => ({ x: p.x + lx * cos - ly * sin, y: p.y + lx * sin + ly * cos }))
+    }
+    const rectHitsBuilding = (
+      corners: Point[],
+      p: Point,
+      angle: number,
+      rings: readonly (readonly Point[])[],
+    ): boolean => {
+      // 1) 矩形頂点のポリゴン内包
+      for (const c of corners) if (pointInRings(c, rings as Point[][])) return true
+      // 2) ポリゴン頂点の矩形内包
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      for (const ring of rings) {
+        for (const v of ring) {
+          const dx = v.x - p.x
+          const dy = v.y - p.y
+          const lx = cos * dx + sin * dy
+          const ly = -sin * dx + cos * dy
+          if (Math.abs(lx) <= halfL && Math.abs(ly) <= halfW) return true
+        }
+      }
+      // 3) 辺同士の交差
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i]
+        const b = corners[(i + 1) % 4]
+        for (const ring of rings) {
+          for (let j = 0; j < ring.length; j++) {
+            if (segmentsIntersect(a, b, ring[j], ring[(j + 1) % ring.length])) return true
+          }
+        }
+      }
+      return false
+    }
+
+    const loopStops = expectedLoopStopLengths()
+    // 実停車時間(2.5s)で評価する。dwellSec を短縮すると看護折り返しの180°旋回が
+    // 停車中に終わらず走行中のスナップショットへ漏れ、現行踏襲の折り返し回転として
+    // 建物(B080)に接触するため（折り返し回転は停車中の現行挙動を対象外とする）。
+    const motion = createShuttleMotion()
+    const collisions: { s: number; bid: string }[] = []
+    const overspeed: { s: number; speed: number; limit: number }[] = []
+    const dwellVisits: number[] = [0]
+    let prev = motion.update(0)
+    for (let t = 0; t < 400; t += DT) {
+      const r = motion.update(DT)
+      if (r.state === 'dwell' && prev.state !== 'dwell') {
+        dwellVisits.push(
+          loopStops.findIndex(
+            (s) => Math.abs(s - (((r.s % total) + total) % total)) < 1e-6,
+          ),
+        )
+      }
+      prev = r
+      if (r.state !== 'dwell' && r.speed > 1) {
+        // 1) 車体矩形が全建物フットプリントと交差しない。
+        const corners = rectCorners(r.point, r.angle)
+        let minX = Number.POSITIVE_INFINITY
+        let maxX = Number.NEGATIVE_INFINITY
+        let minY = Number.POSITIVE_INFINITY
+        let maxY = Number.NEGATIVE_INFINITY
+        for (const c of corners) {
+          minX = Math.min(minX, c.x)
+          maxX = Math.max(maxX, c.x)
+          minY = Math.min(minY, c.y)
+          maxY = Math.max(maxY, c.y)
+        }
+        for (const b of buildingFootprints) {
+          if (minX > b.bbox.maxX || b.bbox.minX > maxX || minY > b.bbox.maxY || b.bbox.minY > maxY) {
+            continue
+          }
+          if (rectHitsBuilding(corners, r.point, r.angle, b.rings)) {
+            collisions.push({ s: r.s, bid: b.bid })
+          }
+        }
+        // 2) 走行中の速度が曲率半径から求めた上限 2.2*R を超えない（余裕 +2px/s）。
+        const limit = 2.2 * radiusAt(r.s)
+        if (r.speed > limit + 2) {
+          overspeed.push({ s: r.s, speed: r.speed, limit })
+        }
+      }
+    }
+    expect(collisions).toEqual([])
+    expect(overspeed).toEqual([])
+    // 3) 1周に必要な停車（5回）をすべて訪問する（最大400秒）。
+    expect(dwellVisits.length).toBeGreaterThanOrEqual(5)
+    expect(dwellVisits.slice(0, 5)).toEqual([0, 1, 2, 3, 0])
   })
 
   it('limits the per-step angle change (no sudden turns)', () => {

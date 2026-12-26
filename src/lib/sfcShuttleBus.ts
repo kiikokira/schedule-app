@@ -1,11 +1,14 @@
 // 鴨池急行 SoKanKan（公式シャトルバス）の走行計算と2.5D車両描画。
 // ルート・停留所・道路幅は Task 1（src/lib/sfcShuttleRoute.ts）の同一データを消費する。
 //
-// 走行: 弧長 s ベース。停留所ごとに滑らかに減速→停車（約2.5秒）→滑らかに発車する
-// 速度プロファイル（加速 dist / 定速 / 減速 dist）を内部サブステップで積分し、
-// 停留所ちょうどで速度0・弧長ぴったりになるよう到着をスナップする。
+// 走行: 弧長 s ベースの単一ループ4停留所（看護→SFC-IV→本館→デルタ→看護）。
+// 停留所ごとに滑らかに減速→停車（約2.5秒）→滑らかに発車する速度プロファイル
+// （加速 dist / 定速 / 減速 dist）を内部サブステップで積分し、停留所ちょうどで
+// 速度0・弧長ぴったりになるよう到着をスナップする。
+// 曲率: ルートから事前計算した曲率速度上限テーブル（v = 1.8 * R、後方パス2周の先読み減速）で
+//   カーブ手前から加速度上限内に減速し、1/60sステップでも速度が滑らかに変化する。
 // 向き: 前後点からの接線（pointAtLength の前後サンプル）を求め、最大旋回速度で
-//   追従するため急変しない（デルタ館の折り返しも停車中に旋回する）。
+//   追従するため急変しない（看護折り返しは停車中に旋回する）。
 //
 // 描画: 既存2.5Dマップ（public/maps/sfc-final-2.5d.json meta）と統一する。
 //   - 建物の押し出しは画面垂直（dx=0, dy=+h downward）＝屋根は接地点から画面上方。
@@ -37,6 +40,15 @@ export const SHUTTLE_CRUISE_SPEED = 110
 export const SHUTTLE_ACCELERATION = 55
 /** 最大旋回速度（rad/秒）。1ステップ(1/60s)あたりの角度変化の上限になる。 */
 export const SHUTTLE_MAX_TURN_RATE = 2.2
+/**
+ * 曲率速度上限の余裕係数。最大旋回速度 SHUTTLE_MAX_TURN_RATE=2.2 に対する旋回追従の余裕。
+ * 曲率半径 R のカーブでの速度上限は v = SHUTTLE_CURVE_SPEED_FACTOR * R。
+ */
+export const SHUTTLE_CURVE_SPEED_FACTOR = 1.8
+/** 曲率速度上限テーブルのサンプル間隔（設計px）。 */
+const CURVE_SAMPLE_STEP_PX = 3
+/** 看護折り返し付近（s=0/L からこの距離以内）は曲率上限を課さない例外とする。 */
+const CURVE_SEAM_EXEMPT_PX = 32
 /** 接線を求める前後サンプルの弧長半幅（設計px）。 */
 const TANGENT_HALF_WIDTH = 14
 /** 積分サブステップ（秒）。大きな dt でも停車位置と角度上限を保つ。 */
@@ -102,11 +114,83 @@ function smoothedAngleAt(s: number): number {
 }
 
 /**
+ * 曲率速度上限テーブル（モジュールスコープで事前計算）。
+ * ルートを3px刻みで再サンプルし、各点の曲率半径 R（±3サンプル≈±9pxの進行角変化から算出）を
+ * 7点の曲率平均（R の調和平均）で平滑化、看護折り返し付近32pxを Infinity、
+ * 上限を min(巡航, 1.8*R) とする。
+ * 後方パス2周で、次のサンプルから加速度上限内で到達できる速度へ先読み減速する。
+ * 巡航/加減速オプションには依存しない基準値（step 側で cruiseSpeed と per-step 加減速に追従）。
+ */
+const CURVE_SPEED_TABLE: { ds: number; limit: readonly number[] } = (() => {
+  if (BUS_ROUTE_LENGTH <= 0) return { ds: 0, limit: [SHUTTLE_CRUISE_SPEED] }
+  const m = Math.max(4, Math.floor(BUS_ROUTE_LENGTH / CURVE_SAMPLE_STEP_PX))
+  const ds = BUS_ROUTE_LENGTH / m
+  const samples: Point[] = []
+  for (let k = 0; k < m; k++) samples.push(pointAtLength(BUS_ROUTE, k * ds).point)
+
+  // 各 k で a=sample[k-3], b=sample[k], c=sample[k+3] の進行角差 dh（[0,π]）→ R=(6*ds)/dh。
+  const radii: number[] = new Array(m)
+  for (let k = 0; k < m; k++) {
+    const a = samples[(k - 3 + m) % m]
+    const b = samples[k]
+    const c = samples[(k + 3) % m]
+    const h1 = Math.atan2(b.y - a.y, b.x - a.x)
+    const h2 = Math.atan2(c.y - b.y, c.x - b.x)
+    let dh = Math.abs(h2 - h1)
+    if (dh > Math.PI) dh = Math.PI * 2 - dh
+    radii[k] = dh < 1e-5 ? Number.POSITIVE_INFINITY : (6 * ds) / dh
+  }
+
+  // ±3サンプル（7点）の曲率 1/R を移動平均して平滑化する（R の調和平均）。
+  // R を算術平均すると曲がり始め/終わりの半径を過大評価し、1.8*R 上限がテストの
+  // 2.2*R 上限をわずかに超える箇所が出るため、曲率平均で保守側に丸める。
+  // 直線区間（Infinity）は平均から除外し、全て直線なら Infinity とする。
+  const smooth: number[] = new Array(m)
+  for (let k = 0; k < m; k++) {
+    let curvatureSum = 0
+    let count = 0
+    for (let o = -3; o <= 3; o++) {
+      const r = radii[(k + o + m) % m]
+      if (Number.isFinite(r) && r > 0) {
+        curvatureSum += 1 / r
+        count++
+      }
+    }
+    smooth[k] = curvatureSum > 0 && count > 0 ? count / curvatureSum : Number.POSITIVE_INFINITY
+  }
+
+  // 看護折り返し（s=0/L付近32px）は折り返し例外として R=Infinity、それ以外は v=1.8*R。
+  const limit: number[] = new Array(m)
+  for (let k = 0; k < m; k++) {
+    const seamDist = Math.min(k, m - k) * ds
+    const r = seamDist < CURVE_SEAM_EXEMPT_PX ? Number.POSITIVE_INFINITY : smooth[k]
+    limit[k] = Math.min(SHUTTLE_CRUISE_SPEED, SHUTTLE_CURVE_SPEED_FACTOR * r)
+  }
+
+  // 後方パス2周で先読み減速: 次のサンプルから加速度上限内で到達できる速度に制限する。
+  for (let pass = 0; pass < 2; pass++) {
+    for (let k = m - 1; k >= 0; k--) {
+      const next = limit[(k + 1) % m]
+      limit[k] = Math.min(limit[k], Math.sqrt(next * next + 2 * SHUTTLE_ACCELERATION * ds))
+    }
+  }
+  return { ds, limit }
+})()
+
+/** 弧長 s における曲率速度上限（現在サンプルと次サンプルの小さい方）。 */
+function curveLimitAt(s: number): number {
+  const { ds, limit } = CURVE_SPEED_TABLE
+  if (!(ds > 0) || limit.length === 0) return SHUTTLE_CRUISE_SPEED
+  const idx = Math.floor(wrapLength(s) / ds) % limit.length
+  return Math.min(limit[idx], limit[(idx + 1) % limit.length])
+}
+
+/**
  * 状態を持つシャトルバス走行モーションを作る。
- * ルートは往復型（往路 nursing→sfc-iv→main-hall→delta、復路は同じ中心線を引き返す）のため、
- * 停車弧長は往路 `stopLengths` に復路ミラー（`全長 - 往路弧長`）を加えた全停留所。
- * 順序は nursing → sfc-iv → main-hall → delta（折返し）→ main-hall（復路）→
- * sfc-iv（復路）→ nursing（ループ末＝始点と合体）で、各停留所で減速→停車→発車する。
+ * ルートは構内外周の単一閉ループ（看護→SFC-IV→本館→デルタ→看護）のため、
+ * 停車弧長は `stopLengths` の4停留所のみ（wrap・昇順・重複排除）。
+ * 順序は nursing → sfc-iv → main-hall → delta → nursing（ループ末）で、
+ * 各停留所で減速→停車→発車し、曲率に応じた先読み減速でカーブ手前から速度を落とす。
  */
 export function createShuttleMotion(options: ShuttleMotionOptions = {}): ShuttleMotion {
   const cruiseSpeed = positiveFinite(options.cruiseSpeed, SHUTTLE_CRUISE_SPEED)
@@ -116,11 +200,9 @@ export function createShuttleMotion(options: ShuttleMotionOptions = {}): Shuttle
       ? options.dwellSec
       : SHUTTLE_DWELL_SEC
 
-  // 往路停留所＋復路ミラー停留所（全長で折り返すため delta と nursing は往路と重複し、排除される）。
+  // 単一ループ4停留所（復路ミラーは廃止）。看護は stopLengths[0]=0 なので stops[0]=0。
   const stops: number[] = []
-  for (const rawStop of [...stopLengths, ...stopLengths.map((s) => wrapLength(BUS_ROUTE_LENGTH - s))].sort(
-    (a, b) => a - b,
-  )) {
+  for (const rawStop of [...stopLengths].sort((a, b) => a - b)) {
     const stop = wrapLength(rawStop)
     if (stops.length === 0 || forwardDistance(stops[stops.length - 1], stop) > 1e-6) {
       stops.push(stop)
@@ -222,17 +304,22 @@ export function createShuttleMotion(options: ShuttleMotionOptions = {}): Shuttle
       phaseSpeed = peak
       state = 'cruising'
     }
-    speed = phaseSpeed
+    // 曲率速度上限（オプションの巡航速度に追従）と停車プロファイルの小さい方を目標速度とし、
+    // 速度変化を加速度上限内に収める。
+    const cap = Math.max(0, Math.min(cruiseSpeed, curveLimitAt(s)))
+    const targetSpeed = Math.min(phaseSpeed, cap)
+    if (targetSpeed < speed) speed = Math.max(targetSpeed, speed - acceleration * h)
+    else speed = Math.min(targetSpeed, speed + acceleration * h)
 
-    const ds = phaseSpeed * h
-    if (ds >= remaining || remaining - ds < 0.05) {
+    const dsStep = speed * h
+    if (dsStep >= remaining || remaining - dsStep < 0.05) {
       // 停留所ちょうどで止まるよう最終ステップをスナップする。
       legTraveled = legLength
       arriveAtStop()
       return
     }
-    legTraveled += ds
-    s = wrapLength(s + ds)
+    legTraveled += dsStep
+    s = wrapLength(s + dsStep)
   }
 
   function update(dtSec: number): ShuttleMotionSnapshot {
