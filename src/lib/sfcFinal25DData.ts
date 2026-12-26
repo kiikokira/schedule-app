@@ -518,10 +518,6 @@ export type Final25DBuildingInfo = {
   entityCategoryLabel: string
 }
 
-const CONCISE_OVERVIEW_MAX = 72
-const CONCISE_GROUP_MAX = 30
-const CONCISE_EQUIPMENT_MAX = 48
-
 type BuildingFacilityLookup = Pick<Final25DBuilding, 'bid' | 'facilityId' | 'facilityStatus'>
 
 /**
@@ -613,43 +609,25 @@ function normalizeConciseText(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-/** 表示用に max 文字以内（省略記号 `…` を含む）へ切り詰める。境界は予算の後半（55%以降）のみ採用する。 */
-function truncateConcise(text: string, max: number): string {
-  const normalized = normalizeConciseText(text)
-  if (normalized.length <= max) return normalized
-  const head = normalized.slice(0, max - 1)
-  const minBoundary = Math.floor((max - 1) * 0.55)
-  const sentenceEnd = head.lastIndexOf('。')
-  if (sentenceEnd >= minBoundary) return `${head.slice(0, sentenceEnd + 1)}…`
-  const boundary = Math.max(
-    head.lastIndexOf('、'),
-    head.lastIndexOf('，'),
-    head.lastIndexOf(','),
-    head.lastIndexOf(' '),
-  )
-  if (boundary >= minBoundary) return `${head.slice(0, boundary + 1).trimEnd()}…`
-  return `${head.trimEnd()}…`
-}
-
 function conciseOverview(entry: NonNullable<ReturnType<typeof getBuildingMasterEntry>>): string | null {
   const raw = entry.individualOverview || entry.groupOverview || entry.overview
   const normalized = normalizeConciseText(raw).replace(/^公式キャンパスマップNo\.\d+の/, '')
   const text = normalizeConciseText(normalized)
-  return text.length > 0 ? truncateConcise(text, CONCISE_OVERVIEW_MAX) : null
+  return text.length > 0 ? text : null
 }
 
 function conciseGroupName(entry: NonNullable<ReturnType<typeof getBuildingMasterEntry>>): string | null {
   const group = normalizeConciseText(entry.facilityGroupName)
   if (!group) return null
   if (group === entry.displayName || group.includes(entry.displayName)) return null
-  return truncateConcise(group, CONCISE_GROUP_MAX)
+  return group
 }
 
 function conciseEquipment(entry: NonNullable<ReturnType<typeof getBuildingMasterEntry>>): string | null {
   const items = entry.individualEquipment.length > 0 ? entry.individualEquipment : entry.groupEquipment
   if (items.length === 0) return null
   const text = normalizeConciseText(items.join(' / '))
-  return text.length > 0 ? truncateConcise(text, CONCISE_EQUIPMENT_MAX) : null
+  return text.length > 0 ? text : null
 }
 
 /**

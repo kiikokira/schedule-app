@@ -62,40 +62,23 @@ function normalizeExpectedText(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-function expectedTruncate(text: string, max: number): string {
-  const normalized = normalizeExpectedText(text)
-  if (normalized.length <= max) return normalized
-  const head = normalized.slice(0, max - 1)
-  const minBoundary = Math.floor((max - 1) * 0.55)
-  const sentenceEnd = head.lastIndexOf('。')
-  if (sentenceEnd >= minBoundary) return `${head.slice(0, sentenceEnd + 1)}…`
-  const boundary = Math.max(
-    head.lastIndexOf('、'),
-    head.lastIndexOf('，'),
-    head.lastIndexOf(','),
-    head.lastIndexOf(' '),
-  )
-  if (boundary >= minBoundary) return `${head.slice(0, boundary + 1).trimEnd()}…`
-  return `${head.trimEnd()}…`
-}
-
 function expectedOverview(entry: MasterEntry): string {
   const raw = entry.individualOverview || entry.groupOverview || entry.overview
   const stripped = normalizeExpectedText(raw).replace(/^公式キャンパスマップNo\.\d+の/, '')
-  return expectedTruncate(stripped, 72)
+  return normalizeExpectedText(stripped)
 }
 
 function expectedGroupName(entry: MasterEntry): string | null {
   const group = normalizeExpectedText(entry.facilityGroupName)
   if (!group || group === entry.displayName || group.includes(entry.displayName)) return null
-  return expectedTruncate(group, 30)
+  return group
 }
 
 function expectedEquipment(entry: MasterEntry): string | null {
   const items = entry.individualEquipment.length > 0 ? entry.individualEquipment : entry.groupEquipment
   if (items.length === 0) return null
   const joined = normalizeExpectedText(items.join(' / '))
-  return joined.length > 0 ? expectedTruncate(joined, 48) : null
+  return joined.length > 0 ? joined : null
 }
 
 const raw = JSON.parse(mapRaw) as unknown
@@ -300,10 +283,11 @@ describe('Phase 11 building master integration', () => {
     }
   })
 
-  it('describes all 80 buildings with only concise fields (概要 ≤72, 名称候補, 用途/所属/設備, nonbuilding 概要+種別, no 階数)', () => {
+  it('describes all 80 buildings with full-text concise fields (概要・所属・設備 are never truncated, 名称候補, 用途/所属/設備, nonbuilding 概要+種別, no 階数)', () => {
     expect(data.buildings).toHaveLength(80)
     const titles = new Set<string>()
-    let truncatedOverviewCount = 0
+    let longOverviewCount = 0
+    let longEquipmentCount = 0
     for (const building of data.buildings) {
       const entry = getBuildingMasterEntry(building.bid)!
       const info = describeBuildingInfo(building)
@@ -355,13 +339,13 @@ describe('Phase 11 building master integration', () => {
       expect(joinedLines).not.toMatch(/B\d{3}/)
       for (const token of FORBIDDEN_PANEL_TOKENS) expect(joinedLines).not.toContain(token)
 
-      // 概要: individualOverview || groupOverview || overview を正規化・先頭の公式番号除去・72文字以内
+      // 概要: individualOverview || groupOverview || overview を正規化・先頭の公式番号除去・全文表示（切り詰めなし）
       const overviewField = info.fields.find((f) => f.label === '概要')!
       expect(overviewField).toBeDefined()
-      expect(overviewField.value.length).toBeLessThanOrEqual(72)
       expect(overviewField.value).toBe(expectedOverview(entry))
       expect(overviewField.value.startsWith('公式キャンパスマップNo.')).toBe(false)
-      if (overviewField.value.endsWith('…')) truncatedOverviewCount += 1
+      expect(overviewField.value.endsWith('…')).toBe(false)
+      if (overviewField.value.length > 72) longOverviewCount += 1
 
       const isNonBuilding =
         entry.confirmationStatus === 'unconfirmed' &&
@@ -399,7 +383,7 @@ describe('Phase 11 building master integration', () => {
       const groupField = info.fields.find((f) => f.label === '所属')
       expect(groupField?.value ?? null).toBe(expectedGroup)
       if (groupField) {
-        expect(groupField.value.length).toBeLessThanOrEqual(30)
+        expect(groupField.value.endsWith('…')).toBe(false)
         expect(groupField.value).not.toBe(entry.displayName)
         expect(labels.indexOf('用途')).toBeLessThan(labels.indexOf('所属'))
       }
@@ -408,7 +392,8 @@ describe('Phase 11 building master integration', () => {
       const equipmentField = info.fields.find((f) => f.label === '設備')
       expect(equipmentField?.value ?? null).toBe(expectedEq)
       if (equipmentField) {
-        expect(equipmentField.value.length).toBeLessThanOrEqual(48)
+        expect(equipmentField.value.endsWith('…')).toBe(false)
+        if (equipmentField.value.length > 48) longEquipmentCount += 1
         expect(labels.indexOf('用途')).toBeLessThan(labels.indexOf('設備'))
       }
       if (groupField && equipmentField) {
@@ -416,7 +401,14 @@ describe('Phase 11 building master integration', () => {
       }
     }
     expect(titles.size).toBe(80)
-    expect(truncatedOverviewCount).toBeGreaterThan(0)
+    expect(longOverviewCount).toBeGreaterThan(0)
+    expect(longEquipmentCount).toBeGreaterThan(0)
+    const b071 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B071')!)
+    const b071Overview = b071.fields.find((f) => f.label === '概要')!.value
+    expect(b071Overview.length).toBeGreaterThan(72)
+    expect(b071Overview).toBe(expectedOverview(getBuildingMasterEntry('B071')!))
+    expect(b071Overview.endsWith('…')).toBe(false)
+    expect(b071Overview.endsWith('。')).toBe(true)
   })
 
   it('resolves building photo URLs via the Vite asset map regardless of BASE_URL', () => {
@@ -459,7 +451,8 @@ describe('Phase 11 building master integration', () => {
     expect(info048.fields.some((f) => f.label === '建物写真')).toBe(false)
     expect(info048.fields[0].label).toBe('概要')
     expect(info048.fields[0].value).toContain('大講義室棟')
-    expect(info048.fields[0].value.length).toBeLessThanOrEqual(72)
+    expect(info048.fields[0].value).toBe(expectedOverview(getBuildingMasterEntry('B048')!))
+    expect(info048.fields[0].value.endsWith('…')).toBe(false)
     expect(info048.fields[0].value).not.toContain('出典')
     expect(info048.fields.map((f) => f.label)).not.toContain('名称')
     expect(info048.photoGallery).toHaveLength(5)
@@ -758,12 +751,12 @@ describe('Phase 11 building master integration', () => {
     expect(info016.lines.join('\n')).not.toContain('学生食堂（Σ館・施設設備ページ）')
     expect(info016.lines.join('\n')).not.toContain('写真の出典')
     const overview016 = info016.fields.find((f) => f.label === '概要')!.value
-    expect(overview016.length).toBeGreaterThan(20)
-    expect(overview016.length).toBeLessThanOrEqual(72)
+    expect(overview016.length).toBeGreaterThan(72)
     expect(overview016).toBe(expectedOverview(getBuildingMasterEntry('B016')!))
     expect(overview016).not.toBe('厚生棟。…')
     expect(overview016).toContain('学生食堂「生協食堂」')
-    expect(overview016.endsWith('…')).toBe(true)
+    expect(overview016.endsWith('。')).toBe(true)
+    expect(overview016.endsWith('…')).toBe(false)
 
     const info066 = describeBuildingInfo(data.buildings.find((b) => b.bid === 'B066')!)
     expect(info066.photoMode).toBe('local_image')
@@ -823,7 +816,8 @@ describe('Phase 11 building master integration', () => {
     expect(info012.fields.find((f) => f.label === '名称候補')!.value).toBe('Σ館 / 中等部・高等部')
     expect(info012.fields.find((f) => f.label === '名称候補')!.value).not.toContain('有力順ではありません')
     expect(info012.fields.find((f) => f.label === '概要')!.value).toContain('渡り廊下')
-    expect(info012.fields.find((f) => f.label === '概要')!.value.length).toBeLessThanOrEqual(72)
+    expect(info012.fields.find((f) => f.label === '概要')!.value).toBe(expectedOverview(getBuildingMasterEntry('B012')!))
+    expect(info012.fields.find((f) => f.label === '概要')!.value.endsWith('…')).toBe(false)
     expect(info012.fields.find((f) => f.label === '用途')!.value).toBe('渡り廊下')
     expect(info012.fields.some((f) => f.label === '階数')).toBe(false)
     expect(info012.lines.join('\n')).not.toContain('階数:')
@@ -853,7 +847,8 @@ describe('Phase 11 building master integration', () => {
     expect(u.fields.some((f) => f.label === '施設群の概要')).toBe(false)
     expect(u.fields.map((f) => f.label)).toEqual(['概要', '種別'])
     expect(u.fields.find((f) => f.label === '概要')!.value).toContain('点状マーカー')
-    expect(u.fields.find((f) => f.label === '概要')!.value.length).toBeLessThanOrEqual(72)
+    expect(u.fields.find((f) => f.label === '概要')!.value).toBe(expectedOverview(getBuildingMasterEntry('B046')!))
+    expect(u.fields.find((f) => f.label === '概要')!.value.endsWith('…')).toBe(false)
     expect(u.fields.find((f) => f.label === '概要')!.value.startsWith('公式キャンパスマップNo.')).toBe(false)
     expect(u.fields.find((f) => f.label === '種別')!.value).toBe('非建物マーカー（写真対象外）')
     for (const banned of [
@@ -872,9 +867,13 @@ describe('Phase 11 building master integration', () => {
     expect(info071.title).toBe('β1滞在棟1・DFF-W')
     expect(info071.fields.find((f) => f.label === '概要')!.value).toContain('βヴィレッジ')
     expect(info071.fields.find((f) => f.label === '概要')!.value).toContain('DFF-W')
-    expect(info071.fields.find((f) => f.label === '概要')!.value.length).toBeLessThanOrEqual(72)
+    expect(info071.fields.find((f) => f.label === '概要')!.value).toBe(expectedOverview(getBuildingMasterEntry('B071')!))
+    expect(info071.fields.find((f) => f.label === '概要')!.value.length).toBeGreaterThan(72)
+    expect(info071.fields.find((f) => f.label === '概要')!.value.endsWith('…')).toBe(false)
     expect(info071.fields.find((f) => f.label === '設備')!.value).toContain('宿泊室8室')
-    expect(info071.fields.find((f) => f.label === '設備')!.value.length).toBeLessThanOrEqual(48)
+    expect(info071.fields.find((f) => f.label === '設備')!.value).toBe(expectedEquipment(getBuildingMasterEntry('B071')!))
+    expect(info071.fields.find((f) => f.label === '設備')!.value.length).toBeGreaterThan(48)
+    expect(info071.fields.find((f) => f.label === '設備')!.value.endsWith('…')).toBe(false)
     expect(getBuildingMasterEntry('B071')!.individualEquipment.join(' / ')).toContain('CNCミリングマシン')
     expect(info071.fields.find((f) => f.label === '構造')?.value).toBeUndefined()
     expect(info071.fields.some((f) => f.label === '階数')).toBe(false)
@@ -888,7 +887,12 @@ describe('Phase 11 building master integration', () => {
     const info047 = describeBuildingInfo(b047)
     expect(info047.title).toBe('ローズマリー・ハウス')
     expect(info047.fields.find((f) => f.label === '概要')!.value).toContain('男女混住')
+    // B047 は個別設備があるため施設群設備（カードキー入退館を含む）は混ぜない（既存選択ルール維持）
     expect(info047.fields.find((f) => f.label === '設備')!.value).toContain('個室')
+    expect(info047.fields.find((f) => f.label === '設備')!.value).toContain('ユニット共用部')
+    expect(info047.fields.find((f) => f.label === '設備')!.value).toBe(expectedEquipment(getBuildingMasterEntry('B047')!))
+    expect(info047.fields.find((f) => f.label === '設備')!.value.length).toBeGreaterThan(48)
+    expect(info047.fields.find((f) => f.label === '設備')!.value.endsWith('…')).toBe(false)
     expect(info047.fields.find((f) => f.label === '設備')!.value).not.toContain('カードキー入退館')
     expect(info047.fields.find((f) => f.label === '所属')!.value).toBe('Ηヴィレッジ')
     expect(info047.fields.map((f) => f.label)).toEqual(['概要', '用途', '所属', '設備'])
@@ -905,19 +909,22 @@ describe('Phase 11 building master integration', () => {
     expect(eq036.value).toContain('講義室')
     expect(eq036.value).toContain('IoTデバイス')
     expect(eq036.value).not.toContain('個人研究室')
-    expect(eq036.value.length).toBeLessThanOrEqual(48)
+    expect(eq036.value).toBe(expectedEquipment(getBuildingMasterEntry('B036')!))
+    expect(eq036.value.endsWith('…')).toBe(false)
     expect(Object.keys(eq036).sort()).toEqual(['label', 'value'])
     expect(info036.fields.some((f) => f.label === '施設群の設備')).toBe(false)
     expect(getBuildingMasterEntry('B036')!.groupEquipment).toContain('研究室')
 
-    // B042 Μ館東側: 個別設備なし、施設群（Μ館）設備を48文字以内で要約
+    // B042 Μ館東側: 個別設備なし、施設群（Μ館）設備を全文で表示
     const b042 = data.buildings.find((b) => b.bid === 'B042')!
     const info042 = describeBuildingInfo(b042)
     const eq042 = info042.fields.find((f) => f.label === '設備')!
     expect(eq042.value).toBe(expectedEquipment(getBuildingMasterEntry('B042')!))
-    expect(eq042.value.length).toBeLessThanOrEqual(48)
+    expect(eq042.value.length).toBeGreaterThan(48)
+    expect(eq042.value.endsWith('…')).toBe(false)
     expect(eq042.value).toContain('湘南藤沢メディアセンター')
     expect(eq042.value).toContain('グループ学習室')
+    expect(eq042.value).toContain('B1F AVホール')
     expect(eq042.value).not.toContain('個別設備情報なし')
     expect(Object.keys(eq042).sort()).toEqual(['label', 'value'])
     expect(getBuildingMasterEntry('B042')!.groupEquipment).toContain('B1F AVホール')
@@ -930,7 +937,9 @@ describe('Phase 11 building master integration', () => {
     const eq002 = info002.fields.find((f) => f.label === '設備')!
     expect(eq002.value).not.toContain('個別設備情報なし')
     expect(eq002.value).toContain('本館')
-    expect(eq002.value.length).toBeLessThanOrEqual(48)
+    expect(eq002.value).toBe(expectedEquipment(getBuildingMasterEntry('B002')!))
+    expect(eq002.value.length).toBeGreaterThan(48)
+    expect(eq002.value.endsWith('…')).toBe(false)
     expect(getBuildingMasterEntry('B002')!.groupEquipment).toContain('西校舎')
     expect(info002.fields.some((f) => f.label === '施設群の設備')).toBe(false)
 
@@ -1095,7 +1104,9 @@ describe('Phase 11 building master integration', () => {
     expect(info008.photoGallery[0].title).toBe('Δ館（西棟） 外観（ガラスカーテンウォールと大階段）')
     expect(JSON.stringify(info008)).not.toContain('学生ラウンジ')
     expect(info008.fields.map((f) => f.label)).toEqual(['概要', '用途', '所属', '設備'])
-    expect(info008.fields.find((f) => f.label === '概要')!.value.length).toBeLessThanOrEqual(72)
+    expect(info008.fields.find((f) => f.label === '概要')!.value).toBe(expectedOverview(getBuildingMasterEntry('B008')!))
+    expect(info008.fields.find((f) => f.label === '概要')!.value.length).toBeGreaterThan(72)
+    expect(info008.fields.find((f) => f.label === '概要')!.value.endsWith('…')).toBe(false)
     expect(info008.fields.find((f) => f.label === '概要')!.value).not.toContain('公式キャンパスマップNo.')
     expect(info008.fields.find((f) => f.label === '用途')!.value).toBe('研究棟')
     expect(info008.fields.some((f) => f.label === '階数')).toBe(false)
@@ -1215,7 +1226,8 @@ describe('Phase 11 building master integration', () => {
       expect(info.fields.some((f) => f.label === '写真の出典・著作者・ライセンス')).toBe(false)
       expect(info.lines.join('\n')).not.toContain('出典')
       expect(info.fields.every((f) => !('linkUrl' in f) && !('confidence' in f))).toBe(true)
-      expect(info.fields[0].value.length).toBeLessThanOrEqual(72)
+      expect(info.fields[0].value).toBe(expectedOverview(entry))
+      expect(info.fields[0].value.endsWith('…')).toBe(false)
       expect(ALLOWED_CONCISE_LABELS).toContain(info.fields[0].label)
       for (const token of FORBIDDEN_PANEL_TOKENS) expect(info.lines.join('\n')).not.toContain(token)
     }

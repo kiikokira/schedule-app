@@ -54,6 +54,31 @@ const SFC_PHOTO_ASSET_URLS = import.meta.glob('../assets/sfc-buildings/*.webp', 
   import: 'default',
 }) as Record<string, string>
 
+type MasterEntry = NonNullable<ReturnType<typeof getBuildingMasterEntry>>
+
+function normalizeExpectedText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+function expectedOverview(entry: MasterEntry): string {
+  const raw = entry.individualOverview || entry.groupOverview || entry.overview
+  const stripped = normalizeExpectedText(raw).replace(/^公式キャンパスマップNo\.\d+の/, '')
+  return normalizeExpectedText(stripped)
+}
+
+function expectedGroupName(entry: MasterEntry): string | null {
+  const group = normalizeExpectedText(entry.facilityGroupName)
+  if (!group || group === entry.displayName || group.includes(entry.displayName)) return null
+  return group
+}
+
+function expectedEquipment(entry: MasterEntry): string | null {
+  const items = entry.individualEquipment.length > 0 ? entry.individualEquipment : entry.groupEquipment
+  if (items.length === 0) return null
+  const joined = normalizeExpectedText(items.join(' / '))
+  return joined.length > 0 ? joined : null
+}
+
 function sfcPhotoAssetUrl(pathOrBasename: string): string {
   const basename = pathOrBasename.split('/').pop()!
   const entry = Object.entries(SFC_PHOTO_ASSET_URLS).find(([path]) => path.endsWith(`/${basename}`))
@@ -886,8 +911,12 @@ describe('SfcFinal25DRpg screen', () => {
     const fields = screen.getByTestId('sfc-final25d-panel-lines')
     expect(panelFieldLabels(fields)).toEqual(['概要', '用途', '設備'])
     const overviewText = fieldLine(fields, '概要')
+    const expected016 = expectedOverview(getBuildingMasterEntry('B016')!)
+    expect(overviewText).toBe(`概要: ${expected016}`)
     expect(overviewText).toContain('学生食堂「生協食堂」')
-    expect(overviewText.length).toBeGreaterThan('概要: '.length + 20)
+    expect(overviewText.length).toBeGreaterThan('概要: '.length + 72)
+    expect(overviewText.endsWith('。')).toBe(true)
+    expect(overviewText.endsWith('…')).toBe(false)
     expect(overviewText).not.toBe('概要: 厚生棟。…')
     expect(fieldLine(fields, '概要')).not.toContain('公式キャンパスマップNo.')
     expect(fieldLine(fields, '用途')).toBe('用途: 厚生棟')
@@ -1611,10 +1640,12 @@ describe('SfcFinal25DRpg screen', () => {
     }
   })
 
-  it('provides a concise information panel for all 80 buildings with unique titles and no verbose fields, without B### text', () => {
+  it('provides a full-text information panel for all 80 buildings with unique titles and no verbose fields, without B### text', () => {
     const allowed = ['概要', '名称候補', '種別', '用途', '所属', '設備']
     expect(realData.buildings).toHaveLength(80)
     const titles = new Set<string>()
+    let longOverviewCount = 0
+    let longEquipmentCount = 0
     for (const building of realData.buildings) {
       const entry = getBuildingMasterEntry(building.bid)
       expect(entry).not.toBeNull()
@@ -1633,7 +1664,10 @@ describe('SfcFinal25DRpg screen', () => {
       expect(info.fields.length).toBeGreaterThanOrEqual(2)
       expect(info.fields.length).toBeLessThanOrEqual(6)
       expect(info.fields[0].label).toBe('概要')
-      expect(info.fields[0].value.length).toBeLessThanOrEqual(72)
+      const fullOverview = expectedOverview(entry!)
+      expect(info.fields[0].value).toBe(fullOverview)
+      expect(info.fields[0].value.endsWith('…')).toBe(false)
+      if (info.fields[0].value.length > 72) longOverviewCount += 1
       const labels = info.fields.map((f) => f.label)
       expect(new Set(labels).size).toBe(labels.length)
       for (const field of info.fields) {
@@ -1642,6 +1676,7 @@ describe('SfcFinal25DRpg screen', () => {
         expect(field.value).not.toMatch(/B\d{3}/)
         expect(field.value).not.toContain('名称確認中')
         expect(field.value).not.toContain('出典')
+        expect(field.value.endsWith('…')).toBe(false)
         for (const token of FORBIDDEN_PANEL_TEXT) expect(field.value).not.toContain(token)
       }
       expect(info.lines).toEqual(info.fields.map((f) => `${f.label}: ${f.value}`))
@@ -1662,9 +1697,14 @@ describe('SfcFinal25DRpg screen', () => {
         expect(labels).not.toContain('階数')
         expect(info.fields.some((f) => f.label === '種別')).toBe(false)
         const eq = info.fields.find((f) => f.label === '設備')
-        if (eq) expect(eq.value.length).toBeLessThanOrEqual(48)
+        expect(eq?.value ?? null).toBe(expectedEquipment(entry!))
+        if (eq) {
+          expect(eq.value.endsWith('…')).toBe(false)
+          if (eq.value.length > 48) longEquipmentCount += 1
+        }
         const group = info.fields.find((f) => f.label === '所属')
-        if (group) expect(group.value.length).toBeLessThanOrEqual(30)
+        expect(group?.value ?? null).toBe(expectedGroupName(entry!))
+        if (group) expect(group.value.endsWith('…')).toBe(false)
       }
       for (const oldLabel of [
         '名称', '名称確認状態', '正式名称', 'エンティティ種別', '分類根拠', '名称確認状態',
@@ -1705,6 +1745,27 @@ describe('SfcFinal25DRpg screen', () => {
       }
     }
     expect(titles.size).toBe(80)
+    expect(longOverviewCount).toBeGreaterThan(0)
+    expect(longEquipmentCount).toBeGreaterThan(0)
+  })
+
+  it('regression: renders full >72-char master overviews including Φ棟 (B017) and B071 without ellipsis', async () => {
+    for (const bid of ['B017', 'B071', 'B016']) {
+      const entry = getBuildingMasterEntry(bid)!
+      const fullOverview = expectedOverview(entry)
+      expect(fullOverview.length).toBeGreaterThan(72)
+      expect(fullOverview.endsWith('…')).toBe(false)
+      const view = await renderAndOpenPanelFromList(bid)
+      const fields = screen.getByTestId('sfc-final25d-panel-lines')
+      const line = fieldLine(fields, '概要')
+      expect(line).toBe(`概要: ${fullOverview}`)
+      expect(line).toContain(fullOverview)
+      expect(line.endsWith('。')).toBe(true)
+      expect(line.endsWith('…')).toBe(false)
+      expect(fields.textContent ?? '').not.toContain('公式キャンパスマップNo.')
+      expect(fields.textContent ?? '').not.toContain('階数:')
+      view.unmount()
+    }
   })
 
   it('Phase 17: representative panels render concise fields only, with zero anchors or source/official-link text', async () => {
