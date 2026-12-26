@@ -181,7 +181,7 @@ git commit -m "feat(sfc-map): SoKanKanルートを構内外周の一方向ルー
   ```
   実装詳細（テスト内）:
   - 建物フットプリントは `mapRaw` から `validateFinal25DMapData` + `frameRings` + `planeToScreen` で既存 `sfcShuttleRoute.test.ts` と同じ手法で取得。矩形-ポリゴン交差は「矩形頂点のポリゴン内包」「ポリゴン頂点の矩形内包」「辺同士の交差」で判定。車体矩形は `SHUTTLE_BUS_WIDTH`/`SHUTTLE_BUS_LENGTH` と `r.point`/`r.angle` から4隅を計算。
-  - `createShuttleMotion({ dwellSec: 0.01 })` で `t=0..400`、`DT=1/60` 更新。`r.state !== 'dwell'` かつ `r.speed > 1` のスナップショットで判定（停車中の看護折り返し回転は現行踏襲のため対象外。なお解析では回転中含め衝突0）。
+  - `createShuttleMotion()`（既定 dwell 2.5s）で `t=0..400`、`DT=1/60` 更新。`r.state !== 'dwell'` かつ `r.speed > 1` のスナップショットで判定（停車中の看護折り返し回転は現行踏襲のため対象外。既定dwellでは走行中衝突0・速度超過0を確認）。
   - 曲率半径: `BUS_ROUTE` を3px刻みで `pointAtLength` サンプルし、各点 s で `s-9`,`s`,`s+9` の3点の進行角差 `dh`（絶対値、π超は2π-dh）から `R = 18 / dh`（`dh < 1e-4` は無限大）。`speed <= 2.2 * R + 2` を確認。
   - 建物交差が見つかった場合は該当位置と建物IDを `expect(...).toEqual([])` の差分で特定できるよう配列に集める。
 
