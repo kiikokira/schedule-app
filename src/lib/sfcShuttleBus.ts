@@ -102,15 +102,19 @@ function shortestAngleDelta(from: number, to: number): number {
   return d
 }
 
-/** 前後点から求めた滑らかな接線角度。折り返し点では前方接線にフォールバックする。 */
+/**
+ * 前後点から求めた滑らかな接線角度。
+ * 看護折り返しの継ぎ目付近では前後サンプルが同じ線分を往復して重なるため、
+ * その場合は現在位置の局所接線（pointAtLength の angle）へフォールバックする。
+ * これにより到着直前まで東向き（進入方向）を保ち、停車中（s=0）に西向きへ旋回する。
+ */
 function smoothedAngleAt(s: number): number {
   const ahead = pointAtLength(BUS_ROUTE, s + TANGENT_HALF_WIDTH).point
   const behind = pointAtLength(BUS_ROUTE, s - TANGENT_HALF_WIDTH).point
   const dx = ahead.x - behind.x
   const dy = ahead.y - behind.y
   if (Math.hypot(dx, dy) >= TANGENT_HALF_WIDTH * 0.5) return Math.atan2(dy, dx)
-  const here = pointAtLength(BUS_ROUTE, s).point
-  return Math.atan2(ahead.y - here.y, ahead.x - here.x)
+  return pointAtLength(BUS_ROUTE, s).angle
 }
 
 /**

@@ -297,6 +297,26 @@ describe('createShuttleMotion', () => {
     expect(dwellVisits.slice(0, 5)).toEqual([0, 1, 2, 3, 0])
   })
 
+  it('keeps the heading eastbound through the final approach to nursing and turns only during dwell', () => {
+    const total = BUS_ROUTE_LENGTH
+    const from = pointAtLength(BUS_ROUTE, total - 10).point
+    const to = pointAtLength(BUS_ROUTE, total).point
+    const incomingEastbound = Math.atan2(to.y - from.y, to.x - from.x)
+    const motion = createShuttleMotion()
+    let checked = 0
+    let arrived = false
+    for (let t = 0; t < 400 && !arrived; t += DT) {
+      const r = motion.update(DT)
+      if (r.state !== 'dwell' && r.s > total - 10) {
+        checked++
+        expect(angleDelta(r.angle, incomingEastbound)).toBeLessThan(0.15)
+      }
+      if (r.state === 'dwell' && r.s < 1e-6 && checked > 0) arrived = true
+    }
+    expect(checked).toBeGreaterThan(0)
+    expect(arrived).toBe(true)
+  })
+
   it('limits the per-step angle change (no sudden turns)', () => {
     const motion = createShuttleMotion()
     let prevAngle: number | null = null
