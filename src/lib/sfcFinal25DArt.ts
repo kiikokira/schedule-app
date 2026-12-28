@@ -19,6 +19,7 @@ import {
   CONNECTOR_CENTERLINE,
   CONNECTOR_WIDTH,
   SHUTTLE_STOPS,
+  type ShuttleStopId,
 } from './sfcShuttleRoute'
 
 const FONT_STACK = '"Yu Gothic", "Yu Gothic UI", Meiryo, "MS Gothic", sans-serif'
@@ -103,7 +104,8 @@ function drawShuttleConnectorLayer(
   fillPolygon(CONNECTOR_RIBBON)
 
   for (const stop of SHUTTLE_STOPS) {
-    // マーカー中心は停車点そのもの（オフセットなし）。ラベルは停車点の y - 9。
+    // マーカー中心は停車点そのもの（オフセットなし）。ラベルは画面空間の
+    // drawShuttleStopLabels が最終ラベル層で描く（静的キャッシュには含めない）。
     const mx = stop.point.x
     const my = stop.point.y
     ctx.save()
@@ -120,16 +122,64 @@ function drawShuttleConnectorLayer(
       ctx.fillStyle = SHUTTLE_STOP_MARKER_FILL
       ctx.fillRect(mx - 5, my - 5, 10, 10)
     }
-    ctx.font = `700 13px ${FONT_STACK}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'bottom'
-    ctx.lineWidth = 3
-    ctx.strokeStyle = SHUTTLE_STOP_MARKER_RING
-    if (typeof ctx.strokeText === 'function') ctx.strokeText(stop.label, mx, my - 9)
-    ctx.fillStyle = SHUTTLE_STOP_LABEL_FILL
-    ctx.fillText(stop.label, mx, my - 9)
     ctx.restore()
   }
+}
+
+// 停留所ラベル（画面空間・最終ラベル層）のスタイルと配置。
+const SHUTTLE_STOP_LABEL_BASE_PX = 13
+const SHUTTLE_STOP_LABEL_MIN_PX = 13
+const SHUTTLE_STOP_LABEL_MAX_PX = 18
+const SHUTTLE_STOP_LABEL_MIN_GAP = 6
+const SHUTTLE_STOP_LABEL_OFFSETS: Readonly<Record<ShuttleStopId, { x: number; y: number }>> = {
+  nursing: { x: 0, y: -16 },
+  'sfc-iv': { x: 0, y: -16 },
+  'main-hall': { x: 0, y: 20 },
+  delta: { x: 0, y: 19 },
+}
+
+export function shuttleStopLabelFontSizePx(cam: Final25DCamera): number {
+  return Math.max(
+    SHUTTLE_STOP_LABEL_MIN_PX,
+    Math.min(SHUTTLE_STOP_LABEL_MAX_PX, SHUTTLE_STOP_LABEL_BASE_PX * cam.scale),
+  )
+}
+
+/**
+ * シャトルバス停留所ラベルを画面空間の最終ラベル層に描く（建物・影・建物ラベルより前面）。
+ * 基準位置は停車点の画面位置＋「設計オフセット × cam.scale」。
+ * 低倍率でマーカーやバスに重ならないよう、指定方向（上/下）へ最低 fontPx + 6 px 押し出す。
+ */
+export function drawShuttleStopLabels(
+  ctx: CanvasRenderingContext2D,
+  cam: Final25DCamera,
+  viewport: Final25DViewport,
+): void {
+  const fontPx = shuttleStopLabelFontSizePx(cam)
+  const minDy = fontPx + SHUTTLE_STOP_LABEL_MIN_GAP
+  ctx.save()
+  ctx.font = `700 ${fontPx}px ${FONT_STACK}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#ffffff'
+  ctx.fillStyle = SHUTTLE_STOP_LABEL_FILL
+  for (const stop of SHUTTLE_STOPS) {
+    const off = SHUTTLE_STOP_LABEL_OFFSETS[stop.id]
+    const stopScreen = mapToCanvas(cam, viewport, stop.point)
+    const base = mapToCanvas(cam, viewport, {
+      x: stop.point.x + off.x,
+      y: stop.point.y + off.y,
+    })
+    let sy = base.y
+    if (off.y > 0) sy = Math.max(base.y, stopScreen.y + minDy)
+    else if (off.y < 0) sy = Math.min(base.y, stopScreen.y - minDy)
+    const sx = base.x
+    if (typeof ctx.strokeText === 'function') ctx.strokeText(stop.label, sx, sy)
+    ctx.fillText(stop.label, sx, sy)
+  }
+  ctx.restore()
 }
 
 export type Final25DDrawOptions = { showEquipment?: boolean }

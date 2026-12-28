@@ -273,6 +273,7 @@ type ControllerHarness = {
   labels: { detail: Final25DLabel[]; overview: Final25DLabel[] }
   textOps: ViewTextOp[]
   onSelect: ReturnType<typeof vi.fn>
+  onSelectShuttle: ReturnType<typeof vi.fn>
   densityChanges: ('overview' | 'detail')[]
 }
 
@@ -280,6 +281,7 @@ type LabelViewOptions = {
   labels?: { detail: Final25DLabel[]; overview: Final25DLabel[] }
   getLabelObstacles?: () => Final25DRect[]
   shuttleGlbRenderer?: ShuttleGlbRenderer
+  onSelectShuttle?: () => void
 }
 
 type FakeShuttleGlb = {
@@ -373,6 +375,7 @@ function setupController(
     clientHeight: viewport.height,
   } as unknown as HTMLElement
   const onSelect = vi.fn()
+  const onSelectShuttle = (extra.onSelectShuttle ?? vi.fn()) as ReturnType<typeof vi.fn>
   const densityChanges: ('overview' | 'detail')[] = []
   const labels = extra.labels ?? buildPhase10Labels()
   const controller = createFinal25DViewController({
@@ -384,6 +387,7 @@ function setupController(
     // 既定は loading のフェイク（実WebGL/GLB取得をテストで走らせない）。ready が要るテストは明示注入する。
     shuttleGlbRenderer: extra.shuttleGlbRenderer ?? makeFakeShuttleGlbRenderer().renderer,
     onSelect,
+    onSelectShuttle,
     onDensityChange: (d) => densityChanges.push(d),
   })
   const harness: ControllerHarness = {
@@ -394,6 +398,7 @@ function setupController(
     labels,
     textOps,
     onSelect,
+    onSelectShuttle,
     densityChanges,
   }
   activeHarnesses.push(harness)
@@ -402,9 +407,18 @@ function setupController(
 }
 
 function tapAt(canvas: FakeCanvas, x: number, y: number): void {
+  tapWithPointer(canvas, x, y, 'mouse')
+}
+
+function tapWithPointer(
+  canvas: FakeCanvas,
+  x: number,
+  y: number,
+  pointerType: string,
+): void {
   const event: PointerLike = {
     pointerId: 1,
-    pointerType: 'mouse',
+    pointerType,
     button: 0,
     clientX: x,
     clientY: y,
@@ -825,7 +839,14 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
     const initialFills = fillTexts(h.textOps)
     // モバイル overview では48px変位上限内の部分集合のみ配置される（一時省略あり）。
     const initialPlaced = offlinePlacedLabels(off, h.controller.getCamera()!)
-    expect(initialFills).toHaveLength(initialPlaced.length)
+    // 建物ラベルの後に、画面空間の停留所ラベル4件が必ず追加される。
+    expect(initialFills).toHaveLength(initialPlaced.length + SHUTTLE_STOPS.length)
+    expect(initialFills.slice(0, initialPlaced.length).map((o) => o.text)).toEqual(
+      initialPlaced.map((p) => p.label.text),
+    )
+    expect(initialFills.slice(initialPlaced.length).map((o) => o.text)).toEqual(
+      SHUTTLE_STOPS.map((s) => s.label),
+    )
     expect(initialPlaced.length).toBeGreaterThan(0)
     expect(initialPlaced.length).toBeLessThanOrEqual(51)
     for (const item of initialPlaced) {
@@ -855,7 +876,8 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
     expect(h.controller.getCamera()).toEqual(camBefore)
     const fills = fillTexts(h.textOps)
     expect(fills.map((o) => o.text)).toContain('Δ館（西棟）')
-    expect(fills.map((o) => o.text)).toEqual(
+    const buildingFills = fills.slice(0, fills.length - SHUTTLE_STOPS.length)
+    expect(buildingFills.map((o) => o.text)).toEqual(
       offlinePlacedLabels(on, camBefore).map((p) => p.label.text),
     )
     for (const op of fills) expect(op.text).not.toContain('名称確認中')
@@ -878,7 +900,7 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
     const placed = offlinePlacedLabels(labels, cam, [], desktop)
     expect(placed.length).toBeGreaterThan(0)
     expect(placed.length).toBeLessThanOrEqual(51)
-    expect(fillTexts(h.textOps)).toHaveLength(placed.length)
+    expect(fillTexts(h.textOps)).toHaveLength(placed.length + SHUTTLE_STOPS.length)
     const initialTexts = fillTexts(h.textOps).map((o) => `${o.text}@${o.y.toFixed(2)}`)
 
     const target = placed[0]
@@ -896,10 +918,12 @@ describe('Phase 9/10 label hit-test priority in Final25DViewController', () => {
 
     const expected = offlinePlacedLabels(labels, cam, [obstacle], desktop)
     const actualFills = fillTexts(h.textOps)
-    expect(actualFills.map((o) => o.text)).toEqual(expected.map((p) => p.label.text))
+    expect(actualFills).toHaveLength(expected.length + SHUTTLE_STOPS.length)
+    const buildingFills = actualFills.slice(0, expected.length)
+    expect(buildingFills.map((o) => o.text)).toEqual(expected.map((p) => p.label.text))
     for (let i = 0; i < expected.length; i += 1) {
-      expect(actualFills[i].x).toBeCloseTo(expected[i].sx, 6)
-      expect(actualFills[i].y).toBeCloseTo(expected[i].sy, 6)
+      expect(buildingFills[i].x).toBeCloseTo(expected[i].sx, 6)
+      expect(buildingFills[i].y).toBeCloseTo(expected[i].sy, 6)
     }
     const afterTexts = actualFills.map((o) => `${o.text}@${o.y.toFixed(2)}`)
     expect(afterTexts).not.toEqual(initialTexts)
@@ -1225,6 +1249,7 @@ function setupPlayerController(params: {
   const playerChanges: Final25DPlayerState[] = []
   const interactionChanges: Final25DInteractionInfo[] = []
   const onSelect = vi.fn(params.onSelect ?? (() => {}))
+  const onSelectShuttle = vi.fn()
   const controlsReady = vi.fn(() => {
     params.onControlsReady?.()
   })
@@ -1237,6 +1262,7 @@ function setupPlayerController(params: {
     labels,
     getLabelObstacles: params.getLabelObstacles,
     onSelect,
+    onSelectShuttle,
     onDensityChange: (d) => densityChanges.push(d),
     player: params.player,
     onPlayerChange: (state) => {
@@ -1257,6 +1283,7 @@ function setupPlayerController(params: {
     labels,
     textOps,
     onSelect,
+    onSelectShuttle,
     densityChanges,
     clock,
     playerChanges,
@@ -3291,11 +3318,237 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     // リボンのみ（交差点なし）が同色で追加され、キャッシュ再構築でも残る
     const roadColoredFills = ops.filter((o) => o.type === 'fill' && o.fillStyle === roadFill).length
     expect(roadColoredFills).toBe(expectedRoadFills + 1)
-    // 4停留所マーカーのラベルが静的レイヤーに描かれる
-    const texts = fillTexts(textOps.length > 0 ? textOps : [])
+    // 4停留所マーカー円（外側リング7px・内側4.5px）は静的レイヤーに残る
+    const allFills = ops.filter((o) => o.type === 'fill')
+    expect(allFills).toHaveLength(1340)
+    const markerInnerFills = allFills.filter((o) => o.fillStyle === '#2f6f5e')
+    expect(markerInnerFills).toHaveLength(SHUTTLE_STOPS.length)
+    // 停留所ラベルは静的レイヤーに描かれない（画面空間の最終ラベル層へ移動）
     for (const stop of SHUTTLE_STOPS) {
-      expect(textOps.some((o) => o.type === 'fillText' && o.text === stop.label)).toBe(true)
+      expect(
+        textOps.some((o) => o.text === stop.label),
+        `stop label ${stop.id} must not be baked into drawFinal25DBase`,
+      ).toBe(false)
     }
-    expect(texts.length).toBeGreaterThan(0)
+    expect(fillTexts(textOps)).toHaveLength(0)
+  })
+
+  it('renders all four shuttle stop labels after building labels via drawShuttleStopLabels in screen space', () => {
+    const glb = makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: glb.renderer })
+    // 1回分の描画だけを検証するため、textOps をクリアして強制再描画する。
+    h.textOps.length = 0
+    h.controller.refreshLabels()
+    flushRaf()
+
+    const cam = h.controller.getCamera()!
+    const fills = fillTexts(h.textOps)
+    const buildingTexts = new Set(h.labels.overview.map((l) => l.text))
+    const OFFSETS: Record<string, { x: number; y: number }> = {
+      nursing: { x: 0, y: -16 },
+      'sfc-iv': { x: 0, y: -16 },
+      'main-hall': { x: 0, y: 20 },
+      delta: { x: 0, y: 19 },
+    }
+    const fontPx = Math.max(13, Math.min(18, 13 * cam.scale))
+    const minDy = fontPx + 6
+    const expected = SHUTTLE_STOPS.map((stop) => {
+      const off = OFFSETS[stop.id]
+      const stopScreen = mapToCanvas(cam, VIEWPORT, stop.point)
+      const base = mapToCanvas(cam, VIEWPORT, {
+        x: stop.point.x + off.x,
+        y: stop.point.y + off.y,
+      })
+      let sy = base.y
+      if (off.y > 0) sy = Math.max(base.y, stopScreen.y + minDy)
+      else if (off.y < 0) sy = Math.min(base.y, stopScreen.y - minDy)
+      return { stop, stopScreen, x: base.x, y: sy, offY: off.y }
+    })
+
+    const stopOpIndices = new Set<number>()
+    const matchedOps: ViewTextOp[] = []
+    for (const exp of expected) {
+      const matches = fills
+        .map((o, i) => ({ o, i }))
+        .filter(
+          ({ o }) =>
+            o.text === exp.stop.label &&
+            Math.abs(o.x - exp.x) < 1e-6 &&
+            Math.abs(o.y - exp.y) < 1e-6,
+        )
+      expect(matches.length, `stop label ${exp.stop.id} drawn at screen-space position`).toBeGreaterThanOrEqual(1)
+      for (const m of matches) {
+        stopOpIndices.add(m.i)
+        matchedOps.push(m.o)
+      }
+    }
+    expect(matchedOps).toHaveLength(SHUTTLE_STOPS.length)
+
+    const buildingLabelIndices = fills
+      .map((o, i) => (buildingTexts.has(o.text) && !stopOpIndices.has(i) ? i : -1))
+      .filter((i) => i >= 0)
+    expect(buildingLabelIndices.length).toBeGreaterThan(0)
+    const lastBuildingIndex = Math.max(...buildingLabelIndices)
+    for (const idx of stopOpIndices) {
+      expect(idx, 'shuttle stop label must be drawn after building labels').toBeGreaterThan(lastBuildingIndex)
+    }
+
+    // delta と main-hall は停車点の画面 y より下。
+    for (const id of ['delta', 'main-hall'] as const) {
+      const exp = expected.find((e) => e.stop.id === id)!
+      expect(exp.offY).toBeGreaterThan(0)
+      const op = matchedOps.find((o) => o.text === exp.stop.label)!
+      expect(op.y, `${id} label below its stop marker`).toBeGreaterThan(exp.stopScreen.y)
+    }
+  })
+})
+
+describe('Task 3 shuttle bus tap selection in Final25DViewController', () => {
+  function makeReadyGlb(): FakeShuttleGlb {
+    return makeFakeShuttleGlbRenderer(
+      { state: 'ready', error: null, url: 'x.glb' },
+      { state: 'ready', error: null, url: 'x.glb' },
+    )
+  }
+
+  function shuttleHitScreenRect(h: ControllerHarness): {
+    cx: number
+    cy: number
+    halfW: number
+    halfH: number
+  } {
+    const cam = h.controller.getCamera()!
+    const snap = h.controller.getShuttleState()!
+    const r = shuttleGlbDrawRect(snap.point, snap.angle, SHUTTLE_BUS_WIDTH, 1)
+    const tl = mapToCanvas(cam, VIEWPORT, { x: r.destX, y: r.destY })
+    const br = mapToCanvas(cam, VIEWPORT, { x: r.destX + r.destW, y: r.destY + r.destH })
+    const cx = (tl.x + br.x) / 2
+    const cy = (tl.y + br.y) / 2
+    const halfW = Math.max(Math.abs(br.x - tl.x) / 2, 22)
+    const halfH = Math.max(Math.abs(br.y - tl.y) / 2, 22)
+    return { cx, cy, halfW, halfH }
+  }
+
+  it('calls onSelect(null) then onSelectShuttle once when the ready GLB bus center is tapped', () => {
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: makeReadyGlb().renderer })
+    const { cx, cy } = shuttleHitScreenRect(h)
+    const order: string[] = []
+    h.onSelect.mockImplementation(() => order.push('onSelect'))
+    h.onSelectShuttle.mockImplementation(() => order.push('onSelectShuttle'))
+    tapAt(h.canvas, cx, cy)
+    expect(h.onSelect).toHaveBeenCalledTimes(1)
+    expect(h.onSelect).toHaveBeenCalledWith(null)
+    expect(h.onSelectShuttle).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(['onSelect', 'onSelectShuttle'])
+  })
+
+  it('hits within the expanded 44px tap box (22px half extents) and misses 23px or more away', () => {
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: makeReadyGlb().renderer })
+    const { cx, cy, halfW, halfH } = shuttleHitScreenRect(h)
+    expect(halfW).toBe(22)
+    expect(halfH).toBe(22)
+    tapAt(h.canvas, cx + 21, cy)
+    expect(h.onSelectShuttle).toHaveBeenCalledTimes(1)
+    expect(h.onSelect).toHaveBeenLastCalledWith(null)
+    tapAt(h.canvas, cx, cy + 21)
+    expect(h.onSelectShuttle).toHaveBeenCalledTimes(2)
+    tapAt(h.canvas, cx + Math.max(23, halfW + 1), cy)
+    expect(h.onSelectShuttle).toHaveBeenCalledTimes(2)
+    tapAt(h.canvas, cx, cy + Math.max(23, halfH + 1))
+    expect(h.onSelectShuttle).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not select the shuttle while the GLB renderer is loading', () => {
+    const loading = makeFakeShuttleGlbRenderer({ state: 'loading', error: null, url: null })
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: loading.renderer })
+    const { cx, cy } = shuttleHitScreenRect(h)
+    tapAt(h.canvas, cx, cy)
+    expect(h.onSelectShuttle).not.toHaveBeenCalled()
+    expect(h.onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('preempts building roofs inside the shuttle tap rect (bus wins over roof picking)', () => {
+    const h = setupController(undefined, undefined, { shuttleGlbRenderer: makeReadyGlb().renderer })
+    const { cx, cy, halfW, halfH } = shuttleHitScreenRect(h)
+    const cam = h.controller.getCamera()!
+    const geometry = buildFinal25DGeometry(h.data)
+    const picker = createFinal25DPicker(h.data.meta.projection.params, geometry)
+    let roofPoint: { x: number; y: number; bid: string } | null = null
+    for (let dy = -halfH + 1; dy <= halfH - 1 && !roofPoint; dy += 1) {
+      for (let dx = -halfW + 1; dx <= halfW - 1; dx += 1) {
+        const x = cx + dx
+        const y = cy + dy
+        const mapPt = canvasToMap(cam, VIEWPORT, { x, y })
+        const hit = picker.pickAtScreen(mapPt.x, mapPt.y)
+        if (hit) {
+          roofPoint = { x, y, bid: hit.bid }
+          break
+        }
+      }
+    }
+    expect(roofPoint).not.toBeNull()
+    tapAt(h.canvas, roofPoint!.x, roofPoint!.y)
+    expect(h.onSelect).toHaveBeenCalledTimes(1)
+    expect(h.onSelect).toHaveBeenCalledWith(null)
+    expect(h.onSelect).not.toHaveBeenCalledWith(roofPoint!.bid)
+    expect(h.onSelectShuttle).toHaveBeenCalledTimes(1)
+  })
+
+  it('touch tap on a moving bus uses the hit result captured at tap time, not 280ms later', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      stubReducedMotion(false)
+      const h = setupController(undefined, undefined, { shuttleGlbRenderer: makeReadyGlb().renderer })
+      // 停車(2.5s)＋加速を抜けて巡航速度へ。
+      let t = runShuttleFrames(performance.now(), 60)
+      for (let i = 0; i < 400 && h.controller.getShuttleState()!.speed <= 50; i += 1) {
+        t = runShuttleFrames(t, 1)
+      }
+      const moving = h.controller.getShuttleState()!
+      expect(moving.speed).toBeGreaterThan(50)
+      const before = shuttleHitScreenRect(h)
+      tapWithPointer(h.canvas, before.cx, before.cy, 'touch')
+      // 280msのシングルタップ遅延中にバスがタップ地点から離れるまで進める。
+      let after = before
+      for (let i = 0; i < 500; i += 1) {
+        t = runShuttleFrames(t, 1)
+        after = shuttleHitScreenRect(h)
+        if (Math.hypot(after.cx - before.cx, after.cy - before.cy) > 30) break
+      }
+      expect(Math.hypot(after.cx - before.cx, after.cy - before.cy)).toBeGreaterThan(22)
+      vi.advanceTimersByTime(300)
+      expect(h.onSelect).toHaveBeenCalledTimes(1)
+      expect(h.onSelect).toHaveBeenCalledWith(null)
+      expect(h.onSelectShuttle).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('touch tap at the previous bus position after the bus moved away does not select the bus', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      stubReducedMotion(false)
+      const h = setupController(undefined, undefined, { shuttleGlbRenderer: makeReadyGlb().renderer })
+      let t = runShuttleFrames(performance.now(), 60)
+      const previous = shuttleHitScreenRect(h)
+      let current = previous
+      for (let i = 0; i < 500; i += 1) {
+        t = runShuttleFrames(t, 1)
+        current = shuttleHitScreenRect(h)
+        if (Math.hypot(current.cx - previous.cx, current.cy - previous.cy) > 30) break
+      }
+      expect(t).toBeGreaterThan(0)
+      expect(Math.hypot(current.cx - previous.cx, current.cy - previous.cy)).toBeGreaterThan(22)
+      tapWithPointer(h.canvas, previous.cx, previous.cy, 'touch')
+      vi.advanceTimersByTime(300)
+      expect(h.onSelectShuttle).not.toHaveBeenCalled()
+      expect(h.onSelect).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

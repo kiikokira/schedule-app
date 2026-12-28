@@ -9,6 +9,7 @@ import {
   PHASE2E_VERIFIED_BUILDING_FACILITIES,
   buildPhase10Labels,
   describeBuildingInfo,
+  describeShuttleBusInfo,
   hasBuildingInformationPanel,
   loadFinal25DMapData,
   resolveVerifiedFacilityIdForBuilding,
@@ -17,6 +18,7 @@ import {
 import { SFC_BUILDING_MASTER, getBuildingMasterEntry } from './sfcBuildingMaster'
 import phase19Manifest from '../../scripts/phase19/phase19-official-photo-sources.json'
 import { PHASE10_AREA_LABELS, PHASE10_POLICY } from './sfcLabelPolicy'
+import { SHUTTLE_STOPS } from './sfcShuttleRoute'
 
 const LEGACY_FIELD = ['reference', 'Image'].join('')
 const LEGACY_TOKENS = [
@@ -1590,4 +1592,41 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
     expect(info004.photoUrl).toBeNull()
   })
 
+})
+
+describe('Task 3 shuttle bus info (describeShuttleBusInfo)', () => {
+  it('returns the confirmed shuttle bus info with spec fields, no photo, and lines matching fields', () => {
+    const info = describeShuttleBusInfo()
+    expect(info.kind).toBe('confirmed')
+    expect(info.title).toBe('鴨池急行 SoKanKan')
+    expect(info.statusLabel).toBe('構内シャトルバス')
+    expect(info.hasInformationPanel).toBe(true)
+    expect(info.photoMode).toBe('no_photo')
+    expect(info.photoUrl).toBeNull()
+    expect(info.photoAlt).toBe('バス写真なし')
+    expect(info.photoStatus).toBe('写真なし')
+    expect(info.photoCategory).toBeNull()
+    expect(info.photoAttribution).toBeNull()
+    expect(info.photoLicense).toBeNull()
+    expect(info.photoSourceUrl).toBeNull()
+    expect(info.officialPhotoPageUrl).toBeNull()
+    expect(info.photoGallery).toEqual([])
+    expect(info.officialPhotoLinks).toEqual([])
+    expect(info.sourceLinks).toEqual([])
+    expect(info.facilityId).toBeNull()
+    expect(info.entityCategory).toBe('unknown')
+    expect(info.entityCategoryLabel).toBe('分類未確定')
+
+    const labels = SHUTTLE_STOPS.map((stop) => stop.label)
+    expect(labels).toEqual(['看護医療学部', 'SFC-IV', '本館', 'デルタ館'])
+    expect(info.fields.map((f) => f.label)).toEqual(['概要', '運行経路', '停留所'])
+    expect(info.fields.map((f) => f.value)).toEqual([
+      'キャンパス内の外周を循環する公式シャトルバスです。',
+      '看護医療学部 → SFC-IV → 本館 → デルタ館 → 看護医療学部',
+      '看護医療学部 / SFC-IV / 本館 / デルタ館',
+    ])
+    expect(info.fields[1].value).toBe(`${labels.join(' → ')} → ${labels[0]}`)
+    expect(info.fields[2].value).toBe(labels.join(' / '))
+    expect(info.lines).toEqual(info.fields.map((f) => `${f.label}: ${f.value}`))
+  })
 })

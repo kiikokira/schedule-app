@@ -6,6 +6,7 @@ import {
   drawFinal25DBase,
   drawFinal25DLabels,
   drawFinal25DLogicalLabels,
+  drawShuttleStopLabels,
   final25DLabelFontSizePx,
   findPlacedLabelAt,
   layoutFinal25DLabels,
@@ -22,6 +23,7 @@ import { SHUTTLE_STOPS } from './sfcShuttleRoute'
 import {
   FINAL25D_MAX_ZOOM_FACTOR,
   computeFitScale,
+  mapToCanvas,
   type Final25DCamera,
   type Final25DViewport,
 } from './sfcFinal25DProjection'
@@ -276,13 +278,15 @@ describe('drawFinal25DBase production JSON rendering', () => {
     expect(fills[2473].fillStyle).toBe(facilities[0].fill)
   })
 
-  it('draws every shuttle stop marker and label centered on SHUTTLE_STOPS point (no offset)', () => {
+  it('drawFinal25DBase は停留所マーカー円のみを描き、ラベルは描かない', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
 
     const arcs = ops.filter((o): o is Extract<PathOp, { type: 'arc' }> => o.type === 'arc')
-    const fillsText = ops.filter((o): o is TextOp => o.type === 'fillText')
+    const textOps = ops.filter(
+      (o): o is TextOp => o.type === 'fillText' || o.type === 'strokeText',
+    )
     const hasArc = (x: number, y: number, radius: number): boolean =>
       arcs.some(
         (a) =>
@@ -294,15 +298,124 @@ describe('drawFinal25DBase production JSON rendering', () => {
     for (const stop of SHUTTLE_STOPS) {
       expect(hasArc(stop.point.x, stop.point.y, 7), `outer ring arc for ${stop.id}`).toBe(true)
       expect(hasArc(stop.point.x, stop.point.y, 4.5), `inner fill arc for ${stop.id}`).toBe(true)
-      const label = fillsText.find(
-        (o) =>
-          o.text === stop.label &&
-          Math.abs(o.x - stop.point.x) < 1e-9 &&
-          Math.abs(o.y - (stop.point.y - 9)) < 1e-9,
-      )
-      expect(label, `label at stop.point.y - 9 for ${stop.id}`).toBeDefined()
+      expect(
+        textOps.some((o) => o.text === stop.label),
+        `stop label ${stop.id} must not be baked into the static layer`,
+      ).toBe(false)
     }
     expect(arcs).toHaveLength(SHUTTLE_STOPS.length * 2)
+  })
+})
+
+describe('drawShuttleStopLabels (screen-space shuttle stop labels)', () => {
+  const cam: Final25DCamera = { cx: 813, cy: 731, scale: 1.5, fitScale: 0.5 }
+  const viewport: Final25DViewport = { width: 1600, height: 1200 }
+  const OFFSETS: Record<string, { x: number; y: number }> = {
+    nursing: { x: 0, y: -16 },
+    'sfc-iv': { x: 0, y: -16 },
+    'main-hall': { x: 0, y: 20 },
+    delta: { x: 0, y: 19 },
+  }
+  const stopById = (id: string) => SHUTTLE_STOPS.find((s) => s.id === id)!
+
+  function expectedLabelPos(stop: (typeof SHUTTLE_STOPS)[number], c: Final25DCamera) {
+    const off = OFFSETS[stop.id]
+    const fontPx = Math.max(13, Math.min(18, 13 * c.scale))
+    const stopScreen = mapToCanvas(c, viewport, stop.point)
+    const base = mapToCanvas(c, viewport, {
+      x: stop.point.x + off.x,
+      y: stop.point.y + off.y,
+    })
+    const minDy = fontPx + 6
+    let sy = base.y
+    if (off.y > 0) sy = Math.max(base.y, stopScreen.y + minDy)
+    else if (off.y < 0) sy = Math.min(base.y, stopScreen.y - minDy)
+    return { fontPx, stopScreen, base, expectedY: sy }
+  }
+
+  it('draws all four labels in screen space with the spec style at scale 1.5', () => {
+    const { ctx, ops } = createFakeCtx()
+    drawShuttleStopLabels(ctx, cam, viewport)
+
+    const fills = ops.filter((o): o is TextOp => o.type === 'fillText')
+    const strokes = ops.filter((o): o is TextOp => o.type === 'strokeText')
+    expect(fills).toHaveLength(SHUTTLE_STOPS.length)
+    expect(strokes).toHaveLength(SHUTTLE_STOPS.length)
+
+    for (const stop of SHUTTLE_STOPS) {
+      const { fontPx, base, expectedY } = expectedLabelPos(stop, cam)
+      expect(fontPx).toBe(18)
+      const fill = fills.find((o) => o.text === stop.label)
+      const stroke = strokes.find((o) => o.text === stop.label)
+      expect(fill, `fillText for ${stop.id}`).toBeDefined()
+      expect(stroke, `strokeText for ${stop.id}`).toBeDefined()
+      expect(fill!.x).toBeCloseTo(base.x, 6)
+      expect(fill!.y).toBeCloseTo(expectedY, 6)
+      expect(stroke!.x).toBeCloseTo(fill!.x, 6)
+      expect(stroke!.y).toBeCloseTo(fill!.y, 6)
+      expect(fill!.fillStyle).toBe('#1f3d34')
+      expect(fill!.strokeStyle).toBe('#ffffff')
+      expect(fill!.lineWidth).toBe(3)
+      expect(fill!.font).toMatch(/^700 18px /)
+      expect(stroke!.font).toBe(fill!.font)
+    }
+
+    // scale 1.5: design offsets 19*1.5=28.5 / 20*1.5=30 exceed fontPx+6=24, so base offsets are used.
+    const delta = fills.find((o) => o.text === stopById('delta').label)!
+    const deltaStop = mapToCanvas(cam, viewport, stopById('delta').point)
+    expect(delta.y).toBeCloseTo(deltaStop.y + 19 * 1.5, 6)
+    expect(delta.x).toBeCloseTo(deltaStop.x, 6)
+
+    const mainHall = fills.find((o) => o.text === stopById('main-hall').label)!
+    const mainHallStop = mapToCanvas(cam, viewport, stopById('main-hall').point)
+    expect(mainHall.y).toBeCloseTo(mainHallStop.y + 20 * 1.5, 6)
+
+    for (const id of ['nursing', 'sfc-iv'] as const) {
+      const stop = stopById(id)
+      const fill = fills.find((o) => o.text === stop.label)!
+      const stopScreen = mapToCanvas(cam, viewport, stop.point)
+      expect(fill.y, `${id} label above stop`).toBeLessThan(stopScreen.y)
+    }
+
+    // Each label is stroked first, then filled.
+    for (const stop of SHUTTLE_STOPS) {
+      const strokeIdx = ops.findIndex((o) => o.type === 'strokeText' && o.text === stop.label)
+      const fillIdx = ops.findIndex((o) => o.type === 'fillText' && o.text === stop.label)
+      expect(strokeIdx, `stroke before fill for ${stop.id}`).toBeGreaterThanOrEqual(0)
+      expect(fillIdx, `fill after stroke for ${stop.id}`).toBeGreaterThan(strokeIdx)
+    }
+  })
+
+  it('keeps at least fontPx+6 vertical gap from the stop marker at low zoom (scale 0.5)', () => {
+    const lowCam: Final25DCamera = { ...cam, scale: 0.5 }
+    const { ctx, ops } = createFakeCtx()
+    drawShuttleStopLabels(ctx, lowCam, viewport)
+
+    const fills = ops.filter((o): o is TextOp => o.type === 'fillText')
+    expect(fills).toHaveLength(SHUTTLE_STOPS.length)
+
+    const fontPx = 13
+    const minDy = fontPx + 6
+    for (const stop of SHUTTLE_STOPS) {
+      const { expectedY } = expectedLabelPos(stop, lowCam)
+      const fill = fills.find((o) => o.text === stop.label)!
+      const stopScreen = mapToCanvas(lowCam, viewport, stop.point)
+      expect(fill.font).toMatch(/^700 13px /)
+      expect(fill.y).toBeCloseTo(expectedY, 6)
+      if (OFFSETS[stop.id].y > 0) {
+        expect(fill.y - stopScreen.y, `${stop.id} below gap`).toBeGreaterThanOrEqual(minDy - 1e-9)
+      } else {
+        expect(stopScreen.y - fill.y, `${stop.id} above gap`).toBeGreaterThanOrEqual(minDy - 1e-9)
+      }
+    }
+
+    const delta = fills.find((o) => o.text === stopById('delta').label)!
+    const deltaStop = mapToCanvas(lowCam, viewport, stopById('delta').point)
+    expect(delta.y).toBeCloseTo(deltaStop.y + minDy, 6)
+
+    const mainHall = fills.find((o) => o.text === stopById('main-hall').label)!
+    const mainHallStop = mapToCanvas(lowCam, viewport, stopById('main-hall').point)
+    expect(mainHall.y).toBeCloseTo(mainHallStop.y + minDy, 6)
   })
 })
 

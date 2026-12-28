@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import {
   buildPhase10Labels,
   describeBuildingInfo,
+  describeShuttleBusInfo,
   loadFinal25DMapData,
   type Final25DBuildingInfo,
   type Final25DMapData,
@@ -322,6 +323,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [selectedBid, setSelectedBid] = useState<string | null>(null)
+  const [selectedShuttle, setSelectedShuttle] = useState(false)
   const [prefersReducedMotion] = useState<boolean>(() =>
     typeof window === 'undefined' || typeof window.matchMedia !== 'function'
       ? false
@@ -348,6 +350,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
     setData(null)
     setLoadError(null)
     setSelectedBid(null)
+    setSelectedShuttle(false)
     loadFinal25DMapData()
       .then((d) => {
         if (!cancelled) setData(d)
@@ -422,6 +425,11 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
       onSelect: (bid) => {
         // Phase 9/10: 全80棟を選択可能。null（空白タップ）で選択解除。
         setSelectedBid(bid)
+        setSelectedShuttle(false)
+      },
+      onSelectShuttle: () => {
+        setSelectedBid(null)
+        setSelectedShuttle(true)
       },
       onDensityChange: (next) => setDensity(next),
     })
@@ -442,7 +450,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
 
   useEffect(() => {
     controllerRef.current?.refreshLabels()
-  }, [selectedBid, listOpen, isMobile, data])
+  }, [selectedBid, selectedShuttle, listOpen, isMobile, panelEntered, data])
 
   useEffect(() => {
     controllerRef.current?.setSelected(selectedBid)
@@ -453,8 +461,13 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
     return data.buildings.find((b) => b.bid === selectedBid) ?? null
   }, [data, selectedBid])
   const selectedInfo = useMemo(
-    () => (selectedBuilding ? describeBuildingInfo(selectedBuilding) : null),
-    [selectedBuilding],
+    () =>
+      selectedBuilding
+        ? describeBuildingInfo(selectedBuilding)
+        : selectedShuttle
+          ? describeShuttleBusInfo()
+          : null,
+    [selectedBuilding, selectedShuttle],
   )
 
   const results = useMemo(() => searchBuildings(query), [query])
@@ -463,8 +476,9 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   // 入場エピソード（選択建物×横向き）が変わったら、コミット前に画面外へリセットする。
   // passive effect でリセットすると初回コミットが表示位置になりフラッシュするため、
   // render 中の state 調整（React推奨パターン）で初回から画面外で描画させる。
+  const selectedPanelKey = selectedBid ?? (selectedShuttle ? 'shuttle' : null)
   const landscapePanelEpisode =
-    selectedBid && isLandscapeMobile && !prefersReducedMotion ? selectedBid : null
+    selectedPanelKey && isLandscapeMobile && !prefersReducedMotion ? selectedPanelKey : null
   const [panelEpisode, setPanelEpisode] = useState<string | null>(null)
   if (panelEpisode !== landscapePanelEpisode) {
     setPanelEpisode(landscapePanelEpisode)
@@ -484,7 +498,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   // 縦向き・reduced-motion ではアニメーションなしで即時表示する。
   useEffect(() => {
     cancelPanelExitTimer()
-    if (!selectedBid || !isLandscapeMobile || prefersReducedMotion) return
+    if ((!selectedBid && !selectedShuttle) || !isLandscapeMobile || prefersReducedMotion) return
     // entered=false（画面外）へのリセットは render 中の調整で行う（初回コミットを画面外にする）。
     let innerFrame = 0
     const outerFrame = requestAnimationFrame(() => {
@@ -494,7 +508,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
       cancelAnimationFrame(outerFrame)
       if (innerFrame) cancelAnimationFrame(innerFrame)
     }
-  }, [selectedBid, isLandscapeMobile, prefersReducedMotion, cancelPanelExitTimer])
+  }, [selectedBid, selectedShuttle, isLandscapeMobile, prefersReducedMotion, cancelPanelExitTimer])
 
   // アンマウント時に退場タイマーを残さない。
   useEffect(() => cancelPanelExitTimer, [cancelPanelExitTimer])
@@ -504,6 +518,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
       cancelPanelExitTimer()
       setPanelExiting(false)
       setSelectedBid(null)
+      setSelectedShuttle(false)
       return
     }
     // 入場途中でも退場transformを与えて確実に閉じる（entered より exiting を優先する）。
@@ -512,11 +527,13 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
     panelExitTimerRef.current = setTimeout(() => {
       panelExitTimerRef.current = null
       setSelectedBid(null)
+      setSelectedShuttle(false)
     }, 260)
   }, [isLandscapeMobile, prefersReducedMotion, cancelPanelExitTimer])
 
   const pickFromList = (buildingId: string): void => {
     setSelectedBid(buildingId)
+    setSelectedShuttle(false)
     // モバイルは下部44%がボトムシートに隠れるため、その分を除いた領域の中央へフォーカスする。
     // 横向き時は右側パネル（ボトムシートなし）のため inset は 0。
     const mapHeight = wrapperRef.current?.clientHeight || window.innerHeight
@@ -790,9 +807,10 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
         ) : null}
 
         {/* 選択施設の情報パネル（スマホはボトムシート、PCは右下） */}
-        {selectedBuilding && selectedInfo?.hasInformationPanel ? (
+        {selectedInfo?.hasInformationPanel ? (
           <div
             data-testid="sfc-final25d-panel"
+            data-selection-kind={selectedShuttle ? 'shuttle' : 'building'}
             data-label-obstacle="true"
             role="dialog"
             aria-label="施設情報"
@@ -839,7 +857,10 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
                 閉じる
               </button>
             </div>
-            <BuildingPanelPhoto key={selectedBuilding.bid} info={selectedInfo} />
+            <BuildingPanelPhoto
+              key={selectedBuilding?.bid ?? (selectedShuttle ? 'shuttle' : '')}
+              info={selectedInfo}
+            />
             <ul
               data-testid="sfc-final25d-panel-lines"
               style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, color: '#334155', lineHeight: 1.55 }}

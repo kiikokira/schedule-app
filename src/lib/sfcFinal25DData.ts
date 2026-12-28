@@ -17,6 +17,7 @@ import {
   PHASE10_POLICY,
   type Phase10LabelKind,
 } from './sfcLabelPolicy'
+import { SHUTTLE_STOPS } from './sfcShuttleRoute'
 
 export {
   CONFIRMED_BUILDING_FACILITIES,
@@ -772,6 +773,42 @@ export function describeBuildingInfo(b: Final25DBuilding): Final25DBuildingInfo 
   }
 }
 
+
+/**
+ * 構内シャトルバス（鴨池急行 SoKanKan）の施設情報パネル用データ。
+ * 確認済みの案内のみを表示し、未確認の運賃・時刻等は追加しない。
+ */
+export function describeShuttleBusInfo(): Final25DBuildingInfo {
+  const stopLabels = SHUTTLE_STOPS.map((stop) => stop.label)
+  const fields: Final25DBuildingField[] = [
+    { label: '概要', value: 'キャンパス内の外周を循環する公式シャトルバスです。' },
+    { label: '運行経路', value: [...stopLabels, stopLabels[0]].join(' → ') },
+    { label: '停留所', value: stopLabels.join(' / ') },
+  ]
+  return {
+    kind: 'confirmed',
+    statusLabel: '構内シャトルバス',
+    title: '鴨池急行 SoKanKan',
+    lines: fields.map((f) => `${f.label}: ${f.value}`),
+    facilityId: null,
+    hasInformationPanel: true,
+    photoMode: 'no_photo',
+    photoUrl: null,
+    photoAlt: 'バス写真なし',
+    photoStatus: '写真なし',
+    photoCategory: null,
+    photoAttribution: null,
+    photoLicense: null,
+    photoSourceUrl: null,
+    officialPhotoPageUrl: null,
+    photoGallery: [],
+    officialPhotoLinks: [],
+    sourceLinks: [],
+    fields,
+    entityCategory: 'unknown',
+    entityCategoryLabel: categoryLabelOf('unknown'),
+  }
+}
 
 const PHASE10_BASE_LABEL = {
   anchor: PHASE10_POLICY.styles.official.anchor,

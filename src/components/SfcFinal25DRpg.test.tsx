@@ -2058,6 +2058,76 @@ describe('SfcFinal25DRpg screen', () => {
     expect(await screen.findByTestId('sfc-final25d-title')).toHaveTextContent('SFC 2.5Dマップ')
     expect(screen.queryByTestId('sfc-final25d-error')).toBeNull()
   })
+
+  it('wires onSelectShuttle and shows the shared facility panel with shuttle info and photo-less fallback', async () => {
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const createOpts = controllerCreateOptions.at(-1) as
+      | { onSelectShuttle?: () => void }
+      | undefined
+    expect(typeof createOpts?.onSelectShuttle).toBe('function')
+
+    act(() => createOpts!.onSelectShuttle!())
+    const panel = await screen.findByTestId('sfc-final25d-panel')
+    expect(screen.getByRole('dialog', { name: '施設情報' })).toBe(panel)
+    expect(panel).toHaveAttribute('data-selection-kind', 'shuttle')
+    expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('鴨池急行 SoKanKan')
+    expect(panel).toHaveTextContent('構内シャトルバス')
+
+    const fields = screen.getByTestId('sfc-final25d-panel-lines')
+    expect(panelFieldLabels(fields)).toEqual(['概要', '運行経路', '停留所'])
+    expect(fieldLine(fields, '概要')).toBe(
+      '概要: キャンパス内の外周を循環する公式シャトルバスです。',
+    )
+    expect(fieldLine(fields, '運行経路')).toBe(
+      '運行経路: 看護医療学部 → SFC-IV → 本館 → デルタ館 → 看護医療学部',
+    )
+    expect(fieldLine(fields, '停留所')).toBe(
+      '停留所: 看護医療学部 / SFC-IV / 本館 / デルタ館',
+    )
+
+    const photo = within(panel).getByTestId('sfc-final25d-panel-photo')
+    expect(photo).toHaveAttribute('data-photo-mode', 'no_photo')
+    expect(photo).toHaveTextContent('写真なし')
+    expect(within(photo).queryByTestId('sfc-final25d-panel-photo-img')).toBeNull()
+
+    const close = screen.getByTestId('sfc-final25d-panel-close')
+    expect(close.style.minHeight).toBe('44px')
+    expect(close.style.minWidth).toBe('44px')
+    fireEvent.click(close)
+    expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull()
+  })
+
+  it('switches from the bus panel to a building panel when picking a building from the list', async () => {
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const createOpts = controllerCreateOptions.at(-1) as { onSelectShuttle?: () => void }
+    act(() => createOpts.onSelectShuttle!())
+    const busPanel = await screen.findByTestId('sfc-final25d-panel')
+    expect(busPanel).toHaveAttribute('data-selection-kind', 'shuttle')
+
+    fireEvent.click(screen.getByTestId('sfc-final25d-list-toggle'))
+    fireEvent.click(await screen.findByTestId('sfc-final25d-building-item-B080'))
+    const panel = await screen.findByTestId('sfc-final25d-panel')
+    expect(panel).toHaveAttribute('data-selection-kind', 'building')
+    expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('看護医療学部棟')
+    expect(panel).not.toHaveTextContent('鴨池急行 SoKanKan')
+  })
+
+  it('switches from a building panel to the bus panel when onSelectShuttle is called', async () => {
+    await renderAndOpenPanelFromList('B080')
+    const buildingPanel = await screen.findByTestId('sfc-final25d-panel')
+    expect(buildingPanel).toHaveAttribute('data-selection-kind', 'building')
+
+    const createOpts = controllerCreateOptions.at(-1) as { onSelectShuttle?: () => void }
+    act(() => createOpts.onSelectShuttle!())
+    const panel = await screen.findByTestId('sfc-final25d-panel')
+    expect(panel).toHaveAttribute('data-selection-kind', 'shuttle')
+    expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('鴨池急行 SoKanKan')
+    expect(panel).not.toHaveTextContent('看護医療学部棟')
+  })
 })
 
 describe('SfcCampusRpg routing default to the final 2.5D screen', () => {

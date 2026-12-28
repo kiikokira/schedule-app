@@ -10,6 +10,7 @@ import {
   FINAL25D_MAX_ZOOM_FACTOR,
   fitCamera,
   labelDensityForCamera,
+  mapToCanvas,
   panCamera,
   resizeCamera,
   zoomCameraAt,
@@ -22,6 +23,7 @@ import {
   drawFinal25DBuilding,
   drawFinal25DLabels,
   drawFinal25DSelection,
+  drawShuttleStopLabels,
   findPlacedLabelAt,
   type Final25DPlacedLabel,
   type Final25DRect,
@@ -63,6 +65,7 @@ import {
   createShuttleMotion,
   drawShuttleGlbBus,
   SHUTTLE_BUS_WIDTH,
+  shuttleGlbDrawRect,
   type ShuttleMotion,
   type ShuttleMotionSnapshot,
 } from './sfcShuttleBus'
@@ -96,6 +99,8 @@ export type Final25DViewOptions = {
   data: Final25DMapData
   geometry?: Final25DGeometry
   onSelect: (bid: string | null) => void
+  /** バス（GLB ready 時のみ）のタップ選択。onSelect(null) の直後に呼ばれる。 */
+  onSelectShuttle?: () => void
   onDensityChange?: (density: 'overview' | 'detail') => void
   labels?: { detail: Final25DLabel[]; overview: Final25DLabel[] }
   getLabelObstacles?: () => Final25DRect[]
@@ -1127,6 +1132,7 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
       selectedBuildingId: selectedBid,
       obstacles: options.getLabelObstacles?.() ?? [],
     })
+    drawShuttleStopLabels(ctx, cam, viewport)
   }
 
   // ---- リサイズ ---------------------------------------------------------
@@ -1311,7 +1317,25 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
     return { x: e.clientX - rect.left, y: e.clientY - rect.top }
   }
 
-  const selectAt = (p: Point): void => {
+  const isPointOnShuttle = (p: Point): boolean => {
+    if (shuttleGlbRenderer.getState().state !== 'ready') return false
+    const r = shuttleGlbDrawRect(shuttleSnapshot.point, shuttleSnapshot.angle, SHUTTLE_BUS_WIDTH, 1)
+    const tl = mapToCanvas(cam, viewport, { x: r.destX, y: r.destY })
+    const br = mapToCanvas(cam, viewport, { x: r.destX + r.destW, y: r.destY + r.destH })
+    const cx = (tl.x + br.x) / 2
+    const cy = (tl.y + br.y) / 2
+    const halfW = Math.max((br.x - tl.x) / 2, 22)
+    const halfH = Math.max((br.y - tl.y) / 2, 22)
+    return Math.abs(p.x - cx) <= halfW && Math.abs(p.y - cy) <= halfH
+  }
+
+  const selectAt = (p: Point, shuttleHit: boolean = isPointOnShuttle(p)): void => {
+    // バスは屋根・ラベルより優先して選択する（GLB ready 時のみ有効）。
+    if (shuttleHit) {
+      options.onSelect(null)
+      options.onSelectShuttle?.()
+      return
+    }
     // 屋根（建物形状）をラベルより優先する: ラベルが隣の建物の屋根に重なっても
     // タップした建物自体を選ぶ。屋根に当たらなければ描画済みラベルへフォールバック。
     const mapPt = canvasToMap(cam, viewport, p)
@@ -1342,9 +1366,11 @@ export function createFinal25DViewController(options: Final25DViewOptions): Fina
       }
       lastTap = { x: p.x, y: p.y, t: now }
       if (tapTimer !== null) window.clearTimeout(tapTimer)
+      // 遅延中にバスが移動してもタップ時点の当たり判定を保持する。
+      const shuttleHitAtTap = isPointOnShuttle(p)
       tapTimer = window.setTimeout(() => {
         tapTimer = null
-        if (!destroyed) selectAt(p)
+        if (!destroyed) selectAt(p, shuttleHitAtTap)
       }, SINGLE_TAP_DELAY_MS)
       return
     }

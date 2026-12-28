@@ -13,6 +13,7 @@ import {
   BUS_ROUTE_LENGTH,
   CONNECTOR_CENTERLINE,
   CONNECTOR_WIDTH,
+  RED_X_INTERSECTION,
   SHUTTLE_STOPS,
   buildJunctionPolygon,
   buildRibbonPolygon,
@@ -143,6 +144,53 @@ function sampleCenterline(path: readonly Point[], step = 3): Point[] {
   return pts
 }
 
+/** 開いたポリラインへの最短距離。 */
+function distToPolyline(p: Point, polyline: readonly Point[]): number {
+  let best = Number.POSITIVE_INFINITY
+  for (let i = 0; i < polyline.length - 1; i++) {
+    best = Math.min(best, distToSeg(p, polyline[i], polyline[i + 1]))
+  }
+  return best
+}
+
+/** 画像2の青線から抽出した設計座標の代表サンプル（5px刻み64点の近傍値）。 */
+const BLUE_LINE_SAMPLES: readonly Point[] = [
+  { x: 930.3679671366708, y: 1120.8930719788364 },
+  { x: 945.2114446750337, y: 1128.802834220689 },
+  { x: 961.1151706089939, y: 1142.8720191606792 },
+  { x: 977.0188965429539, y: 1155.0210003818252 },
+  { x: 992.9226224769142, y: 1165.1020699057551 },
+  { x: 1008.8263484108744, y: 1173.558351667586 },
+  { x: 1019.4288323668479, y: 1180.6483346294708 },
+  { x: 1035.3325583008082, y: 1190.9509661209595 },
+  { x: 1056.537526212755, y: 1204.3554651582729 },
+  { x: 1077.7424941247018, y: 1215.3227825524382 },
+  { x: 1098.9474620366489, y: 1224.2591152439802 },
+  { x: 1120.1524299485957, y: 1232.6415430166253 },
+  { x: 1146.68, y: 1237.75 },
+  { x: 1173.2, y: 1240.9 },
+  { x: 1204.9, y: 1245.5 },
+  { x: 1236.8, y: 1247.9 },
+  { x: 1252.675, y: 1249.0875 },
+]
+
+/** 画像3の赤矢印に沿う13制御点。 */
+const ARROW_CONTROL_POINTS: readonly Point[] = [
+  { x: 438.5, y: 554.5 },
+  { x: 444.0, y: 559.5 },
+  { x: 453.7, y: 575.8 },
+  { x: 459.1, y: 584.7 },
+  { x: 469.9, y: 597.0 },
+  { x: 480.5, y: 608.8 },
+  { x: 491.1, y: 619.5 },
+  { x: 501.6, y: 629.0 },
+  { x: 512.2, y: 637.7 },
+  { x: 522.8, y: 645.8 },
+  { x: 531.5, y: 655.5 },
+  { x: 540.5, y: 661.2 },
+  { x: 553.0, y: 666.0 },
+]
+
 function polygonArea(ring: readonly Point[]): number {
   let s = 0
   for (let i = 0; i < ring.length; i++) {
@@ -234,6 +282,55 @@ describe('sfcShuttleRoute', () => {
     expect(maxRoadDist).toBeLessThanOrEqual(2)
   })
 
+  it('connector passes exactly through the red X intersection (shared vertex at index 27)', () => {
+    expect(RED_X_INTERSECTION).toEqual({ x: 1019.25, y: 1180.86 })
+    const idx = CONNECTOR_CENTERLINE.findIndex(
+      (p) => p.x === RED_X_INTERSECTION.x && p.y === RED_X_INTERSECTION.y,
+    )
+    expect(idx).toBe(27)
+    expect(CONNECTOR_CENTERLINE[idx]).toEqual(RED_X_INTERSECTION)
+    expect(CONNECTOR_CENTERLINE).toHaveLength(91)
+    const d = distToPolyline(RED_X_INTERSECTION, BUS_ROUTE)
+    expect(d).toBeLessThan(0.01)
+  })
+
+  it('connector follows the blue line within 2px in both directions', () => {
+    // 青線サンプル → 接続道路中心線
+    for (const p of BLUE_LINE_SAMPLES) {
+      expect(distToPolyline(p, CONNECTOR_CENTERLINE)).toBeLessThanOrEqual(2)
+    }
+    // 接続道路中心線（1px刻み、x 932〜1255）→ 青線折れ線
+    let maxDev = 0
+    for (const p of sampleCenterline(CONNECTOR_CENTERLINE, 1)) {
+      if (p.x < 932 || p.x > 1255) continue
+      const d = distToPolyline(p, BLUE_LINE_SAMPLES)
+      maxDev = Math.max(maxDev, d)
+      expect(d).toBeLessThanOrEqual(2)
+    }
+    expect(maxDev).toBeGreaterThan(0)
+  })
+
+  it('south-west ring follows the red arrow within 1.5px in both directions', () => {
+    // 対象領域（x 440〜553, y 550〜675）のルート1px刻みサンプル → 矢印折れ線。
+    // 終点 (553,666) から保持する (566.9,680.2) へ向かう区間は対象外。
+    let maxRouteToArrow = 0
+    for (const p of sampleCenterline(BUS_ROUTE, 1)) {
+      if (p.x < 440 || p.x > 553 || p.y < 550 || p.y > 675) continue
+      const d = distToPolyline(p, ARROW_CONTROL_POINTS)
+      maxRouteToArrow = Math.max(maxRouteToArrow, d)
+      expect(d).toBeLessThanOrEqual(1.5)
+    }
+    expect(maxRouteToArrow).toBeGreaterThan(0)
+    // 矢印13点 → ルート
+    let maxArrowToRoute = 0
+    for (const p of ARROW_CONTROL_POINTS) {
+      const d = distToPolyline(p, BUS_ROUTE)
+      maxArrowToRoute = Math.max(maxArrowToRoute, d)
+      expect(d).toBeLessThanOrEqual(1.5)
+    }
+    expect(maxArrowToRoute).toBeGreaterThan(0)
+  })
+
   it('sfc-iv stop lies on the southern connector near the official predicted point', () => {
     // 公式予測点 (1251.2,1253.5) 付近の新道路上に SFC-IV 停留所を置く。
     const stop = SHUTTLE_STOPS.find((s) => s.id === 'sfc-iv')!
@@ -242,6 +339,9 @@ describe('sfcShuttleRoute', () => {
       best = Math.min(best, distToSeg(stop.point, CONNECTOR_CENTERLINE[i], CONNECTOR_CENTERLINE[i + 1]))
     }
     expect(best).toBeLessThanOrEqual(0.5)
+    // BUS_ROUTE 上の最近傍点（stopLengths[1]）と一致する。
+    const at = pointAtLength(BUS_ROUTE, stopLengths[1]).point
+    expect(Math.hypot(at.x - stop.point.x, at.y - stop.point.y)).toBeLessThan(1e-6)
     // 公式予測点 (1251.2,1253.5) の±60pxボックス内に収まる。
     expect(Math.abs(stop.point.x - 1251.2)).toBeLessThanOrEqual(60)
     expect(Math.abs(stop.point.y - 1253.5)).toBeLessThanOrEqual(60)
@@ -284,7 +384,7 @@ describe('sfcShuttleRoute', () => {
       return { best, s: bestS }
     }
     const order = [
-      [1251.18, 1254.56], // sfc-iv (new southern road)
+      [1251.51, 1248.99], // sfc-iv (new southern road)
       [818.12, 622.4],   // main-hall (east side)
       [853.6, 451.8],    // ring east
       [638.94, 271.25],  // delta (north side, x~639)
