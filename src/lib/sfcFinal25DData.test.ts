@@ -1598,7 +1598,6 @@ describe('Phase 11 labels（Phase 10視認性ポリシー継承）', () => {
 describe('Task 3 shuttle bus info (describeShuttleBusInfo)', () => {
   it('returns the confirmed shuttle bus info with real photo metadata, spec fields, and lines matching fields', () => {
     const info = describeShuttleBusInfo()
-    const sourceUrl = 'https://www.k2.keio.ac.jp/interview/05_omae/index.html'
     expect(info.kind).toBe('confirmed')
     expect(info.title).toBe('鴨池急行 SoKanKan')
     expect(info.statusLabel).toBe('構内シャトルバス')
@@ -1606,25 +1605,16 @@ describe('Task 3 shuttle bus info (describeShuttleBusInfo)', () => {
     expect(info.photoMode).toBe('local_image')
     expect(info.photoUrl).toBe(sfcPhotoAssetUrl('shuttle-bus-sokankan.webp'))
     expect(info.photoUrl).toContain('shuttle-bus-sokankan.webp')
-    expect(info.photoAlt).toBe(
-      '慶應義塾大学SFCの構内道路を走行する鴨池急行SoKanKan（自動運転バス）の実写真',
-    )
+    expect(info.photoAlt).toBe('慶應義塾大学SFCの鴨池急行SoKanKan（急行バス）の実写真')
     expect(info.photoStatus).toBe('写真あり（実写真）')
     expect(info.photoCategory).toBeNull()
-    expect(info.photoAttribution).toBe(
-      '慶應義塾大学 新川崎タウンキャンパス「スマートモビリティプロジェクト」インタビュー掲載写真',
-    )
-    expect(info.photoLicense).toBe('公式サイト掲載（権利留保・出典表示）')
-    expect(info.photoSourceUrl).toBe(sourceUrl)
-    expect(info.officialPhotoPageUrl).toBe(sourceUrl)
+    expect(info.photoAttribution).toBe('ユーザー提供写真')
+    expect(info.photoLicense).toBe('権利状態未確認')
+    expect(info.photoSourceUrl).toBeNull()
+    expect(info.officialPhotoPageUrl).toBeNull()
     expect(info.photoGallery).toEqual([])
     expect(info.officialPhotoLinks).toEqual([])
-    expect(info.sourceLinks).toEqual([
-      {
-        name: '慶應義塾大学 新川崎タウンキャンパス スマートモビリティプロジェクト',
-        url: sourceUrl,
-      },
-    ])
+    expect(info.sourceLinks).toEqual([])
     expect(info.facilityId).toBeNull()
     expect(info.entityCategory).toBe('unknown')
     expect(info.entityCategoryLabel).toBe('分類未確定')

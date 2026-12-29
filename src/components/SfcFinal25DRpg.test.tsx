@@ -2094,11 +2094,11 @@ describe('SfcFinal25DRpg screen', () => {
     expect(photoImg.getAttribute('src')).toContain('shuttle-bus-sokankan.webp')
     expect(photoImg).toHaveAttribute(
       'alt',
-      '慶應義塾大学SFCの構内道路を走行する鴨池急行SoKanKan（自動運転バス）の実写真',
+      '慶應義塾大学SFCの鴨池急行SoKanKan（急行バス）の実写真',
     )
     const attribution = within(photo).getByTestId('sfc-final25d-panel-photo-attribution')
-    expect(attribution).toHaveTextContent('慶應義塾大学 新川崎タウンキャンパス')
-    expect(attribution).toHaveTextContent('公式サイト掲載（権利留保・出典表示）')
+    expect(attribution).toHaveTextContent('ユーザー提供写真')
+    expect(attribution).toHaveTextContent('権利状態未確認')
 
     const close = screen.getByTestId('sfc-final25d-panel-close')
     expect(close.style.minHeight).toBe('44px')
