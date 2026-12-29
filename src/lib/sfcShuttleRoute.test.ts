@@ -493,6 +493,70 @@ describe('sfcShuttleRoute', () => {
     expect(minR).toBeGreaterThanOrEqual(18)
   })
 
+  it('junction into the connector changes heading smoothly on both passes', () => {
+    const total = BUS_ROUTE_LENGTH
+    const cruiseSpeed = 110
+    const frameStep = cruiseSpeed / 60
+    const headingAt = (s: number): number => {
+      const ahead = pointAtLength(BUS_ROUTE, s + 14).point
+      const behind = pointAtLength(BUS_ROUTE, s - 14).point
+      return Math.atan2(ahead.y - behind.y, ahead.x - behind.x)
+    }
+    const deltaDeg = (a: number, b: number): number => {
+      let d = ((a - b) * 180) / Math.PI
+      while (d > 180) d -= 360
+      while (d <= -180) d += 360
+      return d
+    }
+    let maxStepDeg = 0
+    let maxJerkDeg = 0
+    let prevHeading: number | null = null
+    let prevStep: number | null = null
+    const frames = Math.floor(total / frameStep)
+    for (let k = 0; k < frames; k++) {
+      const s = k * frameStep
+      const p = pointAtLength(BUS_ROUTE, s).point
+      const inJunction = p.x >= 900 && p.x <= 1030 && p.y >= 1080 && p.y <= 1200
+      if (!inJunction) {
+        prevHeading = null
+        prevStep = null
+        continue
+      }
+      const heading = headingAt(s)
+      if (prevHeading !== null) {
+        const step = deltaDeg(heading, prevHeading)
+        maxStepDeg = Math.max(maxStepDeg, Math.abs(step))
+        if (prevStep !== null) maxJerkDeg = Math.max(maxJerkDeg, Math.abs(step - prevStep))
+        prevStep = step
+      }
+      prevHeading = heading
+    }
+    expect(maxStepDeg).toBeLessThanOrEqual(0.8)
+    expect(maxJerkDeg).toBeLessThanOrEqual(0.1)
+  })
+
+  it('junction blend keeps a wide turning radius at the connector merge', () => {
+    const total = BUS_ROUTE_LENGTH
+    const radiusAt = (s: number): number => {
+      const a = pointAtLength(BUS_ROUTE, s - 9).point
+      const b = pointAtLength(BUS_ROUTE, s).point
+      const c = pointAtLength(BUS_ROUTE, s + 9).point
+      const h1 = Math.atan2(b.y - a.y, b.x - a.x)
+      const h2 = Math.atan2(c.y - b.y, c.x - b.x)
+      let dh = Math.abs(h2 - h1)
+      if (dh > Math.PI) dh = 2 * Math.PI - dh
+      return dh < 1e-4 ? Number.POSITIVE_INFINITY : 18 / dh
+    }
+    let minR = Number.POSITIVE_INFINITY
+    for (let s = 0; s < total; s += 1.5) {
+      if (Math.min(s, total - s) < 32) continue
+      const p = pointAtLength(BUS_ROUTE, s).point
+      if (!(p.x > 900 && p.x < 1060 && p.y > 1080 && p.y < 1215)) continue
+      minR = Math.min(minR, radiusAt(s))
+    }
+    expect(minR).toBeGreaterThanOrEqual(200)
+  })
+
   it('buildRibbonPolygon and buildJunctionPolygon produce sane polygons', () => {
     const line = [
       { x: 0, y: 0 },
