@@ -160,7 +160,7 @@ export const PHASE2E_VERIFIED_BUILDING_FACILITIES: Readonly<Record<string, Offic
   B080: 'nursing',
 }
 
-export const FINAL25D_DATA_VERSION = 'phase3c-final-20261224-official-orientation'
+export const FINAL25D_DATA_VERSION = 'phase3c-final-20261229-shuttle-route'
 
 type Rec = Record<string, unknown>
 

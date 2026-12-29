@@ -807,7 +807,7 @@ export default function HomeScreen({ onOpenBook, onRanking, onMyPage, onSchool, 
     <div style={{ padding: 16 }}>
       <img
         data-testid="hero-logo"
-        src="./keiologo.png"
+        src={`${import.meta.env.BASE_URL}keiologo.png`}
         alt="慶應義塾大学ロゴ"
         style={{ height: 80, width: 'auto', maxWidth: '100%', display: 'block', margin: '0 auto' }}
       />

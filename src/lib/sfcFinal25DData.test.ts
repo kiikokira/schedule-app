@@ -94,6 +94,7 @@ afterEach(() => {
 describe('SFC final 2.5D data loading / integrity', () => {
   it('loads and validates the bundled final JSON (buildings, roofs, projection, labels, layers)', () => {
     expect(typeof FINAL25D_DATA_VERSION).toBe('string')
+    expect(FINAL25D_DATA_VERSION).toBe('phase3c-final-20261229-shuttle-route')
     expect(data.meta.version).toBe('Phase 3-C')
     expect(data.meta.canvas).toEqual({ w: 1655, h: 1408 })
     const params = data.meta.projection.params

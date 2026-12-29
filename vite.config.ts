@@ -9,6 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
+      includeAssets: ['keiologo.png'],
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
