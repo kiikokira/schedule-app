@@ -2059,7 +2059,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.queryByTestId('sfc-final25d-error')).toBeNull()
   })
 
-  it('wires onSelectShuttle and shows the shared facility panel with shuttle info and photo-less fallback', async () => {
+  it('wires onSelectShuttle and shows the shared facility panel with shuttle info and real photo', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
@@ -2088,9 +2088,17 @@ describe('SfcFinal25DRpg screen', () => {
     )
 
     const photo = within(panel).getByTestId('sfc-final25d-panel-photo')
-    expect(photo).toHaveAttribute('data-photo-mode', 'no_photo')
-    expect(photo).toHaveTextContent('写真なし')
-    expect(within(photo).queryByTestId('sfc-final25d-panel-photo-img')).toBeNull()
+    expect(photo).toHaveAttribute('data-photo-mode', 'local_image')
+    expect(photo).toHaveAttribute('data-image-type', 'shuttle_bus_photo')
+    const photoImg = within(photo).getByTestId('sfc-final25d-panel-photo-img')
+    expect(photoImg.getAttribute('src')).toContain('shuttle-bus-sokankan.webp')
+    expect(photoImg).toHaveAttribute(
+      'alt',
+      '慶應義塾大学SFCの構内道路を走行する鴨池急行SoKanKan（自動運転バス）の実写真',
+    )
+    const attribution = within(photo).getByTestId('sfc-final25d-panel-photo-attribution')
+    expect(attribution).toHaveTextContent('慶應義塾大学 新川崎タウンキャンパス')
+    expect(attribution).toHaveTextContent('公式サイト掲載（権利留保・出典表示）')
 
     const close = screen.getByTestId('sfc-final25d-panel-close')
     expect(close.style.minHeight).toBe('44px')

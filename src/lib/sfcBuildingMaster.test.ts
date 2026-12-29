@@ -85,6 +85,9 @@ const PHASE19_AUTHORIZED_IDS = [...new Set(PHASE19_MANIFEST_PHOTOS.map((p) => p.
 const PHASE19_AUTHORIZED_FILES = PHASE19_MANIFEST_PHOTOS.map((p) => p.file).sort()
 const PHASE19_ALL_LOCAL_FILES = [...EXPECTED_LOCAL_FILES, ...PHASE19_AUTHORIZED_FILES].sort()
 const PHASE20_ALL_LOCAL_FILES = [...PHASE19_ALL_LOCAL_FILES, ...PHASE20_GROUP_FILES].sort()
+// 2026-12-28: 建物写真ではないシャトルバス実写真を同じディレクトリへ追加（建物マスターの集計対象外）。
+const SHUTTLE_BUS_PHOTO_FILES = ['shuttle-bus-sokankan.webp']
+const PHASE20_ALL_LOCAL_FILES_WITH_BUS = [...PHASE20_ALL_LOCAL_FILES, ...SHUTTLE_BUS_PHOTO_FILES].sort()
 const PHASE19_SKIPPED_KEYS = phase19Manifest.skipped.map((s) => `${s.buildingId}|${s.recordId}`).sort()
 const EXPECTED_AUTHORIZED_IDS = [
   'B016', 'B030', 'B034', 'B040', 'B043', 'B045', 'B049', 'B059', 'B064', 'B066',
@@ -1187,8 +1190,13 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
     const localWebpFiles = Object.keys(LOCAL_WEBP_GLOB)
       .map((key) => key.split('/').pop() ?? '')
       .sort()
-    expect(localWebpFiles).toEqual(PHASE20_ALL_LOCAL_FILES)
-    expect(localWebpFiles).toHaveLength(21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length)
+    expect(localWebpFiles).toEqual(PHASE20_ALL_LOCAL_FILES_WITH_BUS)
+    expect(localWebpFiles).toHaveLength(
+      21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length + SHUTTLE_BUS_PHOTO_FILES.length,
+    )
+    for (const file of SHUTTLE_BUS_PHOTO_FILES) {
+      expect(localWebpFiles).toContain(file)
+    }
     expect(localWebpFiles).not.toContain('student-lounge-steps.webp')
     for (const file of PHASE19_AUTHORIZED_FILES) {
       expect(localWebpFiles).toContain(file)
@@ -1203,7 +1211,9 @@ describe('SFC_BUILDING_MASTER Phase 19（全80エンティティ）', () => {
       expect(localWebpFiles).toContain(String(url).split('/').pop())
     }
     const recursiveKeys = Object.keys(ASSET_RECURSIVE_GLOB).map((k) => k.replace(/\\/g, '/'))
-    expect(recursiveKeys.filter((k) => k.toLowerCase().endsWith('.webp'))).toHaveLength(21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length)
+    expect(recursiveKeys.filter((k) => k.toLowerCase().endsWith('.webp'))).toHaveLength(
+      21 + PHASE19_MANIFEST_PHOTOS.length + PHASE20_GROUP_FILES.length + SHUTTLE_BUS_PHOTO_FILES.length,
+    )
     expect(recursiveKeys.some((k) => k.includes(LEGACY_TOKENS[4]) || k.includes('ai-reference'))).toBe(false)
     const scriptKeys = Object.keys(SCRIPT_GLOB).map((k) => k.replace(/\\/g, '/'))
     expect(scriptKeys.some((k) => k.includes(['/scripts/', 'phase15', '/'].join('')))).toBe(false)

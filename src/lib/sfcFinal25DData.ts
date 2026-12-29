@@ -777,9 +777,13 @@ export function describeBuildingInfo(b: Final25DBuilding): Final25DBuildingInfo 
 /**
  * 構内シャトルバス（鴨池急行 SoKanKan）の施設情報パネル用データ。
  * 確認済みの案内のみを表示し、未確認の運賃・時刻等は追加しない。
+ * 写真は慶應義塾大学 新川崎タウンキャンパス「スマートモビリティプロジェクト」
+ * インタビュー記事掲載の実写真（SFC 302・自動運転バス表示）を出典・権利表記付きで表示する。
+ * 権利者許可は主張せず、公式サイト掲載（権利留保・出典表示）として扱う。
  */
 export function describeShuttleBusInfo(): Final25DBuildingInfo {
   const stopLabels = SHUTTLE_STOPS.map((stop) => stop.label)
+  const shuttlePhotoSourceUrl = 'https://www.k2.keio.ac.jp/interview/05_omae/index.html'
   const fields: Final25DBuildingField[] = [
     { label: '概要', value: 'キャンパス内の外周を循環する公式シャトルバスです。' },
     { label: '運行経路', value: [...stopLabels, stopLabels[0]].join(' → ') },
@@ -792,18 +796,24 @@ export function describeShuttleBusInfo(): Final25DBuildingInfo {
     lines: fields.map((f) => `${f.label}: ${f.value}`),
     facilityId: null,
     hasInformationPanel: true,
-    photoMode: 'no_photo',
-    photoUrl: null,
-    photoAlt: 'バス写真なし',
-    photoStatus: '写真なし',
+    photoMode: 'local_image',
+    photoUrl: resolveBaseRelativePhotoUrl('/images/sfc-buildings/shuttle-bus-sokankan.webp'),
+    photoAlt: '慶應義塾大学SFCの構内道路を走行する鴨池急行SoKanKan（自動運転バス）の実写真',
+    photoStatus: '写真あり（実写真）',
     photoCategory: null,
-    photoAttribution: null,
-    photoLicense: null,
-    photoSourceUrl: null,
-    officialPhotoPageUrl: null,
+    photoAttribution:
+      '慶應義塾大学 新川崎タウンキャンパス「スマートモビリティプロジェクト」インタビュー掲載写真',
+    photoLicense: '公式サイト掲載（権利留保・出典表示）',
+    photoSourceUrl: shuttlePhotoSourceUrl,
+    officialPhotoPageUrl: shuttlePhotoSourceUrl,
     photoGallery: [],
     officialPhotoLinks: [],
-    sourceLinks: [],
+    sourceLinks: [
+      {
+        name: '慶應義塾大学 新川崎タウンキャンパス スマートモビリティプロジェクト',
+        url: shuttlePhotoSourceUrl,
+      },
+    ],
     fields,
     entityCategory: 'unknown',
     entityCategoryLabel: categoryLabelOf('unknown'),

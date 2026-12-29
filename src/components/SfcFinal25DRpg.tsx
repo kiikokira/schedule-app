@@ -110,6 +110,7 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
         }]
       : []
   const current = gallery[selectedIndex] ?? gallery[0]
+  const isShuttleBus = info.statusLabel === '構内シャトルバス'
   const selectPhoto = (index: number): void => {
     setSelectedIndex(index)
     setFailed(false)
@@ -141,7 +142,13 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
       <>
       <div
         data-testid="sfc-final25d-panel-photo"
-        data-image-type={info.photoMode === 'local_image' ? 'verified_building_photo' : 'group_photo'}
+        data-image-type={
+          isShuttleBus
+            ? 'shuttle_bus_photo'
+            : info.photoMode === 'local_image'
+              ? 'verified_building_photo'
+              : 'group_photo'
+        }
         data-photo-state={loaded ? 'loaded' : 'loading'}
         data-photo-mode={info.photoMode}
         style={{ marginTop: 8 }}
@@ -203,6 +210,15 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
           {current.title}
           {gallery.length > 1 ? `（${selectedIndex + 1}/${gallery.length}）` : ''}
         </div>
+        {isShuttleBus && current.attribution ? (
+          <div
+            data-testid="sfc-final25d-panel-photo-attribution"
+            style={{ marginTop: 2, fontSize: 11, color: '#475569', lineHeight: 1.4 }}
+          >
+            出典: {current.attribution}
+            {current.license ? `（${current.license}）` : ''}
+          </div>
+        ) : null}
         {gallery.length > 1 ? (
           <div
             data-testid="sfc-final25d-panel-photo-gallery"
