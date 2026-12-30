@@ -446,7 +446,7 @@ describe('SfcFinal25DRpg screen', () => {
     expect(canvas.getAttribute('aria-label')).not.toContain('プレイヤー')
   })
 
-  it('renders the campus photo gallery above the map area with the first photo title and counter', async () => {
+  it('renders the photo-only campus gallery above the map area without controls', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
     await screen.findByTestId('sfc-final25d-compass')
@@ -458,12 +458,25 @@ describe('SfcFinal25DRpg screen', () => {
     expect(
       Boolean(gallery.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true)
-    expect(within(gallery).getByTestId('sfc-campus-gallery-title')).toHaveTextContent('鴨池と円形校舎')
-    expect(within(gallery).getByTestId('sfc-campus-gallery-counter')).toHaveTextContent('01 / 12')
-    expect(within(gallery).getByTestId('sfc-campus-gallery-image')).toHaveAttribute(
+    const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`
+    const img = within(gallery).getByTestId('sfc-campus-gallery-image')
+    expect(img).toBeInTheDocument()
+    expect(img).toHaveAttribute(
       'src',
-      '/images/sfc-campus/01-kamoike-circular-building-large.webp',
+      `${baseUrl}images/sfc-campus/01-kamoike-circular-building-large.webp`,
     )
+    for (const id of [
+      'sfc-campus-gallery-prev',
+      'sfc-campus-gallery-next',
+      'sfc-campus-gallery-toggle',
+      'sfc-campus-gallery-counter',
+      'sfc-campus-gallery-title',
+    ]) {
+      expect(within(gallery).queryByTestId(id), id).toBeNull()
+    }
+    expect(within(gallery).queryAllByRole('button')).toHaveLength(0)
     expect(screen.getByTestId('sfc-final25d-canvas')).toBeInTheDocument()
     expect(screen.getByTestId('sfc-final25d-compass')).toBeInTheDocument()
   })
@@ -600,6 +613,73 @@ describe('SfcFinal25DRpg screen', () => {
 
     tapMapPoint(canvas, cam, { x: 30, y: 30 })
     await waitFor(() => expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull())
+  })
+
+  it('centers the tapped building with a zero bottom inset on a desktop viewport', async () => {
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const canvas = screen.getByTestId('sfc-final25d-canvas')
+    const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
+
+    tapMapPoint(canvas, cam, findRoofInteriorPoint('B080', overviewLabelBoxes()))
+
+    const panel = await screen.findByTestId('sfc-final25d-panel')
+    expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('看護医療学部棟')
+    expect(panel).toBeInTheDocument()
+    expect(controllerFocusCalls.at(-1)).toEqual({ bid: 'B080', options: { bottomInset: 0 } })
+  })
+
+  it('centers the tapped building with the fresh mobile bottom-sheet inset after resize', async () => {
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    const canvas = screen.getByTestId('sfc-final25d-canvas')
+
+    // マウント後にモバイル縦へリサイズしても、コントローラ生成時の古い値ではなく現在のビューポートで判定する。
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 })
+    fireEvent(window, new Event('resize'))
+    Object.defineProperty(area, 'clientHeight', { configurable: true, value: 782 })
+
+    const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
+    tapMapPoint(canvas, cam, findRoofInteriorPoint('B080', overviewLabelBoxes()))
+
+    const panel = await screen.findByTestId('sfc-final25d-panel')
+    expect(screen.getByTestId('sfc-final25d-panel-title')).toHaveTextContent('看護医療学部棟')
+    expect(panel.style.maxHeight).toBe('44%')
+    expect(controllerFocusCalls.at(-1)).toEqual({ bid: 'B080', options: { bottomInset: 344 } })
+  })
+
+  it('uses a zero bottom inset for a building tap on a landscape mobile viewport', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 })
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    Object.defineProperty(area, 'clientHeight', { configurable: true, value: 358 })
+    const canvas = screen.getByTestId('sfc-final25d-canvas')
+    const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
+
+    tapMapPoint(canvas, cam, findRoofInteriorPoint('B080', overviewLabelBoxes()))
+
+    await screen.findByTestId('sfc-final25d-panel')
+    expect(controllerFocusCalls.at(-1)).toEqual({ bid: 'B080', options: { bottomInset: 0 } })
+  })
+
+  it('does not focus a building when tapping blank map space', async () => {
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const canvas = screen.getByTestId('sfc-final25d-canvas')
+    const cam = fitCamera(realData.meta.canvas.w, realData.meta.canvas.h, VIEWPORT)
+
+    tapMapPoint(canvas, cam, { x: 30, y: 30 })
+
+    await waitFor(() => expect(screen.queryByTestId('sfc-final25d-panel')).toBeNull())
+    expect(controllerFocusCalls).toHaveLength(0)
   })
 
   it('taps confirmed B048 and shows Ω館 with lazy-loaded photo gallery, scoped facts and no photo credit', async () => {

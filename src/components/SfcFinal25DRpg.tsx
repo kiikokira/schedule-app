@@ -427,6 +427,16 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
     return rects
   }, [])
 
+  // 建物をビュー中央へフォーカスする。モバイル縦は下部44%がボトムシートに隠れるため、
+  // その分を除いた領域の中央へ。横向き時は右側パネル（ボトムシートなし）のため inset は 0。
+  // リサイズ後も正しく判定できるよう、state ではなく常に現在のビューポートから算出する。
+  const focusBuildingInView = useCallback((buildingId: string): void => {
+    const mapHeight = wrapperRef.current?.clientHeight || window.innerHeight
+    const mobilePortrait = window.innerWidth < 900 && window.innerWidth <= window.innerHeight
+    const bottomInset = mobilePortrait ? Math.round(mapHeight * 0.44) : 0
+    controllerRef.current?.focusBuilding(buildingId, { bottomInset })
+  }, [])
+
   // 対話ビュー制御の生成・破棄（アンマウント時にリスナー・キャッシュを解放）。
   useEffect(() => {
     const canvas = canvasRef.current
@@ -443,6 +453,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
         // Phase 9/10: 全80棟を選択可能。null（空白タップ）で選択解除。
         setSelectedBid(bid)
         setSelectedShuttle(false)
+        if (bid !== null) focusBuildingInView(bid)
       },
       onSelectShuttle: () => {
         setSelectedBid(null)
@@ -459,7 +470,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
     }
     // labels / selectedBid は別effectで同期する（このeffectはデータ単位で作り直す）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, geometry, getLabelObstacles])
+  }, [data, geometry, getLabelObstacles, focusBuildingInView])
 
   useEffect(() => {
     controllerRef.current?.setLabels(labels)
@@ -551,11 +562,7 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
   const pickFromList = (buildingId: string): void => {
     setSelectedBid(buildingId)
     setSelectedShuttle(false)
-    // モバイルは下部44%がボトムシートに隠れるため、その分を除いた領域の中央へフォーカスする。
-    // 横向き時は右側パネル（ボトムシートなし）のため inset は 0。
-    const mapHeight = wrapperRef.current?.clientHeight || window.innerHeight
-    const bottomInset = isMobile && !isLandscape ? Math.round(mapHeight * 0.44) : 0
-    controllerRef.current?.focusBuilding(buildingId, { bottomInset })
+    focusBuildingInView(buildingId)
     setListOpen(false)
   }
 
