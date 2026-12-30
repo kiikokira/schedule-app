@@ -95,7 +95,8 @@ export function backupValidationError(data: unknown): string | null {
     if (typeof c.date !== 'string') return `${label}: 日付が不正です`
     if (typeof c.unitFrom !== 'number' || typeof c.unitTo !== 'number') return `${label}: 区画範囲が不正です`
     if (typeof c.round !== 'number') return `${label}: 周回数が不正です`
-    if (c.unitFrom > c.unitTo) return `${label}: 区画範囲が不正です`
+    // アプリ本体は逆順入力（unitFrom > unitTo）を許容しており、集計は Math.min/Math.max で扱う。
+    // 既存データのバックアップを弾かないよう、逆順は不正としない。
     if (c.round < 1) return `${label}: 周回数が不正です`
   }
   // 自動バックアップ由来の拡張項目は任意（旧形式ファイルも読める）

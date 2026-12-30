@@ -162,3 +162,21 @@ it('exportBackup はスケジュール・学習可能時間・調整・チャッ
   expect(await db.chatMessages.count()).toBe(1)
   expect(loadSchedule()).toEqual([{ catalogId: 'c1', startDate: '2026-01-01', deadline: '2026-02-01' }])
 })
+
+it('逆順（unitFrom > unitTo）の周回記録を含むバックアップを受け付けて復元できる', async () => {
+  const data = {
+    exportedAt: '2026-01-05T00:00:00.000Z',
+    books: [{ ...book, studyMode: 'cycles', totalUnits: 100, targetRounds: 3 }],
+    records: [],
+    cycleRecords: [
+      { id: 'c1', bookId: 'b1', date: '2026-01-05', unitFrom: 20, unitTo: 11, round: 1 },
+    ],
+  }
+  expect(validateBackup(data)).toBe(true)
+  expect(backupValidationError(data)).toBeNull()
+  await importBackup(data as any)
+  const saved = await db.cycleRecords.toArray()
+  expect(saved).toHaveLength(1)
+  expect(saved[0].unitFrom).toBe(20)
+  expect(saved[0].unitTo).toBe(11)
+})
