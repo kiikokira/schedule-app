@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { exportBackup, importBackup, validateBackup } from '../db/backup'
+import { backupValidationError, exportBackup, importBackup, validateBackup } from '../db/backup'
 import { loadAutoSnapshot, restoreAutoSnapshot, type AutoSnapshot } from '../data/autoBackup'
 import { formatDate, formatJaDate } from '../lib/progress'
 import { getBooksApiKey, setBooksApiKey } from '../api/googleBooks'
@@ -88,7 +88,8 @@ export default function SettingsScreen({ onDone }: Props) {
       const text = await file.text()
       const parsed: unknown = JSON.parse(text)
       if (!validateBackup(parsed)) {
-        setResult('読み込み失敗: 不正なバックアップデータです')
+        const reason = backupValidationError(parsed)
+        setResult(`読み込み失敗: 不正なバックアップデータです${reason ? `（${reason}）` : ''}`)
         return
       }
       if (!window.confirm('バックアップから復元しますか？現在のデータは上書きされます。')) return

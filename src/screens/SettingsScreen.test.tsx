@@ -97,6 +97,33 @@ it('shows result message after import', async () => {
   await waitFor(() => expect(screen.getByTestId('backup-result')).toHaveTextContent(/読み込みました/))
 })
 
+it('shows the reason when a backup is invalid', async () => {
+  const invalidData = {
+    exportedAt: '2026-01-05T00:00:00.000Z',
+    books: [
+      {
+        id: 'b1',
+        title: '本',
+        totalPages: 100,
+        startDate: '2026-01-01',
+        deadline: '2026-01-10',
+        coverUrl: 'javascript:alert(1)',
+      },
+    ],
+    records: [],
+  }
+  const raw = JSON.stringify(invalidData)
+  const file = new File([raw], 'backup.json', { type: 'application/json' })
+  Object.defineProperty(file, 'text', { value: vi.fn(async () => raw) })
+  render(<SettingsScreen onDone={() => {}} />)
+  fireEvent.change(screen.getByTestId('backup-import'), { target: { files: [file] } })
+  await waitFor(() =>
+    expect(screen.getByTestId('backup-result')).toHaveTextContent(
+      '読み込み失敗: 不正なバックアップデータです（参考書 1 件目: 表紙URLが不正です）',
+    ),
+  )
+})
+
 it('rejects files larger than 2MB before parsing', async () => {
   const validData = {
     exportedAt: '2026-01-05T00:00:00.000Z',

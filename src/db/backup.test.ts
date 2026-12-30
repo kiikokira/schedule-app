@@ -1,5 +1,6 @@
 import { it, expect, beforeEach } from 'vitest'
-import { validateBackup, importBackup } from './backup'
+import { backupValidationError, exportBackup, importBackup, validateBackup } from './backup'
+import { loadSchedule, saveSchedule } from '../data/scheduleStore'
 import { db } from './database'
 
 const book = {
@@ -120,4 +121,44 @@ it('開始＞終了の範囲記録を拒否する', () => {
     records: [{ ...record, pages: 17, pageFrom: 136, pageTo: 120 }],
   }
   expect(validateBackup(data)).toBe(false)
+})
+it('backupValidationError は不正な項目を日本語で返す', () => {
+  const data: unknown = {
+    exportedAt: '2026-01-05T00:00:00.000Z',
+    books: [{ ...book, coverUrl: 'http://example.com/cover.jpg' }],
+    records: [],
+  }
+  expect(backupValidationError(data)).toContain('参考書 1 件目')
+  expect(backupValidationError(data)).toContain('表紙URL')
+  expect(backupValidationError({ exportedAt: '2026-01-05T00:00:00.000Z', books: [book], records: [] })).toBeNull()
+})
+
+it('exportBackup はスケジュール・学習可能時間・調整・チャット履歴も書き出して復元できる', async () => {
+  await db.availability.clear()
+  await db.adjustments.clear()
+  await db.chatMessages.clear()
+  await db.books.add(book)
+  await db.availability.add({ id: 'a1', weekday: 1, date: null, start: '09:00', end: '10:00' })
+  await db.adjustments.add({ id: 'j1', date: '2026-01-05', bookId: 'b1', kind: 'priority', value: 1 })
+  await db.chatMessages.add({ id: 'm1', at: '2026-01-05T00:00:00.000Z', role: 'user', text: 'こんにちは' })
+  saveSchedule([{ catalogId: 'c1', startDate: '2026-01-01', deadline: '2026-02-01' }])
+
+  const exported = await exportBackup()
+  expect(validateBackup(exported)).toBe(true)
+  expect(exported.schedule).toEqual([{ catalogId: 'c1', startDate: '2026-01-01', deadline: '2026-02-01' }])
+  expect(exported.availability).toHaveLength(1)
+  expect(exported.adjustments).toHaveLength(1)
+  expect(exported.chatMessages).toHaveLength(1)
+
+  await db.books.clear()
+  await db.availability.clear()
+  await db.adjustments.clear()
+  await db.chatMessages.clear()
+  saveSchedule([])
+  await importBackup(exported)
+  expect(await db.books.count()).toBe(1)
+  expect(await db.availability.count()).toBe(1)
+  expect(await db.adjustments.count()).toBe(1)
+  expect(await db.chatMessages.count()).toBe(1)
+  expect(loadSchedule()).toEqual([{ catalogId: 'c1', startDate: '2026-01-01', deadline: '2026-02-01' }])
 })
