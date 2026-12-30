@@ -22,6 +22,7 @@ import {
 } from '../lib/sfcFinal25DView'
 import { saveSharedPlayerState } from '../lib/sfcFinal25DModeBridge'
 import { isSfcMobileOnly25D, useSfcMobileOnly25D } from '../lib/sfcMobileMapPolicy'
+import { SfcCampusGallery } from './SfcCampusGallery'
 
 const NAVY = '#1e2a5a'
 const GOLD = '#eab308'
@@ -715,6 +716,8 @@ export default function SfcFinal25DRpg({ onBackHome }: Props = {}) {
           一覧
         </button>
       </header>
+
+      <SfcCampusGallery />
 
       <div
         ref={wrapperRef}

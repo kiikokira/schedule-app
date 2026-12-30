@@ -1,0 +1,314 @@
+/* SFC 2.5Dマップ上部のキャンパス写真ギャラリー。
+   ネイビー #1e2a5a / ゴールド #eab308 / 白 を基調とし、
+   ステージ高さを固定してマップのレイアウトシフトを防ぐ。 */
+
+.sfc-campus-gallery {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(120px, 26vh, 300px);
+  height: clamp(120px, 26dvh, 300px);
+  min-width: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1e2a5a 0%, #17204a 60%, #0f1733 100%);
+  border-bottom: 3px solid #eab308;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+
+.sfc-campus-gallery:focus-visible {
+  outline: 3px solid #eab308;
+  outline-offset: -3px;
+}
+
+.sfc-campus-gallery__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.sfc-campus-gallery__layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1e2a5a 0%, #17204a 60%, #0f1733 100%);
+}
+
+.sfc-campus-gallery__layer--previous {
+  z-index: 0;
+}
+
+.sfc-campus-gallery__layer--current {
+  z-index: 1;
+}
+
+.sfc-campus-gallery__layer--fade-in {
+  animation: sfc-campus-gallery-fade-in 650ms ease-out both;
+}
+
+@keyframes sfc-campus-gallery-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sfc-campus-gallery__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+.sfc-campus-gallery__error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px 72px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  background: linear-gradient(135deg, #1e2a5a 0%, #17204a 60%, #0f1733 100%);
+}
+
+.sfc-campus-gallery__scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.76) 0%,
+    rgba(0, 0, 0, 0.38) 48%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.sfc-campus-gallery__bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 max(12px, env(safe-area-inset-right))
+    max(6px, calc(4px + env(safe-area-inset-bottom))) max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.sfc-campus-gallery__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfc-campus-gallery__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.sfc-campus-gallery__counter {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(234, 179, 8, 0.7);
+  background: rgba(15, 23, 42, 0.6);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.sfc-campus-gallery__dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.sfc-campus-gallery__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 28px;
+  min-width: 18px;
+  min-height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sfc-campus-gallery__dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(15, 23, 42, 0.45);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.sfc-campus-gallery__dot[aria-current='true']::before {
+  background: #eab308;
+  transform: scale(1.35);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.45);
+}
+
+.sfc-campus-gallery__dot:focus-visible {
+  outline: 2px solid #eab308;
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+
+.sfc-campus-gallery__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(30, 42, 90, 0.58);
+  color: #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.sfc-campus-gallery__arrow:hover {
+  background: rgba(30, 42, 90, 0.82);
+  border-color: #eab308;
+}
+
+.sfc-campus-gallery__arrow:focus-visible {
+  outline: 2px solid #eab308;
+  outline-offset: 2px;
+}
+
+.sfc-campus-gallery__arrow--prev {
+  left: max(8px, env(safe-area-inset-left));
+}
+
+.sfc-campus-gallery__arrow--next {
+  right: max(8px, env(safe-area-inset-right));
+}
+
+.sfc-campus-gallery__toggle {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(30, 42, 90, 0.6);
+  color: #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.sfc-campus-gallery__toggle:hover {
+  background: rgba(30, 42, 90, 0.84);
+  border-color: #eab308;
+}
+
+.sfc-campus-gallery__toggle:focus-visible {
+  outline: 2px solid #eab308;
+  outline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .sfc-campus-gallery {
+    height: clamp(140px, 24vh, 260px);
+    height: clamp(140px, 24dvh, 260px);
+  }
+
+  .sfc-campus-gallery__title {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 500px) {
+  .sfc-campus-gallery {
+    height: clamp(90px, 24vh, 130px);
+    height: clamp(90px, 24dvh, 130px);
+  }
+
+  .sfc-campus-gallery__title {
+    font-size: 12px;
+  }
+
+  .sfc-campus-gallery__bottom {
+    gap: 0;
+    padding-bottom: max(2px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfc-campus-gallery__layer--fade-in {
+    animation: none;
+  }
+
+  .sfc-campus-gallery__dot::before,
+  .sfc-campus-gallery__arrow,
+  .sfc-campus-gallery__toggle {
+    transition: none;
+  }
+}

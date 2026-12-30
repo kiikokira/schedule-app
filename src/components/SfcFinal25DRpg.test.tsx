@@ -446,6 +446,28 @@ describe('SfcFinal25DRpg screen', () => {
     expect(canvas.getAttribute('aria-label')).not.toContain('プレイヤー')
   })
 
+  it('renders the campus photo gallery above the map area with the first photo title and counter', async () => {
+    mockMapRects()
+    render(<SfcFinal25DRpg />)
+    await screen.findByTestId('sfc-final25d-compass')
+    const gallery = screen.getByTestId('sfc-campus-gallery')
+    const area = screen.getByTestId('sfc-final25d-map-area')
+    expect(gallery).toHaveAttribute('role', 'region')
+    expect(gallery).toHaveAttribute('aria-roledescription', 'carousel')
+    expect(gallery.nextElementSibling).toBe(area)
+    expect(
+      Boolean(gallery.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
+    expect(within(gallery).getByTestId('sfc-campus-gallery-title')).toHaveTextContent('鴨池と円形校舎')
+    expect(within(gallery).getByTestId('sfc-campus-gallery-counter')).toHaveTextContent('01 / 12')
+    expect(within(gallery).getByTestId('sfc-campus-gallery-image')).toHaveAttribute(
+      'src',
+      '/images/sfc-campus/01-kamoike-circular-building-large.webp',
+    )
+    expect(screen.getByTestId('sfc-final25d-canvas')).toBeInTheDocument()
+    expect(screen.getByTestId('sfc-final25d-compass')).toBeInTheDocument()
+  })
+
   it('draws only official labels (candidate labels stay OFF internally) without 名称確認中', async () => {
     mockMapRects()
     render(<SfcFinal25DRpg />)
