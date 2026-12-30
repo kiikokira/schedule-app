@@ -11,8 +11,8 @@ import {
 
 const TEST_PHOTOS: readonly SfcCampusPhoto[] = Array.from({ length: 4 }, (_, i) => ({
   id: `test-photo-${i + 1}`,
-  src: `/images/test-photo-${i + 1}-large.webp`,
-  srcSet: `/images/test-photo-${i + 1}-640.webp 640w, /images/test-photo-${i + 1}-large.webp 1280w`,
+  src: `./images/test-photo-${i + 1}-large.webp`,
+  srcSet: `./images/test-photo-${i + 1}-640.webp 640w, ./images/test-photo-${i + 1}-large.webp 1280w`,
   width: 1280,
   height: 720,
   title: `テスト写真${i + 1}`,
@@ -69,15 +69,20 @@ function installMatchMedia(initialMatches: boolean): MatchMediaController {
   }
 }
 
+function currentPhotoId(): string | null {
+  return screen.getByTestId('sfc-campus-gallery-slide').getAttribute('data-photo-id')
+}
+
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('SfcCampusGallery', () => {
-  it('renders the first photo, 12 dots, controls and accessibility attributes (scenario 1)', () => {
-    render(<SfcCampusGallery />)
+  it('renders only the photo stage with accessibility attributes and no old controls', () => {
+    render(<SfcCampusGallery intervalMs={60000} />)
 
     const root = screen.getByTestId('sfc-campus-gallery')
     expect(root).toHaveAttribute('role', 'region')
@@ -86,9 +91,6 @@ describe('SfcCampusGallery', () => {
     expect(root).toHaveAttribute('tabindex', '0')
 
     const first = SFC_CAMPUS_GALLERY[0]
-    expect(screen.getByTestId('sfc-campus-gallery-counter')).toHaveTextContent('01 / 12')
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(first.title)
-
     const slide = screen.getByTestId('sfc-campus-gallery-slide')
     expect(slide).toHaveAttribute('data-photo-id', first.id)
     const img = within(slide).getByTestId('sfc-campus-gallery-image')
@@ -104,164 +106,141 @@ describe('SfcCampusGallery', () => {
     expect(img).toHaveAttribute('draggable', 'false')
     expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
 
-    const prev = screen.getByTestId('sfc-campus-gallery-prev')
-    const next = screen.getByTestId('sfc-campus-gallery-next')
-    expect(prev).toHaveAttribute('type', 'button')
-    expect(next).toHaveAttribute('type', 'button')
-    expect(prev).toHaveAttribute('aria-label', '前の写真')
-    expect(next).toHaveAttribute('aria-label', '次の写真')
-
-    const toggle = screen.getByTestId('sfc-campus-gallery-toggle')
-    expect(toggle).toHaveAttribute('type', 'button')
-    expect(toggle).toHaveAttribute('aria-label', '自動切り替えを一時停止')
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-
-    for (let i = 0; i < 12; i += 1) {
-      const dot = screen.getByTestId(`sfc-campus-gallery-dot-${i}`)
-      expect(dot).toHaveAttribute('type', 'button')
-      expect(dot).toHaveAttribute('aria-label', `${i + 1}枚目: ${SFC_CAMPUS_GALLERY[i].title}を表示`)
-      if (i === 0) expect(dot).toHaveAttribute('aria-current', 'true')
-      else expect(dot).not.toHaveAttribute('aria-current')
+    // Photo-only: no buttons, counter, title overlay, dots, or scrim.
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    for (const testId of [
+      'sfc-campus-gallery-prev',
+      'sfc-campus-gallery-next',
+      'sfc-campus-gallery-toggle',
+      'sfc-campus-gallery-counter',
+      'sfc-campus-gallery-title',
+      'sfc-campus-gallery-dot-0',
+      'sfc-campus-gallery-dot-11',
+    ]) {
+      expect(screen.queryByTestId(testId), testId).toBeNull()
     }
+    expect(root.textContent).toBe('')
+    expect(root.querySelector('.sfc-campus-gallery__scrim')).toBeNull()
+    expect(root.querySelector('.sfc-campus-gallery__arrow')).toBeNull()
+    expect(root.querySelector('.sfc-campus-gallery__toggle')).toBeNull()
+    expect(root.querySelector('.sfc-campus-gallery__bottom')).toBeNull()
+    expect(root.querySelector('.sfc-campus-gallery__dots')).toBeNull()
   })
 
-  it('moves through all 12 photos with next/prev and wraps around (scenario 2)', () => {
-    render(<SfcCampusGallery intervalMs={60000} />)
-    const next = screen.getByTestId('sfc-campus-gallery-next')
-    const prev = screen.getByTestId('sfc-campus-gallery-prev')
-
-    for (let i = 0; i < 12; i += 1) {
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(SFC_CAMPUS_GALLERY[i].title)
-      expect(screen.getByTestId('sfc-campus-gallery-counter')).toHaveTextContent(
-        `${String(i + 1).padStart(2, '0')} / 12`,
-      )
-      expect(screen.getByTestId('sfc-campus-gallery-slide')).toHaveAttribute(
-        'data-photo-id',
-        SFC_CAMPUS_GALLERY[i].id,
-      )
-      expect(screen.getByTestId(`sfc-campus-gallery-dot-${i}`)).toHaveAttribute('aria-current', 'true')
-      fireEvent.click(next)
-    }
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(SFC_CAMPUS_GALLERY[0].title)
-    expect(screen.getByTestId('sfc-campus-gallery-counter')).toHaveTextContent('01 / 12')
-
-    fireEvent.click(prev)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(SFC_CAMPUS_GALLERY[11].title)
-    expect(screen.getByTestId('sfc-campus-gallery-counter')).toHaveTextContent('12 / 12')
-  })
-
-  it('auto-advances after the default 6000ms, wraps 12 to 1, and resets after manual navigation (scenario 3)', () => {
+  it('auto-advances after the default 6000ms, wraps 12 to 1, and shows photos in data order', () => {
     vi.useFakeTimers()
     expect(SFC_CAMPUS_GALLERY_INTERVAL_MS).toBe(6000)
 
-    const first = render(<SfcCampusGallery photos={TEST_PHOTOS} />)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    render(<SfcCampusGallery />)
+    expect(currentPhotoId()).toBe(SFC_CAMPUS_GALLERY[0].id)
 
     act(() => {
       vi.advanceTimersByTime(5999)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
-
+    expect(currentPhotoId()).toBe(SFC_CAMPUS_GALLERY[0].id)
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe(SFC_CAMPUS_GALLERY[1].id)
+
+    for (let expected = 2; expected < 12; expected += 1) {
+      act(() => {
+        vi.advanceTimersByTime(6000)
+      })
+      expect(currentPhotoId()).toBe(SFC_CAMPUS_GALLERY[expected].id)
+    }
+    act(() => {
+      vi.advanceTimersByTime(6000)
+    })
+    expect(currentPhotoId()).toBe(SFC_CAMPUS_GALLERY[0].id)
+  })
+
+  it('shows all 12 photos in exact data order with matching image attributes and wraps with the keyboard', () => {
+    render(<SfcCampusGallery intervalMs={60000} />)
+    const root = screen.getByTestId('sfc-campus-gallery')
+
+    for (let i = 0; i < SFC_CAMPUS_GALLERY.length; i += 1) {
+      const photo = SFC_CAMPUS_GALLERY[i]
+      const slide = screen.getByTestId('sfc-campus-gallery-slide')
+      expect(slide).toHaveAttribute('data-photo-id', photo.id)
+      const img = within(slide).getByTestId('sfc-campus-gallery-image')
+      expect(img).toHaveAttribute('src', photo.src)
+      expect(img).toHaveAttribute('srcset', photo.srcSet)
+      expect(img).toHaveAttribute('alt', photo.alt)
+      expect(img).toHaveAttribute('width', String(photo.width))
+      expect(img).toHaveAttribute('height', String(photo.height))
+      if (i === 0) expect(img).toHaveAttribute('fetchpriority', 'high')
+      else expect(img).not.toHaveAttribute('fetchpriority')
+      fireEvent.keyDown(root, { key: 'ArrowRight' })
+    }
+    expect(currentPhotoId()).toBe(SFC_CAMPUS_GALLERY[0].id)
+  })
+
+  it('resets the auto-advance timer after manual navigation', () => {
+    vi.useFakeTimers()
+    render(<SfcCampusGallery photos={TEST_PHOTOS} />)
+    const root = screen.getByTestId('sfc-campus-gallery')
+
+    act(() => {
+      vi.advanceTimersByTime(6000)
+    })
+    expect(currentPhotoId()).toBe('test-photo-2')
 
     act(() => {
       vi.advanceTimersByTime(2000)
     })
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-next'))
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    fireEvent.keyDown(root, { key: 'ArrowRight' })
+    expect(currentPhotoId()).toBe('test-photo-3')
     act(() => {
       vi.advanceTimersByTime(5999)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    expect(currentPhotoId()).toBe('test-photo-3')
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真4')
-    first.unmount()
-
-    render(<SfcCampusGallery />)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(SFC_CAMPUS_GALLERY[0].title)
-    for (let i = 0; i < 11; i += 1) {
-      act(() => {
-        vi.advanceTimersByTime(6000)
-      })
-    }
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(SFC_CAMPUS_GALLERY[11].title)
+    expect(currentPhotoId()).toBe('test-photo-4')
     act(() => {
       vi.advanceTimersByTime(6000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(SFC_CAMPUS_GALLERY[0].title)
-    expect(screen.getByTestId('sfc-campus-gallery-counter')).toHaveTextContent('01 / 12')
+    expect(currentPhotoId()).toBe('test-photo-1')
   })
 
-  it('pauses and resumes automatic switching with the toggle button (scenario 4)', () => {
-    vi.useFakeTimers()
-    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
-    const toggle = screen.getByTestId('sfc-campus-gallery-toggle')
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    expect(toggle).toHaveAttribute('aria-label', '自動切り替えを一時停止')
-
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    expect(toggle).toHaveAttribute('aria-label', '自動切り替えを再生')
-    act(() => {
-      vi.advanceTimersByTime(10000)
-    })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
-
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    expect(toggle).toHaveAttribute('aria-label', '自動切り替えを一時停止')
-    act(() => {
-      vi.advanceTimersByTime(2999)
-    })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
-    act(() => {
-      vi.advanceTimersByTime(1)
-    })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
-  })
-
-  it('jumps with dots and handles ArrowLeft/ArrowRight/Home/End keys (scenario 5)', () => {
+  it('handles ArrowLeft/ArrowRight/Home/End keys and ignores keys from inputs', () => {
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
     const root = screen.getByTestId('sfc-campus-gallery')
 
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-dot-2'))
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
-    expect(screen.getByTestId('sfc-campus-gallery-dot-2')).toHaveAttribute('aria-current', 'true')
-
     fireEvent.keyDown(root, { key: 'ArrowLeft' })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-4')
 
     const rightEvent = createEvent.keyDown(root, { key: 'ArrowRight' })
     fireEvent(root, rightEvent)
     expect(rightEvent.defaultPrevented).toBe(true)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    expect(currentPhotoId()).toBe('test-photo-1')
+
+    fireEvent.keyDown(root, { key: 'ArrowRight' })
+    expect(currentPhotoId()).toBe('test-photo-2')
 
     const homeEvent = createEvent.keyDown(root, { key: 'Home' })
     fireEvent(root, homeEvent)
     expect(homeEvent.defaultPrevented).toBe(true)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
 
     fireEvent.keyDown(root, { key: 'ArrowLeft' })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真4')
+    expect(currentPhotoId()).toBe('test-photo-4')
 
     const endEvent = createEvent.keyDown(root, { key: 'End' })
     fireEvent(root, endEvent)
     expect(endEvent.defaultPrevented).toBe(true)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真4')
+    expect(currentPhotoId()).toBe('test-photo-4')
 
     const input = document.createElement('input')
     root.appendChild(input)
     fireEvent.keyDown(input, { key: 'Home' })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真4')
+    expect(currentPhotoId()).toBe('test-photo-4')
     input.remove()
   })
 
-  it('stays paused while hovered, focused or touched, and resumes after release (scenario 6)', () => {
+  it('stays paused while hovered, focused or touched, and resumes after release', () => {
     vi.useFakeTimers()
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
     const root = screen.getByTestId('sfc-campus-gallery')
@@ -270,203 +249,186 @@ describe('SfcCampusGallery', () => {
     act(() => {
       vi.advanceTimersByTime(9000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
     fireEvent.mouseLeave(root)
     act(() => {
       vi.advanceTimersByTime(3000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
 
     fireEvent.focus(root)
     act(() => {
       vi.advanceTimersByTime(9000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
-    // Focus moving to an internal control keeps the gallery paused.
-    fireEvent.blur(root, { relatedTarget: screen.getByTestId('sfc-campus-gallery-next') })
-    fireEvent.focus(screen.getByTestId('sfc-campus-gallery-next'))
+    expect(currentPhotoId()).toBe('test-photo-2')
+    // Focus moving to an element inside the gallery keeps autoplay paused.
+    const inner = document.createElement('button')
+    root.appendChild(inner)
+    fireEvent.blur(root, { relatedTarget: inner })
+    fireEvent.focus(inner)
     act(() => {
       vi.advanceTimersByTime(6000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
-    fireEvent.blur(screen.getByTestId('sfc-campus-gallery-next'), { relatedTarget: null })
+    expect(currentPhotoId()).toBe('test-photo-2')
+    fireEvent.blur(inner, { relatedTarget: null })
+    inner.remove()
     act(() => {
       vi.advanceTimersByTime(3000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    expect(currentPhotoId()).toBe('test-photo-3')
 
     fireEvent.touchStart(root, { touches: [{ clientX: 100, clientY: 100 }] })
     act(() => {
       vi.advanceTimersByTime(9000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    expect(currentPhotoId()).toBe('test-photo-3')
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 100, clientY: 100 }] })
     act(() => {
       vi.advanceTimersByTime(3000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真4')
+    expect(currentPhotoId()).toBe('test-photo-4')
   })
 
-  it('keeps autoplay running after pointer focus on a control and resumes after hover ends', () => {
+  it('keeps autoplay running after pointer focus and resumes after hover ends', () => {
     vi.useFakeTimers()
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={6000} />)
     const root = screen.getByTestId('sfc-campus-gallery')
-    const next = screen.getByTestId('sfc-campus-gallery-next')
 
-    // Mouse click focuses the button via pointerdown/focus.
-    fireEvent.pointerDown(next)
-    fireEvent.focus(next)
-    fireEvent.click(next)
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    // Pointer interaction focuses the root without pausing autoplay.
+    fireEvent.pointerDown(root)
+    fireEvent.focus(root)
+    act(() => {
+      vi.advanceTimersByTime(5999)
+    })
+    expect(currentPhotoId()).toBe('test-photo-1')
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(currentPhotoId()).toBe('test-photo-2')
 
-    // While the mouse is over the gallery it stays paused...
+    // While the pointer hovers the gallery it stays paused...
     fireEvent.mouseEnter(root)
     act(() => {
       vi.advanceTimersByTime(9000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
 
-    // ...and resumes after mouseleave even though the button still has focus.
+    // ...and resumes after mouseleave even though the root still has pointer focus.
     fireEvent.mouseLeave(root)
     act(() => {
       vi.advanceTimersByTime(5999)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
-  })
-
-  it('resumes autoplay when Play is clicked with pointer focus on the toggle', () => {
-    vi.useFakeTimers()
-    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={6000} />)
-    const toggle = screen.getByTestId('sfc-campus-gallery-toggle')
-
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    act(() => {
-      vi.advanceTimersByTime(9000)
-    })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
-
-    fireEvent.pointerDown(toggle)
-    fireEvent.focus(toggle)
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    expect(toggle).toHaveAttribute('aria-label', '自動切り替えを一時停止')
-    act(() => {
-      vi.advanceTimersByTime(5999)
-    })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
-    act(() => {
-      vi.advanceTimersByTime(1)
-    })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-3')
   })
 
   it('ignores emulated mouseenter and focus after touch so touch input does not stick autoplay paused', () => {
     vi.useFakeTimers()
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={6000} />)
     const root = screen.getByTestId('sfc-campus-gallery')
-    const next = screen.getByTestId('sfc-campus-gallery-next')
 
     // Swipe left: advances to photo 2 and ends the touch.
     fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 100 }] })
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 100, clientY: 100 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
 
     // Mobile browsers fire compatibility mouseenter/focus immediately after touch.
     fireEvent.mouseEnter(root)
-    fireEvent.focus(next)
+    fireEvent.focus(root)
     act(() => {
       vi.advanceTimersByTime(5999)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    expect(currentPhotoId()).toBe('test-photo-3')
   })
 
-  it('handles left/right swipes and ignores vertical or short swipes (scenario 7)', () => {
+  it('handles left/right swipes and ignores vertical, diagonal, short swipes and touch cancel', () => {
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
     const root = screen.getByTestId('sfc-campus-gallery')
 
     fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 100 }] })
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 100, clientY: 104 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
 
     fireEvent.touchStart(root, { touches: [{ clientX: 100, clientY: 100 }] })
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 200, clientY: 95 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
 
     // Vertical swipe does not move.
     fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 200 }] })
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 200, clientY: 100 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
 
     // Diagonal swipe where vertical movement dominates does not move.
     fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 200 }] })
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 145, clientY: 100 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
 
     // Horizontal swipe shorter than 40px does not move.
     fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 100 }] })
     fireEvent.touchEnd(root, { changedTouches: [{ clientX: 161, clientY: 100 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
 
-    // Touch cancel does not move and resumes autoplay.
+    // Touch cancel does not move.
     fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 100 }] })
     fireEvent.touchCancel(root, { changedTouches: [{ clientX: 100, clientY: 100 }] })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    expect(currentPhotoId()).toBe('test-photo-1')
 
-    // Left/right buttons still work after touch.
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-next'))
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    // Keyboard navigation still works after touch.
+    fireEvent.keyDown(root, { key: 'ArrowRight' })
+    expect(currentPhotoId()).toBe('test-photo-2')
   })
 
-  it('starts paused under prefers-reduced-motion and can be resumed with the play button (scenario 8)', () => {
+  it('keeps auto-advancing without crossfade under prefers-reduced-motion (no paused state)', () => {
     vi.useFakeTimers()
     const media = installMatchMedia(true)
     try {
       render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
-      const toggle = screen.getByTestId('sfc-campus-gallery-toggle')
-      expect(toggle).toHaveAttribute('aria-pressed', 'true')
-      expect(toggle).toHaveAttribute('aria-label', '自動切り替えを再生')
+      expect(screen.queryAllByRole('button')).toHaveLength(0)
       expect(screen.getByTestId('sfc-campus-gallery-slide').className).not.toContain('fade')
 
-      act(() => {
-        vi.advanceTimersByTime(9000)
-      })
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
-
-      // Manual navigation works immediately and does not render a previous layer.
-      fireEvent.click(screen.getByTestId('sfc-campus-gallery-next'))
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
-      expect(screen.getByTestId('sfc-campus-gallery-slide').className).not.toContain('fade')
-      expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
-
-      // The play button resumes automatic switching even under reduced motion.
-      fireEvent.click(toggle)
-      expect(toggle).toHaveAttribute('aria-pressed', 'false')
-      expect(toggle).toHaveAttribute('aria-label', '自動切り替えを一時停止')
       act(() => {
         vi.advanceTimersByTime(3000)
       })
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+      expect(currentPhotoId()).toBe('test-photo-2')
+      expect(screen.getByTestId('sfc-campus-gallery-slide').className).not.toContain('fade')
+      expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
+
+      // Manual navigation works immediately and does not render a previous layer.
+      const root = screen.getByTestId('sfc-campus-gallery')
+      fireEvent.keyDown(root, { key: 'ArrowRight' })
+      expect(currentPhotoId()).toBe('test-photo-3')
+      expect(screen.getByTestId('sfc-campus-gallery-slide').className).not.toContain('fade')
+      expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
+
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(currentPhotoId()).toBe('test-photo-4')
     } finally {
       media.restore()
     }
   })
 
-  it('pauses when matchMedia changes to prefers-reduced-motion: reduce', () => {
+  it('switches to instant no-fade switching when matchMedia changes to prefers-reduced-motion: reduce', () => {
     vi.useFakeTimers()
     const media = installMatchMedia(false)
     try {
       render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
-      expect(screen.getByTestId('sfc-campus-gallery-toggle')).toHaveAttribute('aria-pressed', 'false')
       expect(media.listeners.length).toBeGreaterThan(0)
+
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(currentPhotoId()).toBe('test-photo-2')
+      expect(screen.getByTestId('sfc-campus-gallery-slide').className).toContain('fade')
+      expect(screen.getByTestId('sfc-campus-gallery-previous-slide')).toBeInTheDocument()
 
       act(() => {
         media.setMatches(true)
@@ -474,13 +436,15 @@ describe('SfcCampusGallery', () => {
           listener({ matches: true } as MediaQueryListEvent)
         }
       })
-      const toggle = screen.getByTestId('sfc-campus-gallery-toggle')
-      expect(toggle).toHaveAttribute('aria-pressed', 'true')
-      expect(toggle).toHaveAttribute('aria-label', '自動切り替えを再生')
+      expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
+      expect(screen.getByTestId('sfc-campus-gallery-slide').className).not.toContain('fade')
+
       act(() => {
-        vi.advanceTimersByTime(9000)
+        vi.advanceTimersByTime(3000)
       })
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+      expect(currentPhotoId()).toBe('test-photo-3')
+      expect(screen.getByTestId('sfc-campus-gallery-slide').className).not.toContain('fade')
+      expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
     } finally {
       media.restore()
     }
@@ -503,7 +467,7 @@ describe('SfcCampusGallery', () => {
       act(() => {
         vi.advanceTimersByTime(9000)
       })
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+      expect(currentPhotoId()).toBe('test-photo-1')
 
       hidden = false
       act(() => {
@@ -512,14 +476,14 @@ describe('SfcCampusGallery', () => {
       act(() => {
         vi.advanceTimersByTime(3000)
       })
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+      expect(currentPhotoId()).toBe('test-photo-2')
     } finally {
       if (descriptor) Object.defineProperty(document, 'hidden', descriptor)
       else delete (document as unknown as { hidden?: unknown }).hidden
     }
   })
 
-  it('shows an error fallback when the image fails, while controls and autoplay keep working (scenario 9)', () => {
+  it('shows an error fallback when the image fails, while autoplay keeps working', () => {
     vi.useFakeTimers()
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
     const img = screen.getByTestId('sfc-campus-gallery-image')
@@ -532,49 +496,31 @@ describe('SfcCampusGallery', () => {
     act(() => {
       vi.advanceTimersByTime(3000)
     })
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    expect(currentPhotoId()).toBe('test-photo-2')
     expect(screen.queryByText('写真を読み込めませんでした')).toBeNull()
     expect(screen.getByTestId('sfc-campus-gallery-image')).toHaveAttribute(
       'src',
       TEST_PHOTOS[1].src,
     )
 
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-dot-2'))
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-prev'))
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-next'))
-    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(currentPhotoId()).toBe('test-photo-3')
   })
 
-  it('shows all 12 photo titles and data in order (scenario 10)', () => {
-    render(<SfcCampusGallery intervalMs={60000} />)
-    const next = screen.getByTestId('sfc-campus-gallery-next')
-
-    for (let i = 0; i < SFC_CAMPUS_GALLERY.length; i += 1) {
-      const photo = SFC_CAMPUS_GALLERY[i]
-      expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent(photo.title)
-      expect(screen.getByTestId('sfc-campus-gallery-counter')).toHaveTextContent(
-        `${String(i + 1).padStart(2, '0')} / 12`,
-      )
-      const slide = screen.getByTestId('sfc-campus-gallery-slide')
-      expect(slide).toHaveAttribute('data-photo-id', photo.id)
-      const img = within(slide).getByTestId('sfc-campus-gallery-image')
-      expect(img).toHaveAttribute('src', photo.src)
-      expect(img).toHaveAttribute('srcset', photo.srcSet)
-      expect(img).toHaveAttribute('alt', photo.alt)
-      expect(img).toHaveAttribute('width', String(photo.width))
-      expect(img).toHaveAttribute('height', String(photo.height))
-      if (i === 0) expect(img).toHaveAttribute('fetchpriority', 'high')
-      else expect(img).not.toHaveAttribute('fetchpriority')
-      fireEvent.click(next)
-    }
+  it('shows the empty fallback when there are no photos', () => {
+    render(<SfcCampusGallery photos={[]} intervalMs={60000} />)
+    expect(screen.getByText('写真がありません')).toBeInTheDocument()
+    expect(screen.queryByTestId('sfc-campus-gallery-image')).toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
   it('crossfades the new layer and clears the previous layer after the transition', () => {
     vi.useFakeTimers()
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
-    fireEvent.click(screen.getByTestId('sfc-campus-gallery-next'))
+    const root = screen.getByTestId('sfc-campus-gallery')
+    fireEvent.keyDown(root, { key: 'ArrowRight' })
 
     const slide = screen.getByTestId('sfc-campus-gallery-slide')
     expect(slide.className).toContain('fade')
@@ -596,7 +542,35 @@ describe('SfcCampusGallery', () => {
     expect(screen.queryByTestId('sfc-campus-gallery-previous-slide')).toBeNull()
   })
 
-  it('does not throw when window.matchMedia is missing', () => {
+  it('preloads the next photo and updates the preload target after advancing', () => {
+    const created: Array<{ src: string; srcset: string; sizes: string }> = []
+    class MockImage {
+      src = ''
+      srcset = ''
+      sizes = ''
+      constructor() {
+        created.push(this)
+      }
+    }
+    vi.stubGlobal('Image', MockImage)
+
+    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
+    expect(created[created.length - 1]).toMatchObject({
+      src: TEST_PHOTOS[1].src,
+      srcset: TEST_PHOTOS[1].srcSet,
+      sizes: '100vw',
+    })
+
+    fireEvent.keyDown(screen.getByTestId('sfc-campus-gallery'), { key: 'ArrowRight' })
+    expect(created[created.length - 1]).toMatchObject({
+      src: TEST_PHOTOS[2].src,
+      srcset: TEST_PHOTOS[2].srcSet,
+      sizes: '100vw',
+    })
+  })
+
+  it('does not throw when window.matchMedia is missing and keeps auto-advancing', () => {
+    vi.useFakeTimers()
     const descriptor = Object.getOwnPropertyDescriptor(window, 'matchMedia')
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
@@ -604,9 +578,13 @@ describe('SfcCampusGallery', () => {
       value: undefined,
     })
     try {
-      render(<SfcCampusGallery photos={TEST_PHOTOS} />)
+      render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
       expect(screen.getByTestId('sfc-campus-gallery')).toBeInTheDocument()
-      expect(screen.getByTestId('sfc-campus-gallery-toggle')).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByTestId('sfc-campus-gallery-toggle')).toBeNull()
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(currentPhotoId()).toBe('test-photo-2')
     } finally {
       if (descriptor) Object.defineProperty(window, 'matchMedia', descriptor)
       else delete (window as unknown as { matchMedia?: unknown }).matchMedia

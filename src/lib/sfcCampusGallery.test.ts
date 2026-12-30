@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // @ts-ignore -- @types/node が未導入のため
 import { existsSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   SFC_CAMPUS_GALLERY,
   SFC_CAMPUS_GALLERY_INTERVAL_MS,
@@ -9,6 +9,11 @@ import {
   nextGalleryIndex,
   prevGalleryIndex,
 } from './sfcCampusGallery'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.resetModules()
+})
 
 const EXPECTED = [
   { id: '01-kamoike-circular-building', title: '鴨池と円形校舎' },
@@ -27,8 +32,15 @@ const EXPECTED = [
 
 const CWD = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? ''
 
-function publicPath(path: string): string {
-  return `${CWD}/public${path}`
+// 配信ベース相対URL（`./images/...` や `/images/...`）から public 配下の実ファイルパスを復元する。
+function publicPath(url: string): string {
+  const normalized = url.startsWith('./') ? url.slice(1) : url
+  return `${CWD}/public${normalized}`
+}
+
+function expectBaseRelative(url: string, base: string, label: string): void {
+  expect(url.startsWith(`${base}images/sfc-campus/`), `${label}: ${url}`).toBe(true)
+  expect(url.startsWith('/images/'), `${label}: ${url}`).toBe(false)
 }
 
 function readWebpSize(path: string): { width: number; height: number } {
@@ -77,6 +89,10 @@ describe('SFC campus gallery data', () => {
       expect(photo.alt.trim().length, photo.id).toBeGreaterThan(0)
       expect(photo.src, photo.id).toMatch(/^\/images\/sfc-campus\/.+\.webp$/)
       expect(photo.src.endsWith('-large.webp'), photo.id).toBe(true)
+      const entriesForPaths = parseSrcSet(photo.srcSet)
+      for (const entry of entriesForPaths) {
+        expect(entry.path, photo.id).toMatch(/^\/images\/sfc-campus\/.+\.webp$/)
+      }
       const entries = parseSrcSet(photo.srcSet)
       expect(entries.some((entry) => entry.width === photo.width), photo.id).toBe(true)
       if (photo.width > 640) {
@@ -98,7 +114,7 @@ describe('SFC campus gallery data', () => {
       expect(entries.length, photo.id).toBeGreaterThanOrEqual(1)
       let smallWidth = 0
       for (const entry of entries) {
-        expect(entry.path.startsWith('/images/sfc-campus/'), photo.id).toBe(true)
+        expect(publicPath(entry.path).startsWith(`${CWD}/public/images/sfc-campus/`), photo.id).toBe(true)
         expect(existsSync(publicPath(entry.path)), entry.path).toBe(true)
         const size = readWebpSize(entry.path)
         expect(size.width, `${entry.path} width descriptor`).toBe(entry.width)
@@ -111,6 +127,52 @@ describe('SFC campus gallery data', () => {
         }
       }
       expect(smallWidth, `${photo.id} 640 entry`).toBe(Math.min(640, photo.width))
+    }
+  })
+
+  it('resolves all src/srcSet entries against BASE_URL="./" as base-relative URLs', async () => {
+    vi.stubEnv('BASE_URL', './')
+    vi.resetModules()
+    const mod = await import('./sfcCampusGallery')
+    expect(mod.SFC_CAMPUS_GALLERY).toHaveLength(12)
+    expect(mod.SFC_CAMPUS_GALLERY.map((p) => ({ id: p.id, title: p.title }))).toEqual(EXPECTED)
+    for (const photo of mod.SFC_CAMPUS_GALLERY) {
+      expectBaseRelative(photo.src, './', photo.id)
+      expect(photo.src.endsWith('-large.webp'), photo.id).toBe(true)
+      expect(existsSync(publicPath(photo.src)), photo.src).toBe(true)
+      const entries = parseSrcSet(photo.srcSet)
+      expect(entries.length, photo.id).toBeGreaterThanOrEqual(1)
+      for (const entry of entries) {
+        expectBaseRelative(entry.path, './', photo.id)
+        expect(existsSync(publicPath(entry.path)), entry.path).toBe(true)
+      }
+      if (photo.width > 640) {
+        const large = entries.find((entry) => entry.path === photo.src)
+        expect(large, photo.id).toBeDefined()
+        expect(large?.width).toBe(photo.width)
+      }
+    }
+  })
+
+  it('resolves all src/srcSet entries against BASE_URL="/" and normalizes a base without trailing slash', async () => {
+    vi.stubEnv('BASE_URL', '/')
+    vi.resetModules()
+    const rootMod = await import('./sfcCampusGallery')
+    for (const photo of rootMod.SFC_CAMPUS_GALLERY) {
+      expect(photo.src.startsWith('/images/sfc-campus/'), photo.src).toBe(true)
+      for (const entry of parseSrcSet(photo.srcSet)) {
+        expect(entry.path.startsWith('/images/sfc-campus/'), entry.path).toBe(true)
+      }
+    }
+
+    vi.stubEnv('BASE_URL', '/schedule-app')
+    vi.resetModules()
+    const subMod = await import('./sfcCampusGallery')
+    for (const photo of subMod.SFC_CAMPUS_GALLERY) {
+      expectBaseRelative(photo.src, '/schedule-app/', photo.id)
+      for (const entry of parseSrcSet(photo.srcSet)) {
+        expectBaseRelative(entry.path, '/schedule-app/', photo.id)
+      }
     }
   })
 

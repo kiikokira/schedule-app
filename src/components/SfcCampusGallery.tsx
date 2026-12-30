@@ -1,6 +1,7 @@
 // SFC 2.5Dマップ上部に表示するキャンパス写真ギャラリー。
-// 12枚の実写真を6秒間隔でクロスフェード表示し、矢印・ドット・キーボード・スワイプで操作できる。
-// マップのキャンバスやヘッダーには重ならず、通常フローの兄弟要素として上部に配置される。
+// 12枚の実写真を6秒間隔でクロスフェード表示し、写真のみを表示する（ボタン等のオーバーレイなし）。
+// キーボード・スワイプで操作でき、マップのキャンバスやヘッダーには重ならず、
+// 通常フローの兄弟要素として上部に配置される。
 
 import {
   useCallback,
@@ -124,9 +125,7 @@ export function SfcCampusGallery({
     previous: null,
     fadeSeq: 0,
   })
-  const [paused, setPaused] = useState<boolean>(() => readReducedMotion())
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => readReducedMotion())
-  const [reducedMotionOverride, setReducedMotionOverride] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [touching, setTouching] = useState(false)
@@ -158,7 +157,7 @@ export function SfcCampusGallery({
     dispatch({ type: 'move', target: prevGalleryIndex(index, total) })
   }, [index, total])
 
-  // OSの「視差効果を減らす」設定を監視し、reduceになったら一時停止する。
+  // OSの「視差効果を減らす」設定を監視し、reduceではフェードなしの即時切替にする（自動切替は継続）。
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     let mql: MediaQueryList | null = null
@@ -172,10 +171,6 @@ export function SfcCampusGallery({
     const handleChange = (event?: MediaQueryListEvent | { matches?: boolean }): void => {
       const matches = typeof event?.matches === 'boolean' ? event.matches : Boolean(mql?.matches)
       setReducedMotion(matches)
-      if (matches) {
-        setPaused(true)
-        setReducedMotionOverride(false)
-      }
     }
     if (typeof mql.addEventListener === 'function') {
       mql.addEventListener('change', handleChange)
@@ -230,14 +225,7 @@ export function SfcCampusGallery({
     preload.src = nextPhoto.src
   }, [index, photos, total])
 
-  const autoplayBlocked =
-    paused ||
-    hovered ||
-    focused ||
-    touching ||
-    (reducedMotion && !reducedMotionOverride) ||
-    documentHidden ||
-    total < 2
+  const autoplayBlocked = hovered || focused || touching || documentHidden || total < 2
 
   // 自動切り替え。indexや停止条件が変わるたびにタイマーをリセットする。
   useEffect(() => {
@@ -247,16 +235,6 @@ export function SfcCampusGallery({
     }, intervalMs)
     return () => window.clearTimeout(timer)
   }, [autoplayBlocked, index, total, intervalMs])
-
-  const handleToggle = (): void => {
-    if (paused) {
-      setPaused(false)
-      if (reducedMotion) setReducedMotionOverride(true)
-    } else {
-      setPaused(true)
-      setReducedMotionOverride(false)
-    }
-  }
 
   const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
     const nextTarget = event.relatedTarget as Node | null
@@ -357,11 +335,6 @@ export function SfcCampusGallery({
     }
   }
 
-  const counterText =
-    total > 0
-      ? `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
-      : '00 / 00'
-
   return (
     <div
       ref={rootRef}
@@ -421,88 +394,6 @@ export function SfcCampusGallery({
             </div>
           </div>
         )}
-        <div className="sfc-campus-gallery__scrim" aria-hidden="true" />
-      </div>
-
-      <button
-        type="button"
-        data-testid="sfc-campus-gallery-prev"
-        aria-label="前の写真"
-        className="sfc-campus-gallery__arrow sfc-campus-gallery__arrow--prev"
-        onClick={goPrev}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path
-            d="M15 5l-7 7 7 7"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
-      <button
-        type="button"
-        data-testid="sfc-campus-gallery-next"
-        aria-label="次の写真"
-        className="sfc-campus-gallery__arrow sfc-campus-gallery__arrow--next"
-        onClick={goNext}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path
-            d="M9 5l7 7-7 7"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
-
-      <button
-        type="button"
-        data-testid="sfc-campus-gallery-toggle"
-        aria-label={paused ? '自動切り替えを再生' : '自動切り替えを一時停止'}
-        aria-pressed={paused}
-        className="sfc-campus-gallery__toggle"
-        onClick={handleToggle}
-      >
-        {paused ? (
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M8 5v14l11-7z" fill="currentColor" />
-          </svg>
-        ) : (
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <rect x="7" y="5" width="4" height="14" rx="1" fill="currentColor" />
-            <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
-          </svg>
-        )}
-      </button>
-
-      <div className="sfc-campus-gallery__bottom">
-        <div className="sfc-campus-gallery__meta">
-          <div data-testid="sfc-campus-gallery-title" className="sfc-campus-gallery__title">
-            {currentPhoto?.title ?? ''}
-          </div>
-          <div data-testid="sfc-campus-gallery-counter" className="sfc-campus-gallery__counter">
-            {counterText}
-          </div>
-        </div>
-        <div className="sfc-campus-gallery__dots" role="group" aria-label="写真を選択">
-          {photos.map((photo, i) => (
-            <button
-              key={photo.id}
-              type="button"
-              data-testid={`sfc-campus-gallery-dot-${i}`}
-              className="sfc-campus-gallery__dot"
-              aria-label={`${i + 1}枚目: ${photo.title}を表示`}
-              aria-current={i === index ? 'true' : undefined}
-              onClick={() => goTo(i)}
-            />
-          ))}
-        </div>
       </div>
     </div>
   )
