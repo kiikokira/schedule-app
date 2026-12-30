@@ -10,6 +10,7 @@ import {
   useState,
   type FocusEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type TouchEvent,
 } from 'react'
 import {
@@ -112,6 +113,11 @@ export function SfcCampusGallery({
   const total = photos.length
   const rootRef = useRef<HTMLDivElement | null>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+  // ポインタ操作起点のフォーカスをキーボードフォーカスと区別するためのフラグ。
+  const pointerFocusRef = useRef(false)
+  const pointerFocusTimerRef = useRef<number | null>(null)
+  // タッチ直後に互換イベントとして発火する mouseenter / focus を無視するための時刻。
+  const lastTouchAtRef = useRef(0)
 
   const [state, dispatch] = useReducer(galleryReducer, {
     index: 0,
@@ -178,6 +184,16 @@ export function SfcCampusGallery({
     if (typeof mql.addListener === 'function') {
       mql.addListener(handleChange)
       return () => mql?.removeListener(handleChange)
+    }
+  }, [])
+
+  // アンマウント時にポインタフォーカス用タイマーを片付ける。
+  useEffect(() => {
+    return () => {
+      if (pointerFocusTimerRef.current !== null) {
+        window.clearTimeout(pointerFocusTimerRef.current)
+        pointerFocusTimerRef.current = null
+      }
     }
   }, [])
 
@@ -248,13 +264,52 @@ export function SfcCampusGallery({
     setFocused(false)
   }
 
+  const handlePointerDown = (_event: ReactPointerEvent<HTMLDivElement>): void => {
+    // ポインタ操作で入ったフォーカスは自動切り替えの停止理由にしない。
+    pointerFocusRef.current = true
+    setFocused(false)
+    if (pointerFocusTimerRef.current !== null) {
+      window.clearTimeout(pointerFocusTimerRef.current)
+    }
+    pointerFocusTimerRef.current = window.setTimeout(() => {
+      pointerFocusRef.current = false
+      pointerFocusTimerRef.current = null
+    }, 0)
+  }
+
+  const handleFocus = (): void => {
+    if (pointerFocusRef.current) {
+      pointerFocusRef.current = false
+      if (pointerFocusTimerRef.current !== null) {
+        window.clearTimeout(pointerFocusTimerRef.current)
+        pointerFocusTimerRef.current = null
+      }
+      return
+    }
+    // タッチ直後に互換イベントとして届く focus も無視する。
+    if (Date.now() - lastTouchAtRef.current < 1000) return
+    setFocused(true)
+  }
+
+  const handleMouseEnter = (): void => {
+    // タッチ直後の互換 mouseenter ではホバー状態にしない。
+    if (Date.now() - lastTouchAtRef.current < 1000) return
+    setHovered(true)
+  }
+
+  const handleMouseLeave = (): void => {
+    setHovered(false)
+  }
+
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>): void => {
+    lastTouchAtRef.current = Date.now()
     setTouching(true)
     const touch = event.touches[0] ?? event.changedTouches[0]
     touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null
   }
 
   const handleTouchEnd = (event: TouchEvent<HTMLDivElement>): void => {
+    lastTouchAtRef.current = Date.now()
     const start = touchStartRef.current
     touchStartRef.current = null
     setTouching(false)
@@ -269,6 +324,7 @@ export function SfcCampusGallery({
   }
 
   const handleTouchCancel = (): void => {
+    lastTouchAtRef.current = Date.now()
     touchStartRef.current = null
     setTouching(false)
   }
@@ -316,9 +372,10 @@ export function SfcCampusGallery({
       tabIndex={0}
       className="sfc-campus-gallery"
       onKeyDown={handleKeyDown}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      onPointerDown={handlePointerDown}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onFocus={handleFocus}
       onBlur={handleBlur}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}

@@ -307,6 +307,88 @@ describe('SfcCampusGallery', () => {
     expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真4')
   })
 
+  it('keeps autoplay running after pointer focus on a control and resumes after hover ends', () => {
+    vi.useFakeTimers()
+    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={6000} />)
+    const root = screen.getByTestId('sfc-campus-gallery')
+    const next = screen.getByTestId('sfc-campus-gallery-next')
+
+    // Mouse click focuses the button via pointerdown/focus.
+    fireEvent.pointerDown(next)
+    fireEvent.focus(next)
+    fireEvent.click(next)
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+
+    // While the mouse is over the gallery it stays paused...
+    fireEvent.mouseEnter(root)
+    act(() => {
+      vi.advanceTimersByTime(9000)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+
+    // ...and resumes after mouseleave even though the button still has focus.
+    fireEvent.mouseLeave(root)
+    act(() => {
+      vi.advanceTimersByTime(5999)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+  })
+
+  it('resumes autoplay when Play is clicked with pointer focus on the toggle', () => {
+    vi.useFakeTimers()
+    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={6000} />)
+    const toggle = screen.getByTestId('sfc-campus-gallery-toggle')
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    act(() => {
+      vi.advanceTimersByTime(9000)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+
+    fireEvent.pointerDown(toggle)
+    fireEvent.focus(toggle)
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(toggle).toHaveAttribute('aria-label', '自動切り替えを一時停止')
+    act(() => {
+      vi.advanceTimersByTime(5999)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真1')
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+  })
+
+  it('ignores emulated mouseenter and focus after touch so touch input does not stick autoplay paused', () => {
+    vi.useFakeTimers()
+    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={6000} />)
+    const root = screen.getByTestId('sfc-campus-gallery')
+    const next = screen.getByTestId('sfc-campus-gallery-next')
+
+    // Swipe left: advances to photo 2 and ends the touch.
+    fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 100 }] })
+    fireEvent.touchEnd(root, { changedTouches: [{ clientX: 100, clientY: 100 }] })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+
+    // Mobile browsers fire compatibility mouseenter/focus immediately after touch.
+    fireEvent.mouseEnter(root)
+    fireEvent.focus(next)
+    act(() => {
+      vi.advanceTimersByTime(5999)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真2')
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByTestId('sfc-campus-gallery-title')).toHaveTextContent('テスト写真3')
+  })
+
   it('handles left/right swipes and ignores vertical or short swipes (scenario 7)', () => {
     render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
     const root = screen.getByTestId('sfc-campus-gallery')
