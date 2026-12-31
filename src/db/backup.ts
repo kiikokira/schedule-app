@@ -1,10 +1,14 @@
 import { db } from './database'
 import { loadSchedule, saveSchedule } from '../data/scheduleStore'
 import { isSafeCoverUrl } from '../lib/coverUrl'
+import { snapshotLocalStorage, restoreLocalStorageSnapshot, type LocalStorageSnapshot } from '../data/localStorageSnapshot'
 import type { BookData, ProgressRecordData, CycleRecordData } from '../lib/progress'
 import type { AvailabilitySlot, Adjustment } from '../data/dayplanStore'
 import type { ChatHistoryEntry } from '../data/chatHistoryStore'
 import type { ScheduleEntry } from '../data/schedule'
+import type { GhostLog } from '../data/ghostLogStore'
+import type { PenaltyEvent } from '../data/penaltyStore'
+import type { AutoSnapshot } from '../data/autoBackup'
 
 export type BackupData = {
   exportedAt: string
@@ -15,6 +19,10 @@ export type BackupData = {
   adjustments?: Adjustment[]
   chatMessages?: ChatHistoryEntry[]
   schedule?: ScheduleEntry[]
+  ghostLogs?: GhostLog[]
+  penalties?: PenaltyEvent[]
+  snapshots?: AutoSnapshot[]
+  localStorage?: LocalStorageSnapshot
 }
 
 export async function exportBackup(): Promise<BackupData> {
@@ -27,6 +35,10 @@ export async function exportBackup(): Promise<BackupData> {
     adjustments: await db.adjustments.toArray(),
     chatMessages: await db.chatMessages.toArray(),
     schedule: loadSchedule(),
+    ghostLogs: await db.ghostLogs.toArray(),
+    penalties: await db.penalties.toArray(),
+    snapshots: await db.snapshots.toArray(),
+    localStorage: snapshotLocalStorage(),
   }
 }
 
@@ -178,6 +190,78 @@ export function backupValidationError(data: unknown): string | null {
       }
     }
   }
+  const ghostLogs = ext['ghostLogs'] as unknown
+  const penalties = ext['penalties'] as unknown
+  const snapshots = ext['snapshots'] as unknown
+  const storage = ext['localStorage'] as unknown
+  const extraNames: Array<[unknown, string]> = [
+    [ghostLogs, 'ゴーストログ'],
+    [penalties, 'ペナルティ'],
+    [snapshots, '自動バックアップ'],
+  ]
+  for (const [v, name] of extraNames) {
+    if (v !== undefined && !Array.isArray(v)) return `${name}の形式が正しくありません`
+  }
+  if (Array.isArray(ghostLogs)) {
+    if (ghostLogs.length > 50000) return 'ゴーストログの件数が上限を超えています'
+    for (let i = 0; i < ghostLogs.length; i++) {
+      const g = ghostLogs[i]
+      const label = `ゴーストログ ${i + 1} 件目`
+      if (typeof g !== 'object' || g === null) return `${label}: 形式が不正です`
+      const row = g as Record<string, unknown>
+      if (typeof row['id'] !== 'string' || row['id'].length > 200) return `${label}: IDが不正です`
+      if (typeof row['date'] !== 'string') return `${label}: 日付が不正です`
+      if (typeof row['atMs'] !== 'number' || !Number.isFinite(row['atMs'])) return `${label}: 時刻が不正です`
+      if (typeof row['total'] !== 'number' || !Number.isFinite(row['total'])) return `${label}: 合計が不正です`
+    }
+  }
+  if (Array.isArray(penalties)) {
+    if (penalties.length > 50000) return 'ペナルティの件数が上限を超えています'
+    for (let i = 0; i < penalties.length; i++) {
+      const p = penalties[i]
+      const label = `ペナルティ ${i + 1} 件目`
+      if (typeof p !== 'object' || p === null) return `${label}: 形式が不正です`
+      const row = p as Record<string, unknown>
+      if (typeof row['id'] !== 'string' || row['id'].length > 200) return `${label}: IDが不正です`
+      if (typeof row['date'] !== 'string') return `${label}: 日付が不正です`
+      if (!Array.isArray(row['missingBookIds']) || row['missingBookIds'].some((id) => typeof id !== 'string')) {
+        return `${label}: 未達参考書が不正です`
+      }
+      if (typeof row['pageDebt'] !== 'number' || !Number.isFinite(row['pageDebt'])) return `${label}: ページ借金が不正です`
+      const unitDebt = row['unitDebt']
+      if (typeof unitDebt !== 'object' || unitDebt === null || Array.isArray(unitDebt)) {
+        return `${label}: 区画借金が不正です`
+      }
+      if (Object.values(unitDebt as Record<string, unknown>).some((v) => typeof v !== 'number' || !Number.isFinite(v))) {
+        return `${label}: 区画借金が不正です`
+      }
+      if (typeof row['points'] !== 'number' || !Number.isFinite(row['points'])) return `${label}: 罰ポイントが不正です`
+      if (typeof row['severity'] !== 'string') return `${label}: 強さが不正です`
+      if (typeof row['createdAt'] !== 'string') return `${label}: 作成日時が不正です`
+    }
+  }
+  if (Array.isArray(snapshots)) {
+    if (snapshots.length > 10) return '自動バックアップの件数が上限を超えています'
+    for (let i = 0; i < snapshots.length; i++) {
+      const s = snapshots[i]
+      if (typeof s !== 'object' || s === null) return `自動バックアップ ${i + 1} 件目: 形式が不正です`
+      const row = s as Record<string, unknown>
+      if (typeof row['id'] !== 'string' || row['id'].length > 200) {
+        return `自動バックアップ ${i + 1} 件目: IDが不正です`
+      }
+    }
+  }
+  if (storage !== undefined) {
+    if (typeof storage !== 'object' || storage === null || Array.isArray(storage)) {
+      return 'localStorageの形式が正しくありません'
+    }
+    const entries = Object.entries(storage as Record<string, unknown>)
+    if (entries.length > 1000) return 'localStorageの件数が上限を超えています'
+    for (const [key, value] of entries) {
+      if (key.length > 500) return 'localStorageのキーが長すぎます'
+      if (typeof value !== 'string') return `localStorage ${key} の値が不正です`
+    }
+  }
   return null
 }
 
@@ -194,8 +278,12 @@ export async function importBackup(
     adjustments: Adjustment[]
     chatMessages: ChatHistoryEntry[]
     schedule: ScheduleEntry[]
+    ghostLogs: GhostLog[]
+    penalties: PenaltyEvent[]
+    snapshots: AutoSnapshot[]
+    localStorage: LocalStorageSnapshot
   }>
-  // Dexieの型付けは1トランザクション5テーブルまでのため2回に分ける
+  // Dexieの型付けは1トランザクション5テーブルまでのため複数回に分ける
   await db.transaction('rw', db.books, db.records, db.cycleRecords, async () => {
     await db.books.clear()
     await db.records.clear()
@@ -214,6 +302,21 @@ export async function importBackup(
       await db.chatMessages.bulkAdd(ext.chatMessages ?? [])
     })
   }
+  if (ext.ghostLogs || ext.penalties) {
+    await db.transaction('rw', db.ghostLogs, db.penalties, async () => {
+      await db.ghostLogs.clear()
+      await db.penalties.clear()
+      await db.ghostLogs.bulkAdd(ext.ghostLogs ?? [])
+      await db.penalties.bulkAdd(ext.penalties ?? [])
+    })
+  }
+  if (ext.snapshots) {
+    await db.transaction('rw', db.snapshots, async () => {
+      await db.snapshots.clear()
+      await db.snapshots.bulkAdd(ext.snapshots ?? [])
+    })
+  }
+  if (ext.localStorage) restoreLocalStorageSnapshot(ext.localStorage)
   if (ext.schedule) saveSchedule(ext.schedule)
   return { books: data.books.length, records: data.records.length }
 }

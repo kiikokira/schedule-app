@@ -180,3 +180,61 @@ it('逆順（unitFrom > unitTo）の周回記録を含むバックアップを�
   expect(saved[0].unitFrom).toBe(20)
   expect(saved[0].unitTo).toBe(11)
 })
+
+it('exportBackup はペナルティ・ゴーストログ・スナップショット・localStorage も完全に復元できる', async () => {
+  await db.penalties.clear()
+  await db.ghostLogs.clear()
+  await db.snapshots.clear()
+  localStorage.clear()
+  await db.books.add(book)
+  await db.penalties.put({
+    id: '2026-01-04',
+    date: '2026-01-04',
+    missingBookIds: ['b1'],
+    pageDebt: 310,
+    unitDebt: { b1: 2 },
+    points: 115,
+    severity: 'normal',
+    createdAt: '2026-01-05T00:00:00.000Z',
+  })
+  await db.ghostLogs.add({ id: 'g1', date: '2026-01-04', atMs: 123, total: 0 })
+  await db.snapshots.put({ id: 'auto-latest', exportedAt: '2026-01-05T00:00:00.000Z', books: [], records: [], cycleRecords: [], availability: [], adjustments: [], chatMessages: [], schedule: [] })
+  localStorage.setItem('ai-settings', JSON.stringify({ endpoint: 'https://x.test/v1/chat/completions', apiKey: 'secret', model: 'm' }))
+  localStorage.setItem('penalty-settings', JSON.stringify({ severity: 'strict', enabledBanner: false }))
+  localStorage.setItem('schedule-app-season', '{"season":1}')
+  saveSchedule([{ catalogId: 'c1', startDate: '2026-01-01', deadline: '2026-02-01' }])
+
+  const exported = await exportBackup()
+  expect(validateBackup(exported)).toBe(true)
+  expect(exported.ghostLogs).toHaveLength(1)
+  expect(exported.penalties).toHaveLength(1)
+  expect(exported.snapshots).toHaveLength(1)
+  expect(exported.localStorage?.['ai-settings']).toContain('secret')
+
+  await db.books.clear()
+  await db.penalties.clear()
+  await db.ghostLogs.clear()
+  await db.snapshots.clear()
+  localStorage.clear()
+
+  await importBackup(exported)
+  expect(await db.penalties.count()).toBe(1)
+  expect((await db.penalties.get('2026-01-04'))?.pageDebt).toBe(310)
+  expect(await db.ghostLogs.count()).toBe(1)
+  expect(await db.snapshots.count()).toBe(1)
+  expect(localStorage.getItem('ai-settings')).toContain('secret')
+  expect(localStorage.getItem('penalty-settings')).toContain('strict')
+  expect(localStorage.getItem('schedule-app-season')).toBe('{"season":1}')
+  expect(loadSchedule()).toEqual([{ catalogId: 'c1', startDate: '2026-01-01', deadline: '2026-02-01' }])
+})
+
+it('ペナルティの形式が不正なら理由付きで拒否する', () => {
+  const data: unknown = {
+    exportedAt: '2026-01-05T00:00:00.000Z',
+    books: [],
+    records: [],
+    penalties: [{ id: 'p1', date: '2026-01-04', missingBookIds: [], pageDebt: 'x' }],
+  }
+  expect(validateBackup(data)).toBe(false)
+  expect(backupValidationError(data)).toContain('ペナルティ 1 件目')
+})

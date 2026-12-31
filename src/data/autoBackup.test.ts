@@ -17,6 +17,8 @@ beforeEach(async () => {
   await db.adjustments.clear()
   await db.chatMessages.clear()
   await db.snapshots.clear()
+  await db.ghostLogs.clear()
+  await db.penalties.clear()
   localStorage.clear()
 })
 
@@ -63,3 +65,27 @@ describe('autoBackup', () => {
     await expect(restoreAutoSnapshot()).resolves.toBe(false)
   })
 })
+
+  it('ペナルティ・ゴーストログ・localStorage も自動バックアップから復元できる', async () => {
+    await seed()
+    await db.penalties.put({
+      id: '2026-09-29',
+      date: '2026-09-29',
+      missingBookIds: ['b1'],
+      pageDebt: 50,
+      unitDebt: {},
+      points: 20,
+      severity: 'normal',
+      createdAt: '2026-09-30T00:00:00.000Z',
+    })
+    await db.ghostLogs.add({ id: 'g1', date: '2026-09-29', atMs: 100, total: 0 })
+    localStorage.setItem('ai-settings', '{"apiKey":"k"}')
+    await takeAutoSnapshot()
+    await db.penalties.clear()
+    await db.ghostLogs.clear()
+    localStorage.removeItem('ai-settings')
+    await restoreAutoSnapshot()
+    expect(await db.penalties.count()).toBe(1)
+    expect(await db.ghostLogs.count()).toBe(1)
+    expect(localStorage.getItem('ai-settings')).toBe('{"apiKey":"k"}')
+  })

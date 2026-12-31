@@ -1,9 +1,12 @@
 import { db } from '../db/database'
 import { loadSchedule, saveSchedule } from './scheduleStore'
 import { todayStr } from '../lib/progress'
+import { restoreLocalStorageSnapshot, snapshotLocalStorage, type LocalStorageSnapshot } from './localStorageSnapshot'
 import type { ScheduleEntry } from './schedule'
 import type { AvailabilitySlot, Adjustment } from './dayplanStore'
 import type { ChatHistoryEntry } from './chatHistoryStore'
+import type { GhostLog } from './ghostLogStore'
+import type { PenaltyEvent } from './penaltyStore'
 import type { BookData, ProgressRecordData, CycleRecordData } from '../lib/progress'
 
 export const AUTO_SNAPSHOT_ID = 'auto-latest'
@@ -20,6 +23,9 @@ export type AutoSnapshot = {
   adjustments: Adjustment[]
   chatMessages: ChatHistoryEntry[]
   schedule: ScheduleEntry[]
+  ghostLogs?: GhostLog[]
+  penalties?: PenaltyEvent[]
+  localStorage?: LocalStorageSnapshot
 }
 
 export async function takeAutoSnapshot(): Promise<AutoSnapshot> {
@@ -33,6 +39,9 @@ export async function takeAutoSnapshot(): Promise<AutoSnapshot> {
     adjustments: await db.adjustments.toArray(),
     chatMessages: await db.chatMessages.toArray(),
     schedule: loadSchedule(),
+    ghostLogs: await db.ghostLogs.toArray(),
+    penalties: await db.penalties.toArray(),
+    localStorage: snapshotLocalStorage(),
   }
   await db.snapshots.put(snap)
   return snap
@@ -78,6 +87,15 @@ export async function restoreAutoSnapshot(): Promise<boolean> {
     await db.adjustments.bulkAdd(snap.adjustments)
     await db.chatMessages.bulkAdd(snap.chatMessages)
   })
+  if (snap.ghostLogs || snap.penalties) {
+    await db.transaction('rw', db.ghostLogs, db.penalties, async () => {
+      await db.ghostLogs.clear()
+      await db.penalties.clear()
+      await db.ghostLogs.bulkAdd(snap.ghostLogs ?? [])
+      await db.penalties.bulkAdd(snap.penalties ?? [])
+    })
+  }
+  if (snap.localStorage) restoreLocalStorageSnapshot(snap.localStorage)
   saveSchedule(snap.schedule)
   return true
 }
