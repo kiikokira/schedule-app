@@ -27,6 +27,7 @@ import { autoForfeitPastSlots } from './data/seasonStore'
 import { db } from './db/database'
 import { loadFocusPeriods, selectedBookIds } from './data/focusPeriods'
 import { evaluateRecentDays, maybeNotifyYesterdayMiss } from './lib/penaltyEvaluate'
+import { migratePolaris2DeadlineOnce } from './lib/annualPlanMigration'
 import './styles.css'
 
 type Route =
@@ -84,6 +85,11 @@ export default function App() {
   // 起動時に1日1回だけ自動バックアップを取る（ボタン操作なし）
   useEffect(() => {
     void takeAutoSnapshotIfNeeded().catch(() => {})
+  }, [])
+
+  // 英文法ポラリス2の期限を 2027-01-02 へ一度きり移行する
+  useEffect(() => {
+    void migratePolaris2DeadlineOnce().catch(() => {})
   }, [])
 
   // 起動時にその日から3日分の開始予定を登録・予約投稿する。「今日の計画」を開かなくても
