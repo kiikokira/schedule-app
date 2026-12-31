@@ -720,7 +720,7 @@ export function computeTodayGoals(input: AnnualPlanInput): TodayAnnualGoals {
   }
 
   const leap =
-    studyDay && (phase === 'prep' || phase === 'past-exam')
+    phase === 'prep' || phase === 'past-exam'
       ? buildLeapCard(input, studyDay)
       : null
 

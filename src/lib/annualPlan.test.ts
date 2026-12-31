@@ -263,7 +263,11 @@ describe('annualPlan engine (Task 2)', () => {
     const res = computeTodayGoals(
       makeInput('2027-01-04', { books: [leapBook], availability: mondayOnly }),
     )
-    expect(res.leap).toBeNull()
+    expect(res.leap).not.toBeNull()
+    expect(res.leap?.role).toBe('leap')
+    expect(res.leap?.bookId).toBe('leap-book')
+    expect(res.leap?.isStudyDay).toBe(false)
+    expect(res.leap?.total).toBe(6900)
     expect(res.cards.some((c) => c.role === 'leap')).toBe(false)
     expect(res.cards.every((c) => c.planId !== 'leap' && c.bookId !== 'leap-book')).toBe(true)
     expect(res.cards.find((c) => c.role === 'main')?.status).toBe('rest')
@@ -841,6 +845,58 @@ describe('annualPlan engine (Task 3)', () => {
     expect(doneRes.leap?.done).toBe(6900)
     expect(doneRes.leap?.remaining).toBe(0)
     expect(doneRes.leap?.status).toBe('done')
+  })
+
+  it('LEAPカードは休養日や過去問フェーズの日曜でも表示され、isStudyDayだけがfalseになる', () => {
+    const leapBook = makeBook({
+      id: 'leap-rest',
+      title: '改訂版 必携 英単語 LEAP',
+      catalogId: 'leap',
+      studyMode: 'cycles',
+      totalUnits: 2300,
+      targetRounds: 3,
+      startDate: '2026-12-01',
+      deadline: '2027-06-30',
+    })
+    const leapRecords = [cycleRecord('leap-rest', '2026-12-31', 1, 50, 1, 'r1')]
+
+    // 準備フェーズの日曜（2027-01-10）: メインはrestだがLEAPは表示
+    const sunday = computeTodayGoals(
+      makeInput('2027-01-10', { books: [leapBook], cycleRecords: leapRecords }),
+    )
+    expect(sunday.isStudyDay).toBe(false)
+    expect(sunday.leap).not.toBeNull()
+    expect(sunday.leap?.role).toBe('leap')
+    expect(sunday.leap?.total).toBe(6900)
+    expect(sunday.leap?.done).toBe(50)
+    expect(sunday.leap?.isStudyDay).toBe(false)
+    expect(sunday.leap?.status).toBe('on_track')
+    expect(sunday.cards.some((c) => c.role === 'leap')).toBe(false)
+    expect(sunday.cards.find((c) => c.role === 'main')?.status).toBe('rest')
+
+    // 過去問フェーズの日曜（2027-08-08）: カードは空・restだがLEAPは継続
+    const pastSunday = computeTodayGoals(
+      makeInput('2027-08-08', { books: [leapBook], cycleRecords: leapRecords }),
+    )
+    expect(pastSunday.phase).toBe('past-exam')
+    expect(pastSunday.cards).toEqual([])
+    expect(pastSunday.notice).toBe('今日は予備日（休養）')
+    expect(pastSunday.leap).not.toBeNull()
+    expect(pastSunday.leap?.role).toBe('leap')
+    expect(pastSunday.leap?.bookId).toBe('leap-rest')
+    expect(pastSunday.leap?.isStudyDay).toBe(false)
+
+    // 通常学習時間がLEAP/テスト固定枠のみの日も同様に表示
+    const leapOnly = [
+      slot({ weekday: 1, start: '18:00', end: '19:00', bookId: 'leap-rest' }),
+      slot({ weekday: 1, start: '19:00', end: '20:00', bookId: TEST_STUDY_ID }),
+    ]
+    const noNormal = computeTodayGoals(
+      makeInput('2027-01-04', { books: [leapBook], availability: leapOnly }),
+    )
+    expect(noNormal.isStudyDay).toBe(false)
+    expect(noNormal.leap?.role).toBe('leap')
+    expect(noNormal.leap?.isStudyDay).toBe(false)
   })
 
   it('2027-08-07から過去問フェーズに切り替わり、8/6以前は過去問を表示しない', () => {
