@@ -2,6 +2,8 @@ import {
   ANNUAL_PLAN_BOOKS,
   PREP_PHASE,
   PAST_EXAM_PHASE,
+  PAST_EXAM_WEEKDAYS,
+  PAST_EXAM_PERIOD_GOALS,
   annualPlanBook,
   type AnnualPlanBook,
   type AnnualTracking,
@@ -13,6 +15,9 @@ import {
   parseDate,
   daysBetween,
   calcTotalDone,
+  calcCycleDonePairs,
+  cycleGrandTotal,
+  scoreCycleOnDate,
   type BookData,
   type ProgressRecordData,
   type CycleRecordData,
@@ -96,6 +101,26 @@ export type AnnualPlanInput = {
   cycleRecords: CycleRecordData[]
   availability: AvailabilitySlot[]
   nowMin?: number
+}
+
+export type TimelineRow = {
+  kind: 'period' | 'buffer' | 'final-review'
+  start: string
+  end: string
+  mainBookId?: string
+  parallelBookIds: string[]
+}
+
+export type MonthCell = {
+  date: string | null
+  day: number | null
+  phase: 'prep' | 'past-exam' | 'before' | 'after' | null
+  mainTitle: string | null
+  parallelTitle: string | null
+  isToday: boolean
+  isBuffer: boolean
+  isFinalReview: boolean
+  hasWarning: boolean
 }
 
 const TOKYO_OFFSET_MS = 9 * 60 * 60 * 1000
@@ -273,18 +298,65 @@ function evaluatePlan(plan: AnnualPlanBook, ctx: EngineContext): StudyGoalCard {
 
   const remainingBeforeToday =
     total === null ? 0 : Math.max(0, total - (done - doneToday))
+  const pattern = plan.reviewPattern
+  const patternCycle = pattern ? pattern.new + pattern.review : 0
+  let isReviewDay = false
+  let newSlotsRemaining = 0
+  let patternBehindAmount = 0
+  if (pattern && patternCycle > 0 && today >= plan.plannedStartDate) {
+    let indexBeforeToday = 0
+    let cursor = plan.plannedStartDate
+    while (cursor < today) {
+      if (studyDayInfo(cursor, availability, ctx.leapBookIds).studyDay) {
+        indexBeforeToday += 1
+      }
+      cursor = addDays(cursor, 1)
+    }
+    if (inPeriod) {
+      isReviewDay = studyDay && indexBeforeToday % patternCycle >= pattern.new
+      let idx = indexBeforeToday
+      cursor = today
+      while (cursor <= plan.plannedEndDate) {
+        const isStudy =
+          cursor === today
+            ? studyDay
+            : studyDayInfo(cursor, availability, ctx.leapBookIds).studyDay
+        if (isStudy) {
+          if (idx % patternCycle < pattern.new) newSlotsRemaining += 1
+          idx += 1
+        }
+        cursor = addDays(cursor, 1)
+      }
+    }
+    if (total !== null && total > 0) {
+      patternBehindAmount = Math.max(0, remainingBeforeToday - newSlotsRemaining)
+    }
+  }
+
   let todayTarget = 0
   let todayRemaining = 0
-  if (
-    inPeriod &&
-    studyDay &&
-    D > 0 &&
-    remaining !== null &&
-    remaining > 0 &&
-    remainingBeforeToday > 0
-  ) {
-    todayTarget = Math.min(remainingBeforeToday, Math.ceil(remainingBeforeToday / D))
-    todayRemaining = Math.max(0, todayTarget - doneToday)
+  if (inPeriod && studyDay && D > 0 && remaining !== null && remaining > 0) {
+    if (pattern && patternCycle > 0) {
+      const remainingPrev = remainingBeforeToday
+      if (remainingPrev <= newSlotsRemaining) {
+        if (!isReviewDay) {
+          todayTarget = remainingPrev > 0 ? 1 : 0
+        }
+        todayRemaining = Math.max(
+          0,
+          Math.min(todayTarget, remainingPrev) - doneToday,
+        )
+      } else {
+        todayTarget =
+          remainingPrev > 0
+            ? Math.min(remainingPrev, Math.ceil(remainingPrev / D))
+            : 0
+        todayRemaining = Math.max(0, todayTarget - doneToday)
+      }
+    } else if (remainingBeforeToday > 0) {
+      todayTarget = Math.min(remainingBeforeToday, Math.ceil(remainingBeforeToday / D))
+      todayRemaining = Math.max(0, todayTarget - doneToday)
+    }
   }
 
   let todayRangeLabel: string | null = null
@@ -366,7 +438,11 @@ function evaluatePlan(plan: AnnualPlanBook, ctx: EngineContext): StudyGoalCard {
   }
 
   let behindAmount = 0
-  if (total !== null && total > 0 && today >= plan.plannedStartDate) {
+  if (pattern && patternCycle > 0) {
+    if (total !== null && total > 0 && today >= plan.plannedStartDate) {
+      behindAmount = patternBehindAmount
+    }
+  } else if (total !== null && total > 0 && today >= plan.plannedStartDate) {
     const totalDays = remainingStudyDays(
       plan.plannedStartDate,
       plan.plannedEndDate,
@@ -443,6 +519,123 @@ function evaluatePlan(plan: AnnualPlanBook, ctx: EngineContext): StudyGoalCard {
     behindAmount,
     warnings,
     isStudyDay: studyDay,
+    isReviewDay,
+  }
+}
+
+function pastExamPeriodOf(date: string) {
+  const found = PAST_EXAM_PERIOD_GOALS.find(
+    (p) => date >= p.start && date <= p.end,
+  )
+  if (found) return found
+  return date < PAST_EXAM_PERIOD_GOALS[0].start
+    ? PAST_EXAM_PERIOD_GOALS[0]
+    : PAST_EXAM_PERIOD_GOALS[PAST_EXAM_PERIOD_GOALS.length - 1]
+}
+
+function buildLeapCard(
+  input: AnnualPlanInput,
+  studyDay: boolean,
+): StudyGoalCard | null {
+  const { books, cycleRecords, today } = input
+  const book = books.find((b) => isLeapBook(b))
+  if (!book) return null
+  const recs = cycleRecords.filter((r) => r.bookId === book.id)
+  const total = cycleGrandTotal(book)
+  const done = calcCycleDonePairs(book, recs)
+  const doneToday = scoreCycleOnDate(today, recs)
+  const remaining = Math.max(0, total - done)
+  const progressPct =
+    total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
+  return {
+    planId: 'leap',
+    role: 'leap',
+    title: book.title,
+    shortTitle: 'LEAP',
+    ...(book.coverUrl !== undefined ? { coverUrl: book.coverUrl } : {}),
+    bookId: book.id,
+    registered: true,
+    tracking: 'units',
+    unitLabel: '語',
+    total,
+    done,
+    remaining,
+    doneToday,
+    todayTarget: null,
+    todayRemaining: null,
+    todayRangeLabel: null,
+    todayUnitNumbers: [],
+    workItems: ['既存のLEAP専用時間で継続'],
+    plannedStartDate: book.startDate,
+    plannedEndDate: book.deadline,
+    originalDeadline: book.deadline,
+    effectiveDeadline: book.deadline,
+    daysLeftToDeadline: daysBetween(today, book.deadline),
+    progressPct,
+    status: total > 0 && done >= total ? 'done' : 'on_track',
+    behindAmount: 0,
+    warnings: [],
+    isStudyDay: studyDay,
+    isReviewDay: false,
+  }
+}
+
+function buildPastExamCard(
+  plan: AnnualPlanBook,
+  task: string,
+  input: AnnualPlanInput,
+  studyDay: boolean,
+): StudyGoalCard {
+  const { today, books, cycleRecords } = input
+  const book = bookForPlan(plan.id, books)
+  const rows = book ? cycleRecords.filter((r) => r.bookId === book.id) : []
+  const done = rows.length
+  const doneToday = rows.filter((r) => r.date === today).length
+  const isFinalReview = isFinalReviewDate(today)
+  const todayTarget = isFinalReview ? 0 : 1
+  const todayRemaining = Math.max(0, todayTarget - doneToday)
+  const originalDeadline = book?.deadline ?? null
+  const effectiveDeadline = originalDeadline
+  const warnings: string[] = []
+  if (effectiveDeadline !== null && today > effectiveDeadline) {
+    warnings.push('登録期限を過ぎています')
+  }
+  if (today > PAST_EXAM_PHASE.end) warnings.push('予定終了日を過ぎています')
+  const period = pastExamPeriodOf(today)
+  const overdue =
+    today > PAST_EXAM_PHASE.end ||
+    (effectiveDeadline !== null && today > effectiveDeadline)
+  return {
+    planId: plan.id,
+    role: 'past-exam',
+    title: plan.title,
+    shortTitle: plan.shortTitle,
+    ...(book?.coverUrl !== undefined ? { coverUrl: book.coverUrl } : {}),
+    ...(book ? { bookId: book.id } : {}),
+    registered: book !== undefined,
+    tracking: 'units',
+    unitLabel: '回',
+    total: null,
+    done,
+    remaining: null,
+    doneToday,
+    todayTarget,
+    todayRemaining,
+    todayRangeLabel: todayRemaining > 0 ? '1回分' : null,
+    todayUnitNumbers: [],
+    workItems: isFinalReview ? [...period.goals] : [task],
+    plannedStartDate: PAST_EXAM_PHASE.start,
+    plannedEndDate: PAST_EXAM_PHASE.end,
+    originalDeadline,
+    effectiveDeadline,
+    daysLeftToDeadline: effectiveDeadline
+      ? daysBetween(today, effectiveDeadline)
+      : null,
+    progressPct: 0,
+    status: overdue ? 'overdue' : 'on_track',
+    behindAmount: 0,
+    warnings,
+    isStudyDay: studyDay,
     isReviewDay: false,
   }
 }
@@ -502,7 +695,34 @@ export function computeTodayGoals(input: AnnualPlanInput): TodayAnnualGoals {
       { role: 'parallel', status: 'after-end', message: '計画完了' },
     ]
   }
-  // past-exam フェーズのカード・LEAPカード・過去問タスクは Task 3 で実装する。
+
+  let pastExamTask: PastExamDayTask | null = null
+  if (phase === 'past-exam') {
+    slots = []
+    const weekday = parseDate(today).getDay()
+    const entry = PAST_EXAM_WEEKDAYS.find((w) => w.day === weekday)
+    const period = pastExamPeriodOf(today)
+    if (entry) {
+      pastExamTask = {
+        subject: entry.subject,
+        ...(entry.bookId !== undefined ? { bookId: entry.bookId } : {}),
+        task: entry.task,
+        periodLabel: period.label,
+        periodGoals: [...period.goals],
+      }
+      if (entry.bookId) {
+        const plan = annualPlanBook(entry.bookId)
+        if (plan) cards.push(buildPastExamCard(plan, entry.task, input, studyDay))
+      } else {
+        notice = '今日は予備日（休養）'
+      }
+    }
+  }
+
+  const leap =
+    studyDay && (phase === 'prep' || phase === 'past-exam')
+      ? buildLeapCard(input, studyDay)
+      : null
 
   return {
     today,
@@ -510,9 +730,9 @@ export function computeTodayGoals(input: AnnualPlanInput): TodayAnnualGoals {
     isStudyDay: studyDay,
     isFinalReview,
     cards,
-    leap: null,
+    leap,
     slots,
-    pastExamTask: null,
+    pastExamTask,
     notice,
   }
 }
@@ -536,4 +756,186 @@ export function buildPlanWarnings(
     }
   }
   return out
+}
+
+export function buildPlanTimeline(): TimelineRow[] {
+  const mains = ANNUAL_PLAN_BOOKS.filter(
+    (p) => p.role === 'main' && p.plannedStartDate <= PREP_PHASE.end,
+  ).sort((a, b) => a.plannedStartDate.localeCompare(b.plannedStartDate))
+  const parallels = ANNUAL_PLAN_BOOKS.filter((p) => p.role === 'parallel')
+  const parallelIdsFor = (start: string, end: string): string[] =>
+    parallels
+      .filter((p) => p.plannedStartDate <= end && p.plannedEndDate >= start)
+      .sort((a, b) => a.plannedStartDate.localeCompare(b.plannedStartDate))
+      .map((p) => p.id)
+
+  const rows: TimelineRow[] = []
+  let cursor = PREP_PHASE.start
+
+  const pushBufferDays = (from: string, to: string) => {
+    let d = from
+    while (d <= to) {
+      rows.push({
+        kind: 'buffer',
+        start: d,
+        end: d,
+        parallelBookIds: parallelIdsFor(d, d),
+      })
+      d = addDays(d, 1)
+    }
+  }
+
+  for (const main of mains) {
+    if (main.plannedStartDate > cursor) {
+      const gapEnd = addDays(main.plannedStartDate, -1)
+      pushBufferDays(cursor, gapEnd <= PREP_PHASE.end ? gapEnd : PREP_PHASE.end)
+    }
+    rows.push({
+      kind: 'period',
+      start: main.plannedStartDate,
+      end: main.plannedEndDate,
+      mainBookId: main.id,
+      parallelBookIds: parallelIdsFor(main.plannedStartDate, main.plannedEndDate),
+    })
+    cursor = addDays(main.plannedEndDate, 1)
+  }
+
+  if (cursor <= PREP_PHASE.end) {
+    if (cursor < PREP_PHASE.finalReviewStart) {
+      const bufferEnd = addDays(PREP_PHASE.finalReviewStart, -1)
+      pushBufferDays(cursor, bufferEnd <= PREP_PHASE.end ? bufferEnd : PREP_PHASE.end)
+      cursor = addDays(bufferEnd, 1)
+    }
+    if (cursor <= PREP_PHASE.end) {
+      rows.push({
+        kind: 'final-review',
+        start: cursor,
+        end: PREP_PHASE.end,
+        parallelBookIds: parallelIdsFor(cursor, PREP_PHASE.end),
+      })
+    }
+  }
+
+  return rows
+}
+
+const EMPTY_MONTH_CELL: MonthCell = {
+  date: null,
+  day: null,
+  phase: null,
+  mainTitle: null,
+  parallelTitle: null,
+  isToday: false,
+  isBuffer: false,
+  isFinalReview: false,
+  hasWarning: false,
+}
+
+export function buildMonthCells(
+  year: number,
+  month: number,
+  input: AnnualPlanInput,
+): MonthCell[] {
+  const firstWeekday = new Date(year, month - 1, 1).getDay()
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const leapBookIds = leapBookIdsOf(input.books)
+  const { nowMin: _nowMin, ...baseInput } = input
+
+  const cells: MonthCell[] = []
+  for (let i = 0; i < firstWeekday; i++) cells.push({ ...EMPTY_MONTH_CELL })
+
+  const monthPlan = (role: 'main' | 'parallel', date: string) =>
+    ANNUAL_PLAN_BOOKS.find(
+      (p) =>
+        p.role === role &&
+        date >= p.plannedStartDate &&
+        date <= p.plannedEndDate,
+    )
+
+  const hasWarningOn = (date: string): boolean => {
+    const todayStudyDay = studyDayInfo(
+      date,
+      input.availability,
+      leapBookIds,
+    ).studyDay
+    const ctx: EngineContext = {
+      input: { ...baseInput, today: date },
+      leapBookIds,
+      todayStudyDay,
+    }
+    for (const plan of ANNUAL_PLAN_BOOKS) {
+      if (plan.role === 'past-exam') continue
+      if (date < plan.plannedStartDate) continue
+      const active = date <= plan.plannedEndDate
+      const pastEnd = date > plan.plannedEndDate
+      if (!active && !pastEnd) continue
+      const card = evaluatePlan(plan, ctx)
+      if (active) {
+        if (card.warnings.length > 0) return true
+      } else if (card.remaining !== null && card.remaining > 0) {
+        return true
+      }
+    }
+    return false
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    const phase = planPhaseOf(date)
+    const mainPlan = monthPlan('main', date)
+    const parallelPlan = monthPlan('parallel', date)
+    const isFinalReview = isFinalReviewDate(date)
+    cells.push({
+      date,
+      day,
+      phase,
+      mainTitle: mainPlan?.title ?? null,
+      parallelTitle: parallelPlan?.title ?? null,
+      isToday: date === input.today,
+      isBuffer: phase === 'prep' && !mainPlan && !isFinalReview,
+      isFinalReview,
+      hasWarning: hasWarningOn(date),
+    })
+  }
+
+  while (cells.length % 7 !== 0) cells.push({ ...EMPTY_MONTH_CELL })
+  return cells
+}
+
+export function progressSummaryForPlan(
+  planId: string,
+  books: BookData[],
+  records: ProgressRecordData[],
+  cycleRecords: CycleRecordData[],
+): { done: number; total: number | null; pct: number } {
+  const plan = annualPlanBook(planId)
+  if (!plan) return { done: 0, total: null, pct: 0 }
+  const book = bookForPlan(planId, books)
+  if (plan.tracking === 'pages') {
+    const total = plan.totalPages
+    const done = book ? calcTotalDone(book, records) : 0
+    return {
+      done,
+      total,
+      pct: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+    }
+  }
+  const total = plan.totalUnits ?? null
+  const unitTotal = total ?? 0
+  const covered = new Set<number>()
+  if (book && unitTotal > 0) {
+    for (const r of cycleRecords) {
+      if (r.bookId !== book.id) continue
+      for (const n of unitNumbersForRecord(r, unitTotal)) covered.add(n)
+    }
+  }
+  const done = covered.size
+  return {
+    done,
+    total,
+    pct:
+      total !== null && total > 0
+        ? Math.min(100, Math.round((done / total) * 100))
+        : 0,
+  }
 }

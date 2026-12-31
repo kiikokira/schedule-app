@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import type { BookData, ProgressRecordData, CycleRecordData } from './progress'
-import { parseDate, formatDate } from './progress'
+import {
+  parseDate,
+  formatDate,
+  calcCycleDonePairs,
+  cycleGrandTotal,
+} from './progress'
 import type { AvailabilitySlot } from '../data/dayplanStore'
 import { TEST_STUDY_ID } from './testStudy'
 import { ANNUAL_PLAN_BOOKS, PREP_PHASE, POLARIS2_EFFECTIVE_DEADLINE } from '../data/annualPlan'
@@ -14,6 +19,9 @@ import {
   tokyoNowMin,
   bookForPlan,
   planPhaseOf,
+  buildPlanTimeline,
+  buildMonthCells,
+  progressSummaryForPlan,
   type AnnualPlanInput,
 } from './annualPlan'
 
@@ -647,9 +655,10 @@ describe('annualPlan engine (Task 2)', () => {
 
     const past = computeTodayGoals(makeInput('2027-08-07'))
     expect(past.phase).toBe('past-exam')
-    expect(past.cards).toEqual([])
+    expect(past.cards).toHaveLength(1)
+    expect(past.cards[0].role).toBe('past-exam')
     expect(past.slots).toEqual([])
-    expect(past.pastExamTask).toBeNull()
+    expect(past.pastExamTask?.subject).toBe('essay')
     expect(past.leap).toBeNull()
     expect(past.isFinalReview).toBe(false)
     expect(computeTodayGoals(makeInput('2028-02-01')).isFinalReview).toBe(true)
@@ -665,5 +674,548 @@ describe('annualPlan engine (Task 2)', () => {
       'lingua-metallica',
     )
     expect(finalReview.notice).toContain('予備日')
+  })
+})
+
+describe('annualPlan engine (Task 3)', () => {
+  const titleOf = (planId: string): string =>
+    ANNUAL_PLAN_BOOKS.find((b) => b.id === planId)!.title
+
+  it('The Rulesは18学習日を新規12・復習6に配分する', () => {
+    const rules = planBook('the-rules-1')
+    let newDays = 0
+    let reviewDays = 0
+    let cursor = '2027-01-04'
+    while (cursor <= '2027-01-23') {
+      const res = computeTodayGoals(makeInput(cursor, { books: [rules] }))
+      const card = res.cards.find((c) => c.role === 'main')!
+      if (card.isStudyDay) {
+        if (card.isReviewDay) reviewDays += 1
+        else newDays += 1
+      } else {
+        expect(card.isReviewDay).toBe(false)
+        expect(card.todayTarget).toBe(0)
+      }
+      cursor = nextDay(cursor)
+    }
+    expect(newDays).toBe(12)
+    expect(reviewDays).toBe(6)
+
+    const d4 = computeTodayGoals(makeInput('2027-01-04', { books: [rules] })).cards.find(
+      (c) => c.role === 'main',
+    )!
+    expect(d4.todayTarget).toBe(1)
+    expect(d4.isReviewDay).toBe(false)
+    const d5 = computeTodayGoals(makeInput('2027-01-05', { books: [rules] })).cards.find(
+      (c) => c.role === 'main',
+    )!
+    expect(d5.todayTarget).toBe(1)
+
+    // 順調（1/4, 1/5 記録済み）なら 1/6 は復習日で新規目標0
+    const onSchedule = computeTodayGoals(
+      makeInput('2027-01-06', {
+        books: [rules],
+        cycleRecords: [
+          cycleRecord(rules.id, '2027-01-04', 1, 1, 1, 'r1'),
+          cycleRecord(rules.id, '2027-01-05', 2, 2, 1, 'r2'),
+        ],
+      }),
+    ).cards.find((c) => c.role === 'main')!
+    expect(onSchedule.isReviewDay).toBe(true)
+    expect(onSchedule.todayTarget).toBe(0)
+    expect(onSchedule.todayRemaining).toBe(0)
+    expect(onSchedule.behindAmount).toBe(0)
+    expect(onSchedule.status).toBe('on_track')
+
+    // 未完了のまま復習日に来た想定では遅れ回収として新規を割り当てる
+    const behind = computeTodayGoals(
+      makeInput('2027-01-06', { books: [rules] }),
+    ).cards.find((c) => c.role === 'main')!
+    expect(behind.isReviewDay).toBe(true)
+    expect(behind.todayTarget).toBeGreaterThanOrEqual(1)
+    expect(behind.todayRemaining).toBe(1)
+    expect(behind.behindAmount).toBeGreaterThan(0)
+    expect(behind.status).toBe('behind')
+
+    // 1/4 に1題記録済みなら残り0
+    const recordedToday = computeTodayGoals(
+      makeInput('2027-01-04', {
+        books: [rules],
+        cycleRecords: [cycleRecord(rules.id, '2027-01-04', 1, 1)],
+      }),
+    ).cards.find((c) => c.role === 'main')!
+    expect(recordedToday.done).toBe(1)
+    expect(recordedToday.doneToday).toBe(1)
+    expect(recordedToday.todayTarget).toBe(1)
+    expect(recordedToday.todayRemaining).toBe(0)
+    expect(recordedToday.status).not.toBe('done')
+  })
+
+  it('復習パターン型の完了は12題すべて記録したとき', () => {
+    const rules = planBook('the-rules-1')
+    const eleven = computeTodayGoals(
+      makeInput('2027-01-04', {
+        books: [rules],
+        cycleRecords: [cycleRecord(rules.id, '2027-01-04', 1, 11, 1, 'a')],
+      }),
+    ).cards.find((c) => c.role === 'main')!
+    expect(eleven.done).toBe(11)
+    expect(eleven.remaining).toBe(1)
+    expect(eleven.status).not.toBe('done')
+
+    const twelve = computeTodayGoals(
+      makeInput('2027-01-04', {
+        books: [rules],
+        cycleRecords: [
+          cycleRecord(rules.id, '2027-01-04', 1, 11, 1, 'a'),
+          cycleRecord(rules.id, '2027-01-04', 12, 12, 1, 'b'),
+        ],
+      }),
+    ).cards.find((c) => c.role === 'main')!
+    expect(twelve.done).toBe(12)
+    expect(twelve.remaining).toBe(0)
+    expect(twelve.todayTarget).toBe(0)
+    expect(twelve.status).toBe('done')
+  })
+
+  it('LEAPカードは既存の周回計算を読むだけで計画カードに混ざらない', () => {
+    const leapBook = makeBook({
+      id: 'leap-1',
+      title: '改訂版 必携 英単語 LEAP',
+      catalogId: 'leap',
+      studyMode: 'cycles',
+      totalUnits: 2300,
+      targetRounds: 3,
+      startDate: '2026-12-01',
+      deadline: '2027-06-30',
+    })
+    const leapRecords = [
+      cycleRecord('leap-1', '2026-12-31', 1, 100, 1, 'l1'),
+      cycleRecord('leap-1', '2027-01-04', 1, 10, 1, 'l2'),
+      cycleRecord('leap-1', '2027-01-04', 101, 120, 1, 'l3'),
+    ]
+    const res = computeTodayGoals(
+      makeInput('2027-01-04', { books: [leapBook], cycleRecords: leapRecords }),
+    )
+    const leap = res.leap!
+    expect(leap).not.toBeNull()
+    expect(leap.role).toBe('leap')
+    expect(leap.planId).toBe('leap')
+    expect(leap.bookId).toBe('leap-1')
+    expect(leap.title).toBe(leapBook.title)
+    expect(leap.registered).toBe(true)
+    expect(leap.total).toBe(cycleGrandTotal(leapBook))
+    expect(leap.total).toBe(6900)
+    expect(leap.done).toBe(calcCycleDonePairs(leapBook, leapRecords))
+    expect(leap.done).toBe(130)
+    expect(leap.doneToday).toBe(30)
+    expect(leap.remaining).toBe(6770)
+    expect(leap.todayTarget).toBeNull()
+    expect(leap.todayRemaining).toBeNull()
+    expect(leap.todayRangeLabel).toBeNull()
+    expect(leap.todayUnitNumbers).toEqual([])
+    expect(leap.workItems).toEqual(['既存のLEAP専用時間で継続'])
+    expect(leap.plannedStartDate).toBe('2026-12-01')
+    expect(leap.plannedEndDate).toBe('2027-06-30')
+    expect(leap.originalDeadline).toBe('2027-06-30')
+    expect(leap.effectiveDeadline).toBe('2027-06-30')
+    expect(leap.status).toBe('on_track')
+    expect(leap.behindAmount).toBe(0)
+    expect(leap.warnings).toEqual([])
+    expect(res.cards.some((c) => c.role === 'leap' || c.planId === 'leap')).toBe(false)
+    expect(res.cards.map((c) => c.role)).toEqual(['main', 'parallel'])
+
+    const none = computeTodayGoals(makeInput('2027-01-04'))
+    expect(none.leap).toBeNull()
+
+    const completed = makeBook({
+      id: 'leap-2',
+      title: 'LEAP',
+      catalogId: 'leap',
+      studyMode: 'cycles',
+      totalUnits: 2300,
+      targetRounds: 3,
+      initialDoneUnits: 6900,
+    })
+    const doneRes = computeTodayGoals(makeInput('2027-01-04', { books: [completed] }))
+    expect(doneRes.leap?.done).toBe(6900)
+    expect(doneRes.leap?.remaining).toBe(0)
+    expect(doneRes.leap?.status).toBe('done')
+  })
+
+  it('2027-08-07から過去問フェーズに切り替わり、8/6以前は過去問を表示しない', () => {
+    const before = computeTodayGoals(makeInput('2027-08-06'))
+    expect(before.phase).toBe('prep')
+    expect(before.pastExamTask).toBeNull()
+    expect(before.cards.some((c) => c.role === 'past-exam')).toBe(false)
+
+    const sat = computeTodayGoals(makeInput('2027-08-07'))
+    expect(sat.phase).toBe('past-exam')
+    expect(sat.slots).toEqual([])
+    expect(sat.isFinalReview).toBe(false)
+    expect(sat.pastExamTask).toMatchObject({
+      subject: 'essay',
+      bookId: 'sfc-shoronbun',
+      task: '小論文・答案作成と見直し',
+      periodLabel: '8〜9月',
+    })
+    expect(sat.pastExamTask!.periodGoals).toHaveLength(3)
+    expect(sat.pastExamTask!.periodGoals).toContain('過去問の出題傾向を把握')
+    expect(sat.cards).toHaveLength(1)
+    const satCard = sat.cards[0]
+    expect(satCard.role).toBe('past-exam')
+    expect(satCard.planId).toBe('sfc-shoronbun')
+    expect(satCard.registered).toBe(false)
+    expect(satCard.bookId).toBeUndefined()
+    expect(satCard.tracking).toBe('units')
+    expect(satCard.unitLabel).toBe('回')
+    expect(satCard.total).toBeNull()
+    expect(satCard.remaining).toBeNull()
+    expect(satCard.done).toBe(0)
+    expect(satCard.doneToday).toBe(0)
+    expect(satCard.todayTarget).toBe(1)
+    expect(satCard.todayRemaining).toBe(1)
+    expect(satCard.todayRangeLabel).toBe('1回分')
+    expect(satCard.todayUnitNumbers).toEqual([])
+    expect(satCard.workItems).toEqual(['小論文・答案作成と見直し'])
+    expect(satCard.plannedStartDate).toBe('2027-08-07')
+    expect(satCard.plannedEndDate).toBe('2028-02-05')
+    expect(satCard.originalDeadline).toBeNull()
+    expect(satCard.effectiveDeadline).toBeNull()
+    expect(satCard.progressPct).toBe(0)
+    expect(satCard.status).toBe('on_track')
+    expect(satCard.behindAmount).toBe(0)
+    expect(satCard.warnings).toEqual([])
+    expect(sat.notice).toBeNull()
+
+    const mon = computeTodayGoals(makeInput('2027-08-09'))
+    expect(mon.phase).toBe('past-exam')
+    expect(mon.pastExamTask).toMatchObject({ subject: 'english', bookId: 'sfc-eigo-kakomon' })
+    expect(mon.cards).toHaveLength(1)
+    expect(mon.cards[0].planId).toBe('sfc-eigo-kakomon')
+    expect(mon.cards[0].workItems).toEqual(['SFC英語・過去問演習'])
+
+    const sun = computeTodayGoals(makeInput('2027-08-08'))
+    expect(sun.phase).toBe('past-exam')
+    expect(sun.cards).toEqual([])
+    expect(sun.pastExamTask).toMatchObject({ subject: 'rest' })
+    expect(sun.pastExamTask?.bookId).toBeUndefined()
+    expect(sun.notice).toBe('今日は予備日（休養）')
+    expect(sun.isStudyDay).toBe(false)
+
+    // LEAP は過去問フェーズでも継続
+    const leapBook = makeBook({
+      id: 'leap-1',
+      title: 'LEAP',
+      catalogId: 'leap',
+      studyMode: 'cycles',
+      totalUnits: 2300,
+      targetRounds: 3,
+    })
+    const withLeap = computeTodayGoals(makeInput('2027-08-07', { books: [leapBook] }))
+    expect(withLeap.leap?.role).toBe('leap')
+    expect(withLeap.leap?.total).toBe(6900)
+    expect(withLeap.cards.map((c) => c.role)).toEqual(['past-exam'])
+
+    const finalReview = computeTodayGoals(makeInput('2028-02-01'))
+    expect(finalReview.phase).toBe('past-exam')
+    expect(finalReview.isFinalReview).toBe(true)
+    expect(finalReview.pastExamTask).toMatchObject({
+      subject: 'essay',
+      bookId: 'sfc-shoronbun',
+      periodLabel: '2/1〜2/5',
+    })
+    const frCard = finalReview.cards[0]
+    expect(frCard.role).toBe('past-exam')
+    expect(frCard.todayTarget).toBe(0)
+    expect(frCard.todayRemaining).toBe(0)
+    expect(frCard.todayRangeLabel).toBeNull()
+    expect(frCard.workItems).toEqual([
+      '新しい参考書には手を出さない',
+      '既習範囲と過去問の間違いを確認する',
+      '無理な詰め込みを行わない',
+    ])
+    expect(frCard.status).toBe('on_track')
+
+    const oct = computeTodayGoals(makeInput('2027-10-01'))
+    expect(oct.pastExamTask?.periodLabel).toBe('10〜11月')
+  })
+
+  it('過去問カードは1回分を記録すると回数が増える', () => {
+    const book = planBook('sfc-eigo-kakomon', { deadline: '2028-02-05' })
+    const one = computeTodayGoals(
+      makeInput('2027-08-09', {
+        books: [book],
+        cycleRecords: [cycleRecord(book.id, '2027-08-09', 1, 1, 1, 'p1')],
+      }),
+    )
+    const card = one.cards.find((c) => c.role === 'past-exam')!
+    expect(card.registered).toBe(true)
+    expect(card.bookId).toBe(book.id)
+    expect(card.done).toBe(1)
+    expect(card.doneToday).toBe(1)
+    expect(card.todayTarget).toBe(1)
+    expect(card.todayRemaining).toBe(0)
+    expect(card.todayRangeLabel).toBeNull()
+    expect(card.originalDeadline).toBe('2028-02-05')
+    expect(card.effectiveDeadline).toBe('2028-02-05')
+    expect(card.daysLeftToDeadline).toBe(180)
+    expect(card.status).toBe('on_track')
+
+    // 全round・全日付の行数を数える
+    const multi = computeTodayGoals(
+      makeInput('2027-08-09', {
+        books: [book],
+        cycleRecords: [
+          cycleRecord(book.id, '2027-08-03', 1, 1, 1, 'm1'),
+          cycleRecord(book.id, '2027-08-06', 1, 1, 2, 'm2'),
+          cycleRecord(book.id, '2027-08-09', 1, 1, 1, 'm3'),
+        ],
+      }),
+    )
+    const multiCard = multi.cards.find((c) => c.role === 'past-exam')!
+    expect(multiCard.done).toBe(3)
+    expect(multiCard.doneToday).toBe(1)
+    expect(multiCard.todayRemaining).toBe(0)
+
+    const overdueBook = planBook('sfc-eigo-kakomon', { deadline: '2027-08-08' })
+    const over = computeTodayGoals(makeInput('2027-08-09', { books: [overdueBook] }))
+    const overCard = over.cards.find((c) => c.role === 'past-exam')!
+    expect(overCard.status).toBe('overdue')
+    expect(overCard.daysLeftToDeadline).toBe(-1)
+    expect(overCard.warnings).toContain('登録期限を過ぎています')
+  })
+
+  it('タイムラインは準備フェーズを隙間なく区切り、bufferとfinal-reviewを含む', () => {
+    const rows = buildPlanTimeline()
+    expect(rows[0].start).toBe('2026-12-30')
+    expect(rows[rows.length - 1].end).toBe('2027-08-06')
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].start).toBe(nextDay(rows[i - 1].end))
+    }
+
+    const buffers = rows.filter((r) => r.kind === 'buffer')
+    expect(buffers.map((r) => r.start)).toEqual([
+      '2027-01-03',
+      '2027-01-24',
+      '2027-02-14',
+      '2027-03-07',
+      '2027-03-28',
+      '2027-04-25',
+      '2027-05-16',
+      '2027-06-13',
+      '2027-07-04',
+    ])
+    expect(buffers.every((r) => r.start === r.end)).toBe(true)
+    expect(buffers.find((r) => r.start === '2027-01-03')!.parallelBookIds).toEqual([])
+    expect(buffers.find((r) => r.start === '2027-01-24')!.parallelBookIds).toEqual([
+      'sokudoku-eijukugo',
+    ])
+    expect(buffers.find((r) => r.start === '2027-04-25')!.parallelBookIds).toEqual([
+      'eiken-jun1-tanjukugo',
+    ])
+    expect(buffers.find((r) => r.start === '2027-06-13')!.parallelBookIds).toEqual([
+      'lingua-metallica',
+    ])
+
+    const finalReviews = rows.filter((r) => r.kind === 'final-review')
+    expect(finalReviews).toHaveLength(1)
+    expect(finalReviews[0]).toMatchObject({
+      kind: 'final-review',
+      start: '2027-07-25',
+      end: '2027-08-06',
+      parallelBookIds: ['lingua-metallica'],
+    })
+    expect(finalReviews[0].mainBookId).toBeUndefined()
+
+    const periods = rows.filter((r) => r.kind === 'period')
+    expect(periods).toHaveLength(10)
+    expect(periods[0]).toMatchObject({
+      kind: 'period',
+      start: '2026-12-30',
+      end: '2027-01-02',
+      mainBookId: 'eibunpo-polaris-2',
+      parallelBookIds: [],
+    })
+    expect(periods[1]).toMatchObject({
+      start: '2027-01-04',
+      end: '2027-01-23',
+      mainBookId: 'the-rules-1',
+      parallelBookIds: ['sokudoku-eijukugo'],
+    })
+    const lateMarch = periods.find((r) => r.mainBookId === 'yatteokitai-500')!
+    expect(lateMarch.parallelBookIds).toEqual([
+      'sokudoku-eijukugo',
+      'eiken-jun1-tanjukugo',
+    ])
+    const hyper = periods.find((r) => r.mainBookId === 'hyper-training-3')!
+    expect(hyper.start).toBe('2027-07-05')
+    expect(hyper.end).toBe('2027-07-24')
+    expect(hyper.parallelBookIds).toEqual(['lingua-metallica'])
+  })
+
+  it('月間カレンダーは日曜始まりの7列で、フェーズ・参考書・予備日・最終確認を返す', () => {
+    const dec = buildMonthCells(2026, 12, makeInput('2026-12-31'))
+    expect(dec).toHaveLength(35)
+    expect(dec[0]).toEqual({
+      date: null,
+      day: null,
+      phase: null,
+      mainTitle: null,
+      parallelTitle: null,
+      isToday: false,
+      isBuffer: false,
+      isFinalReview: false,
+      hasWarning: false,
+    })
+    expect(dec[1].date).toBeNull()
+    expect(dec.filter((c) => c.date === null)).toHaveLength(4)
+    const d31 = dec.find((c) => c.date === '2026-12-31')!
+    expect(d31).toMatchObject({
+      day: 31,
+      phase: 'prep',
+      mainTitle: titleOf('eibunpo-polaris-2'),
+      parallelTitle: null,
+      isToday: true,
+      isBuffer: false,
+      isFinalReview: false,
+    })
+    const d30 = dec.find((c) => c.date === '2026-12-30')!
+    expect(d30.mainTitle).toBe(titleOf('eibunpo-polaris-2'))
+    expect(d30.isToday).toBe(false)
+    const d29 = dec.find((c) => c.date === '2026-12-29')!
+    expect(d29).toMatchObject({
+      phase: 'before',
+      mainTitle: null,
+      parallelTitle: null,
+      hasWarning: false,
+    })
+
+    const jan = buildMonthCells(2027, 1, makeInput('2027-01-15'))
+    expect(jan).toHaveLength(42)
+    expect(jan[0].date).toBeNull()
+    const jan3 = jan.find((c) => c.date === '2027-01-03')!
+    expect(jan3).toMatchObject({
+      phase: 'prep',
+      mainTitle: null,
+      parallelTitle: null,
+      isBuffer: true,
+      isFinalReview: false,
+    })
+    const jan4 = jan.find((c) => c.date === '2027-01-04')!
+    expect(jan4).toMatchObject({
+      phase: 'prep',
+      mainTitle: titleOf('the-rules-1'),
+      parallelTitle: titleOf('sokudoku-eijukugo'),
+      isBuffer: false,
+      isToday: false,
+    })
+    expect(jan.find((c) => c.date === '2027-01-15')!.isToday).toBe(true)
+    const jan24 = jan.find((c) => c.date === '2027-01-24')!
+    expect(jan24).toMatchObject({
+      mainTitle: null,
+      parallelTitle: titleOf('sokudoku-eijukugo'),
+      isBuffer: true,
+    })
+    const jan25 = jan.find((c) => c.date === '2027-01-25')!
+    expect(jan25).toMatchObject({
+      mainTitle: titleOf('the-rules-2'),
+      parallelTitle: titleOf('sokudoku-eijukugo'),
+      isBuffer: false,
+    })
+
+    const aug = buildMonthCells(2027, 8, makeInput('2027-08-07'))
+    expect(aug).toHaveLength(35)
+    expect(aug[0].date).toBe('2027-08-01')
+    const aug6 = aug.find((c) => c.date === '2027-08-06')!
+    expect(aug6).toMatchObject({
+      phase: 'prep',
+      mainTitle: null,
+      parallelTitle: titleOf('lingua-metallica'),
+      isFinalReview: true,
+      isBuffer: false,
+    })
+    const aug7 = aug.find((c) => c.date === '2027-08-07')!
+    expect(aug7).toMatchObject({
+      phase: 'past-exam',
+      mainTitle: null,
+      parallelTitle: null,
+      isFinalReview: false,
+      isBuffer: false,
+      isToday: true,
+    })
+    expect(aug.find((c) => c.date === '2027-08-08')!.phase).toBe('past-exam')
+
+    const feb = buildMonthCells(2028, 2, makeInput('2028-02-03'))
+    expect(feb).toHaveLength(35)
+    expect(feb[0].date).toBeNull()
+    expect(feb[1].date).toBeNull()
+    expect(feb[2].date).toBe('2028-02-01')
+    for (const date of [
+      '2028-02-01',
+      '2028-02-02',
+      '2028-02-03',
+      '2028-02-04',
+      '2028-02-05',
+    ]) {
+      const cell = feb.find((c) => c.date === date)!
+      expect(cell.phase).toBe('past-exam')
+      expect(cell.isFinalReview).toBe(true)
+      expect(cell.isBuffer).toBe(false)
+      expect(cell.mainTitle).toBeNull()
+      expect(cell.parallelTitle).toBeNull()
+    }
+    expect(feb.find((c) => c.date === '2028-02-03')!.isToday).toBe(true)
+    const feb6 = feb.find((c) => c.date === '2028-02-06')!
+    expect(feb6).toMatchObject({
+      phase: 'after',
+      isFinalReview: false,
+      isBuffer: false,
+      mainTitle: null,
+      parallelTitle: null,
+      isToday: false,
+    })
+  })
+
+  it('月間カレンダーのhasWarningはアクティブ本の警告とplannedEnd超過の未完了を示す', () => {
+    const sok = planBook('sokudoku-eijukugo', { deadline: '2027-02-10' })
+    const polaris = planBook('eibunpo-polaris-2', { deadline: '2027-01-02' })
+    const input = makeInput('2027-01-15', {
+      books: [sok, polaris],
+      records: [pageRecord(polaris.id, '2026-12-30', 320)],
+    })
+    const jan = buildMonthCells(2027, 1, input)
+    expect(jan.find((c) => c.date === '2027-01-03')!.hasWarning).toBe(false)
+    expect(jan.find((c) => c.date === '2027-01-04')!.hasWarning).toBe(true)
+
+    const mar = buildMonthCells(2027, 3, input)
+    expect(mar.find((c) => c.date === '2027-03-30')!.hasWarning).toBe(true)
+    expect(mar.find((c) => c.date === '2027-03-31')!.hasWarning).toBe(true)
+  })
+
+  it('progressSummaryForPlan は計画単位の進捗サマリを返す', () => {
+    const rules = planBook('the-rules-1')
+    expect(
+      progressSummaryForPlan(
+        'the-rules-1',
+        [rules],
+        [],
+        [cycleRecord(rules.id, '2027-01-04', 1, 3, 1, 'p1')],
+      ),
+    ).toEqual({ done: 3, total: 12, pct: 25 })
+    expect(progressSummaryForPlan('the-rules-1', [], [], [])).toEqual({
+      done: 0,
+      total: 12,
+      pct: 0,
+    })
+    const polaris = planBook('eibunpo-polaris-2', { initialDonePages: 100 })
+    expect(
+      progressSummaryForPlan(
+        'eibunpo-polaris-2',
+        [polaris],
+        [pageRecord(polaris.id, '2026-12-30', 10)],
+        [],
+      ),
+    ).toEqual({ done: 110, total: 320, pct: 34 })
   })
 })
