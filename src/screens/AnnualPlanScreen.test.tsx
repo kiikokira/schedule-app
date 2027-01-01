@@ -58,9 +58,10 @@ describe('AnnualPlanScreen', () => {
     expect(jan4).toHaveAttribute('aria-pressed', 'true')
     expect(jan4.getAttribute('aria-label')).toContain('2027-01-04')
     expect(jan4.getAttribute('aria-label')).toContain('The Rules 1')
-    const mainCellCover = screen.getByTestId('annual-plan-cell-cover-2027-01-04-main')
+    // 連続期間のメイン参考書は範囲スパン側に表紙と矢印が出る
+    const mainRangeCover = screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04')
+    expectCoverOrPlaceholder(mainRangeCover)
     const parallelCellCover = screen.getByTestId('annual-plan-cell-cover-2027-01-04-parallel')
-    expectCoverOrPlaceholder(mainCellCover)
     expectCoverOrPlaceholder(parallelCellCover)
 
     // 予備日セル
@@ -294,5 +295,46 @@ describe('AnnualPlanScreen', () => {
     expect(screen.queryByTestId('annual-plan-cell-cover-2027-08-08-past')).toBeNull()
     fireEvent.click(aug8)
     expect(screen.getByTestId('annual-plan-day-detail')).toHaveTextContent('原則休養・予備日')
+  })
+
+  it('同じメイン参考書が続く期間は表紙付きの範囲矢印スパンで表示される', async () => {
+    renderScreen()
+    await screen.findByTestId('annual-plan-calendar')
+    // 2027年1月: The Rules 1（1/4〜）と The Rules 2（1/25〜）の週区間
+    const rules1 = screen.getByTestId('annual-plan-range-the-rules-1-2027-01-04')
+    expect(rules1).toHaveTextContent('The Rules 1')
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04'))
+    const arrow1 = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-04')
+    expect(arrow1.children.length).toBeGreaterThanOrEqual(3)
+    // 週内区間の先頭以外のセルにはメイン表紙を重複表示しない
+    expect(screen.queryByTestId('annual-plan-cell-cover-2027-01-05-main')).toBeNull()
+
+    const rules2 = screen.getByTestId('annual-plan-range-the-rules-2-2027-01-25')
+    expect(rules2).toHaveTextContent('The Rules 2')
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-2-2027-01-25'))
+
+    // 予備日には範囲スパンがない
+    expect(screen.queryByTestId('annual-plan-range-the-rules-1-2027-01-03')).toBeNull()
+
+    // 翌月（2027年2月）にも The Rules 2 の続きが範囲スパンで出る
+    fireEvent.click(screen.getByTestId('annual-plan-next-month'))
+    expect(screen.getByTestId('annual-plan-range-the-rules-2-2027-02-01')).toBeInTheDocument()
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-2-2027-02-01'))
+  })
+
+  it('フェーズ2の曜日別タスクと過去問教材に参考書の表紙が表示される', async () => {
+    renderScreen()
+    const phase2 = await screen.findByTestId('annual-plan-phase2')
+    const weekday = within(phase2).getByTestId('annual-plan-weekday-table')
+    // 月曜=英語、火曜=小論文、日曜=休養
+    expectCoverOrPlaceholder(within(weekday).getByTestId('annual-plan-weekday-cover-1'))
+    expectCoverOrPlaceholder(within(weekday).getByTestId('annual-plan-weekday-cover-2'))
+    expect(within(weekday).queryByTestId('annual-plan-weekday-cover-0')).toBeNull()
+    // 過去問教材カード2冊に表紙
+    for (const id of ['sfc-eigo-kakomon', 'sfc-shoronbun']) {
+      const card = within(phase2).getByTestId(`annual-plan-past-book-${id}`)
+      expect(card).toBeInTheDocument()
+      expectCoverOrPlaceholder(within(card).getByTestId(`annual-plan-past-book-cover-${id}`))
+    }
   })
 })

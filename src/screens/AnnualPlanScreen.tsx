@@ -30,6 +30,18 @@ import { formatJaFullDate, parseDate, type BookData } from '../lib/progress'
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const
 
+const srOnlyStyle = {
+  position: 'absolute' as const,
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap' as const,
+  border: 0,
+}
+
 const sectionStyle = {
   marginTop: 12,
   border: '1px solid var(--border)',
@@ -320,14 +332,53 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
             ))}
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-              gap: 3,
-            }}
-          >
-            {cells.map((cell, index) => {
+          {Array.from({ length: Math.ceil(cells.length / 7) }, (_, weekIndex) => {
+            const weekCells = cells.slice(weekIndex * 7, weekIndex * 7 + 7)
+            const weekPlans = weekCells.map((cell) =>
+              cell.date ? planByTitle(cell.mainTitle) : undefined,
+            )
+            const segments: {
+              plan: AnnualPlanBook
+              startCol: number
+              endCol: number
+            }[] = []
+            let scanCol = 0
+            while (scanCol < weekCells.length) {
+              const plan = weekPlans[scanCol]
+              if (!plan) {
+                scanCol += 1
+                continue
+              }
+              let endCol = scanCol
+              while (
+                endCol + 1 < weekCells.length &&
+                weekPlans[endCol + 1]?.id === plan.id
+              ) {
+                endCol += 1
+              }
+              if (endCol - scanCol + 1 >= 2) {
+                segments.push({ plan, startCol: scanCol, endCol })
+              }
+              scanCol = endCol + 1
+            }
+            const segmentByCol = new Map<number, { plan: AnnualPlanBook; startDate: string }>()
+            for (const seg of segments) {
+              const startDate = weekCells[seg.startCol].date as string
+              for (let c = seg.startCol; c <= seg.endCol; c++) {
+                segmentByCol.set(c, { plan: seg.plan, startDate })
+              }
+            }
+            return (
+              <div key={`week-${weekIndex}`} style={{ position: 'relative' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                    gap: 3,
+                  }}
+                >
+            {weekCells.map((cell, colIndex) => {
+              const index = weekIndex * 7 + colIndex
               if (!cell.date || cell.day === null) {
                 return (
                   <div
@@ -340,6 +391,7 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
               }
               const isSelected = cell.date === selectedDate
               const weekdayIndex = index % 7
+              const segment = segmentByCol.get(colIndex)
               const weekdayColor =
                 weekdayIndex === 0
                   ? 'var(--danger)'
@@ -426,37 +478,53 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                     )}
                   </span>
 
-                  {mainPlan && (
+                  {mainPlan && segment ? (
+                    <>
+                      <span aria-hidden="true" style={{ height: 54, width: '100%', flexShrink: 0 }} />
+                      <span style={srOnlyStyle}>{mainPlan.shortTitle}</span>
+                    </>
+                  ) : mainPlan ? (
                     <span
-                      data-testid={`annual-plan-cell-cover-${cell.date}-main`}
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: 1,
+                        justifyContent: 'center',
+                        minHeight: 54,
                         maxWidth: '100%',
                       }}
                     >
-                      <CoverImage
-                        src={coverUrlForPlan(mainPlan, books)}
-                        alt={`${mainPlan.shortTitle}の表紙`}
-                        width={24}
-                        height={34}
-                      />
                       <span
+                        data-testid={`annual-plan-cell-cover-${cell.date}-main`}
                         style={{
-                          fontSize: 9,
-                          lineHeight: 1.05,
-                          overflowWrap: 'anywhere',
-                          wordBreak: 'break-word',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 1,
                           maxWidth: '100%',
-                          textAlign: 'center',
                         }}
                       >
-                        {mainPlan.shortTitle}
+                        <CoverImage
+                          src={coverUrlForPlan(mainPlan, books)}
+                          alt={`${mainPlan.shortTitle}の表紙`}
+                          width={24}
+                          height={34}
+                        />
+                        <span
+                          style={{
+                            fontSize: 9,
+                            lineHeight: 1.05,
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word',
+                            maxWidth: '100%',
+                            textAlign: 'center',
+                          }}
+                        >
+                          {mainPlan.shortTitle}
+                        </span>
                       </span>
                     </span>
-                  )}
+                  ) : null}
 
                   {parallelPlan && (
                     <span
@@ -531,7 +599,117 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                 </button>
               )
             })}
-          </div>
+                </div>
+                {segments.length > 0 && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                      gap: 3,
+                      pointerEvents: 'none',
+                      zIndex: 2,
+                    }}
+                  >
+                    {segments.map((seg) => {
+                      const startDate = weekCells[seg.startCol].date as string
+                      return (
+                        <div
+                          key={`${seg.plan.id}-${seg.startCol}`}
+                          data-testid={`annual-plan-range-${seg.plan.id}-${startDate}`}
+                          style={{
+                            gridColumn: `${seg.startCol + 1} / ${seg.endCol + 2}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 2,
+                            padding: '20px 2px 0',
+                            minWidth: 0,
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              maxWidth: '100%',
+                              minWidth: 0,
+                            }}
+                          >
+                            <span
+                              data-testid={`annual-plan-range-cover-${seg.plan.id}-${startDate}`}
+                              style={{ display: 'inline-flex', flexShrink: 0 }}
+                            >
+                              <CoverImage
+                                src={coverUrlForPlan(seg.plan, books)}
+                                alt={`${seg.plan.shortTitle}の表紙`}
+                                width={20}
+                                height={28}
+                              />
+                            </span>
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 700,
+                                color: '#1e3a8a',
+                                lineHeight: 1.05,
+                                overflowWrap: 'anywhere',
+                                wordBreak: 'break-word',
+                              }}
+                            >
+                              {seg.plan.shortTitle}
+                            </span>
+                          </div>
+                          <div
+                            data-testid={`annual-plan-range-arrow-${seg.plan.id}-${startDate}`}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              width: '100%',
+                            }}
+                          >
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: 0,
+                                height: 0,
+                                borderTop: '5px solid transparent',
+                                borderBottom: '5px solid transparent',
+                                borderRight: '7px solid var(--accent)',
+                                flexShrink: 0,
+                              }}
+                            />
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                flex: 1,
+                                height: 4,
+                                borderRadius: 2,
+                                background: 'var(--accent)',
+                              }}
+                            />
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: 0,
+                                height: 0,
+                                borderTop: '5px solid transparent',
+                                borderBottom: '5px solid transparent',
+                                borderLeft: '7px solid var(--accent)',
+                                flexShrink: 0,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })}
 
           <div
             data-testid="annual-plan-day-detail"
@@ -672,45 +850,75 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
           過去問開始日：2027年8月7日
         </p>
         <div data-testid="annual-plan-weekday-table" style={{ maxWidth: '100%' }}>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: 12,
-              tableLayout: 'fixed',
-            }}
-          >
-            <tbody>
-              {[...PAST_EXAM_WEEKDAYS]
-                .sort((a, b) => a.day - b.day)
-                .map((entry) => {
-                  const book =
-                    entry.bookId !== undefined ? annualPlanBook(entry.bookId) : undefined
-                  return (
-                    <tr key={entry.day} style={{ borderTop: '1px solid var(--border)' }}>
-                      <th
+          {[...PAST_EXAM_WEEKDAYS]
+            .sort((a, b) => a.day - b.day)
+            .map((entry) => {
+              const book =
+                entry.bookId !== undefined ? annualPlanBook(entry.bookId) : undefined
+              const badgeColor =
+                entry.day === 0
+                  ? 'var(--danger)'
+                  : entry.day === 6
+                    ? '#2563eb'
+                    : 'var(--text)'
+              return (
+                <div
+                  key={entry.day}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: book ? '32px 42px 1fr' : '32px 1fr',
+                    alignItems: 'center',
+                    columnGap: 8,
+                    padding: '8px 0',
+                    borderTop: '1px solid var(--border)',
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 32,
+                      height: 32,
+                      borderRadius: 999,
+                      background: 'var(--surface-2)',
+                      color: badgeColor,
+                      fontSize: 13,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {WEEKDAY_LABELS[entry.day]}
+                  </span>
+                  {book && (
+                    <span
+                      data-testid={`annual-plan-weekday-cover-${entry.day}`}
+                      style={{ display: 'inline-flex', justifyContent: 'center' }}
+                    >
+                      <CoverImage
+                        src={coverUrlForPlan(book, books)}
+                        alt={`${book.shortTitle}の表紙`}
+                        width={30}
+                        height={42}
+                      />
+                    </span>
+                  )}
+                  <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{entry.task}</div>
+                    {book && (
+                      <div
                         style={{
-                          width: 36,
-                          textAlign: 'center',
-                          padding: '8px 4px',
-                          fontWeight: 700,
+                          fontSize: 11,
+                          color: 'var(--text-dim)',
+                          marginTop: 2,
                         }}
                       >
-                        {WEEKDAY_LABELS[entry.day]}
-                      </th>
-                      <td style={{ padding: '8px 4px', overflowWrap: 'anywhere' }}>
-                        <div>{entry.task}</div>
-                        {book && (
-                          <div style={{ color: 'var(--text-dim)', marginTop: 2 }}>
-                            {book.shortTitle}（{book.title}）
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-            </tbody>
-          </table>
+                        {book.shortTitle}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
         </div>
 
         <div style={{ marginTop: 12 }}>
@@ -718,13 +926,38 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
           {pastExamBooks.map((book) => (
             <div
               key={book.id}
-              style={{ fontSize: 13, padding: '8px 0', borderTop: '1px solid var(--border)' }}
+              data-testid={`annual-plan-past-book-${book.id}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: 8,
+                marginTop: 6,
+                border: '1px solid var(--border)',
+                borderRadius: 8,
+                background: 'var(--surface-2)',
+              }}
             >
-              <div style={{ fontWeight: 700 }}>
-                {book.shortTitle}（{book.title}）
+              <span
+                data-testid={`annual-plan-past-book-cover-${book.id}`}
+                style={{ display: 'inline-flex', flexShrink: 0 }}
+              >
+                <CoverImage
+                  src={coverUrlForPlan(book, books)}
+                  alt={`${book.shortTitle}の表紙`}
+                  width={48}
+                  height={68}
+                />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 700 }}>{book.shortTitle}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                  {book.title}
+                </div>
+                <div style={{ fontSize: 12, marginTop: 4 }}>
+                  開始日：{book.plannedStartDate} ／ 最終期限：{PAST_EXAM_PHASE.end}
+                </div>
               </div>
-              <div style={{ marginTop: 2 }}>開始日：{book.plannedStartDate}</div>
-              <div style={{ marginTop: 2 }}>最終期限：{PAST_EXAM_PHASE.end}</div>
             </div>
           ))}
         </div>
@@ -734,12 +967,20 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
           {PAST_EXAM_PERIOD_GOALS.map((period) => (
             <div
               key={period.label}
-              style={{ padding: '8px 0', borderTop: '1px solid var(--border)' }}
+              style={{
+                padding: 8,
+                marginTop: 6,
+                border: '1px solid var(--border)',
+                borderRadius: 8,
+              }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700 }}>
-                {period.label}（{period.start} 〜 {period.end}）
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{period.label}</span>
+                <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                  {period.start} 〜 {period.end}
+                </span>
               </div>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 20, fontSize: 12 }}>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12 }}>
                 {period.goals.map((goal) => (
                   <li key={goal} style={{ marginTop: 2 }}>
                     {goal}
