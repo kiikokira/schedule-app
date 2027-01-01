@@ -784,6 +784,76 @@ describe('SfcFinal25DRpg screen', () => {
     expect(screen.getByTestId('sfc-final25d-panel-close').style.minWidth).toBe('44px')
   })
 
+  it('switches panel photos with horizontal touch swipes and clamps at both ends', async () => {
+    await renderAndOpenPanelFromList('B048')
+    const photo = await screen.findByTestId('sfc-final25d-panel-photo')
+    expect(photo.style.touchAction).toBe('pan-y')
+    const caption = () => within(photo).getByTestId('sfc-final25d-panel-photo-caption')
+    const imgSrc = () => within(photo).getByTestId('sfc-final25d-panel-photo-img').getAttribute('src')
+    expect(caption()).toHaveTextContent('1/5')
+
+    const swipe = (fromX: number, fromY: number, toX: number, toY: number): void => {
+      fireEvent.touchStart(photo, { touches: [{ clientX: fromX, clientY: fromY }] })
+      fireEvent.touchEnd(photo, { changedTouches: [{ clientX: toX, clientY: toY }] })
+    }
+
+    // Right swipe at the first photo does nothing (no wrap).
+    swipe(100, 100, 200, 100)
+    expect(caption()).toHaveTextContent('1/5')
+    expect(imgSrc()).toBe(sfcPhotoAssetUrl('omega-east.webp'))
+
+    // Left swipe advances to the next photo and resets loaded state.
+    fireEvent.load(within(photo).getByTestId('sfc-final25d-panel-photo-img'))
+    expect(photo).toHaveAttribute('data-photo-state', 'loaded')
+    swipe(200, 100, 100, 100)
+    expect(photo).toHaveAttribute('data-photo-state', 'loading')
+    expect(caption()).toHaveTextContent('2/5')
+
+    // Right swipe goes back to the previous photo.
+    swipe(100, 100, 200, 100)
+    expect(caption()).toHaveTextContent('1/5')
+
+    // Left swipe at the last photo does nothing (no wrap).
+    for (let i = 0; i < 4; i += 1) swipe(200, 100, 100, 100)
+    expect(caption()).toHaveTextContent('5/5')
+    expect(imgSrc()).toBe(sfcPhotoAssetUrl('omega-night.webp'))
+    swipe(200, 100, 100, 100)
+    expect(caption()).toHaveTextContent('5/5')
+    expect(imgSrc()).toBe(sfcPhotoAssetUrl('omega-night.webp'))
+  })
+
+  it('ignores vertical and short swipes on the panel photo', async () => {
+    await renderAndOpenPanelFromList('B048')
+    const photo = await screen.findByTestId('sfc-final25d-panel-photo')
+    const caption = () => within(photo).getByTestId('sfc-final25d-panel-photo-caption')
+    const swipe = (fromX: number, fromY: number, toX: number, toY: number): void => {
+      fireEvent.touchStart(photo, { touches: [{ clientX: fromX, clientY: fromY }] })
+      fireEvent.touchEnd(photo, { changedTouches: [{ clientX: toX, clientY: toY }] })
+    }
+    expect(caption()).toHaveTextContent('1/5')
+
+    // Vertical swipe is ignored.
+    swipe(200, 200, 200, 100)
+    expect(caption()).toHaveTextContent('1/5')
+    // Diagonal swipe where vertical movement dominates is ignored.
+    swipe(200, 200, 145, 100)
+    expect(caption()).toHaveTextContent('1/5')
+    // Horizontal swipe shorter than 40px is ignored.
+    swipe(200, 100, 161, 100)
+    expect(caption()).toHaveTextContent('1/5')
+  })
+
+  it('does nothing on swipe when the panel photo gallery has only one photo', async () => {
+    await renderAndOpenPanelFromList('B016')
+    const photo = await screen.findByTestId('sfc-final25d-panel-photo')
+    const img = within(photo).getByTestId('sfc-final25d-panel-photo-img')
+    const beforeSrc = img.getAttribute('src')
+    fireEvent.touchStart(photo, { touches: [{ clientX: 200, clientY: 100 }] })
+    fireEvent.touchEnd(photo, { changedTouches: [{ clientX: 100, clientY: 100 }] })
+    expect(within(photo).getByTestId('sfc-final25d-panel-photo-img').getAttribute('src')).toBe(beforeSrc)
+    expect(within(photo).getByTestId('sfc-final25d-panel-photo-caption')).not.toHaveTextContent('1/1')
+  })
+
   it('shows B036 facility-group local photo with explicit facility-group caption and no individual-photo claim', async () => {
     await renderAndOpenPanelFromList('B036')
     const panel = await screen.findByTestId('sfc-final25d-panel')

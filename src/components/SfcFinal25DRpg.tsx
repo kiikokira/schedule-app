@@ -3,7 +3,7 @@
 // Canvas2Dへ描画する（実行時のSVG解析なし）。旧マップ・既存RPG・既存セーブには触れない。
 // スマートフォン最優先（1本指ドラッグ／2本指ピンチ／ダブルタップ／44px以上の操作部）。
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react'
 import {
   buildPhase10Labels,
   describeBuildingInfo,
@@ -92,6 +92,7 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
   const [loaded, setLoaded] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const mainPhotoRef = useRef<HTMLImageElement | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   // 実写真ローカル画像または実写真ギャラリーがある場合のみフォールバックギャラリーを組む。
   const canUsePhotoUrlFallback =
     (info.photoMode === 'local_image' || info.photoMode === 'group_local_image') && info.photoUrl !== null
@@ -116,6 +117,25 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
     setSelectedIndex(index)
     setFailed(false)
     setLoaded(false)
+  }
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>): void => {
+    const touch = event.touches[0] ?? event.changedTouches[0]
+    touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null
+  }
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>): void => {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    const touch = event.changedTouches[0]
+    if (!start || !touch || gallery.length <= 1) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) {
+        if (selectedIndex < gallery.length - 1) selectPhoto(selectedIndex + 1)
+      } else if (selectedIndex > 0) {
+        selectPhoto(selectedIndex - 1)
+      }
+    }
   }
 
   // キャッシュ済み画像・遅延読み込み画像でも読み込み状態を確実に反映する。
@@ -152,7 +172,9 @@ function BuildingPanelPhoto({ info }: { info: Final25DBuildingInfo }) {
         }
         data-photo-state={loaded ? 'loaded' : 'loading'}
         data-photo-mode={info.photoMode}
-        style={{ marginTop: 8 }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        style={{ marginTop: 8, touchAction: 'pan-y' }}
       >
         {info.photoMode === 'group_local_image' ? (
           <div
