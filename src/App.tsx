@@ -16,6 +16,7 @@ import MyPageScreen from './screens/MyPageScreen'
 import BreakdownScreen from './screens/BreakdownScreen'
 import PenaltyScreen from './screens/PenaltyScreen'
 import AnnualPlanScreen from './screens/AnnualPlanScreen'
+import FlightBoardScreen from './flightBoard/FlightBoardScreen'
 import { useBooks } from './hooks/useBooks'
 import { listAvailability, prunePastOverrides } from './data/dayplanStore'
 import { todayStr, formatDate } from './lib/progress'
@@ -50,6 +51,7 @@ type Route =
   | { name: 'breakdown' }
   | { name: 'penalty' }
   | { name: 'annual-plan' }
+  | { name: 'flight-board' }
 
 export default function App() {
   const { books, refresh } = useBooks()
@@ -157,6 +159,13 @@ export default function App() {
     <>
       <header className="app-header">
         <span className="app-title">スケジュール管理</span>
+        <button
+          type="button"
+          data-testid="open-flight-board"
+          onClick={() => setRoute({ name: 'flight-board' })}
+        >
+          羽田 LIVE BOARD
+        </button>
       </header>
       <main>
         {route.name === 'home' && (
@@ -222,6 +231,9 @@ export default function App() {
         )}
         {route.name === 'annual-plan' && (
           <AnnualPlanScreen onBack={() => setRoute({ name: 'home' })} />
+        )}
+        {route.name === 'flight-board' && (
+          <FlightBoardScreen onBack={() => setRoute({ name: 'home' })} />
         )}
       </main>
       <footer className="app-footer">

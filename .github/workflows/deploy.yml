@@ -17,6 +17,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_FLIGHT_PROXY_URL: ${{ vars.VITE_FLIGHT_PROXY_URL }}
+          VITE_FLIGHT_AUTO_REFRESH: '0'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

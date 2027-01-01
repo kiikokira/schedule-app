@@ -1,0 +1,21 @@
+name = "flight-board-proxy"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Public site origin allowed to call the proxy (set to your deployed origin).
+[vars]
+ALLOWED_ORIGIN = "https://kiikokira.github.io"
+
+# Single Durable Object instance (`idFromName('global')`) holds the rolling 32-day
+# quota state (max 80 requests) and a 60s in-memory response cache per direction.
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "QuotaCounter"
+
+# SQLite-backed Durable Objects are available on the Workers free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuotaCounter"]
+
+# AVIATIONSTACK_API_KEY is a secret, never a var:
+#   wrangler secret put AVIATIONSTACK_API_KEY

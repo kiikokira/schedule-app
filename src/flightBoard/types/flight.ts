@@ -1,0 +1,83 @@
+export type FlightDirection = 'departure' | 'arrival'
+
+export type FlightStatus =
+  | 'Scheduled'
+  | 'Delayed'
+  | 'Cancelled'
+  | 'Boarding'
+  | 'FinalBoarding'
+  | 'Departed'
+  | 'Active'
+  | 'Landed'
+  | 'Arrived'
+  | 'Diverted'
+  | 'Unknown'
+
+export type DomesticOrInternational = 'domestic' | 'international' | 'unknown'
+
+export type FlightSource = 'demo' | 'aviationstack'
+
+export interface FlightRecord {
+  flightId: string
+  flightDate: string | null
+  direction: FlightDirection
+  flightNumber: string | null
+  airlineName: string | null
+  airlineCode: string | null
+  /**
+   * Codeshare marketing flight text derived only from documented raw
+   * Aviationstack `codeshared` fields (e.g. `ANA NH123`). Never fabricated;
+   * null when the source provides no codeshare information.
+   */
+  codeshareText: string | null
+  origin: string | null
+  destination: string | null
+  domesticOrInternational: DomesticOrInternational
+  scheduledTime: string | null
+  estimatedTime: string | null
+  actualTime: string | null
+  terminal: string | null
+  gate: string | null
+  status: FlightStatus
+  remarks: string | null
+  aircraftType: string | null
+  latitude: number | null
+  longitude: number | null
+  altitude: number | null
+  speed: number | null
+  source: FlightSource
+  sourceUpdatedAt: string | null
+  fetchedAt: string
+  gateChangedFrom?: string | null
+}
+
+/**
+ * Server-authoritative rolling 32-day quota returned by the flight proxy
+ * (`/flights` nested under `quota`, or directly from `/quota`).
+ * `resetAt` is the expiry of the oldest in-window request (or null when
+ * unused/corrupt); `period` is always null in the rolling-window contract.
+ */
+export interface ServerQuota {
+  limit: number
+  used: number
+  remaining: number
+  resetAt: string | null
+  period: string | null
+  /** True when server-side quota state is corrupt (fail closed: remaining 0). */
+  corrupted?: boolean
+}
+
+export interface FlightDataProvider {
+  id: string
+  name: string
+  isLive: boolean
+  fetchFlights(direction: FlightDirection, signal?: AbortSignal): Promise<FlightRecord[]>
+  /**
+   * Reads the server-held quota without consuming a request (`GET /quota`).
+   * Returns null when the endpoint/shape is unavailable. Optional so DEMO and
+   * legacy providers keep working without a quota endpoint.
+   */
+  getQuota?(signal?: AbortSignal): Promise<ServerQuota | null>
+  /** Last quota observed from a `/flights` response (or a successful quota read). */
+  lastQuota?: ServerQuota | null
+}
