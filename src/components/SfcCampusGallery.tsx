@@ -20,6 +20,7 @@ import {
   SFC_CAMPUS_GALLERY_TRANSITION_MS,
   nextGalleryIndex,
   prevGalleryIndex,
+  shuffleGalleryPhotos,
   type SfcCampusPhoto,
 } from '../lib/sfcCampusGallery'
 import './SfcCampusGallery.css'
@@ -111,7 +112,9 @@ export function SfcCampusGallery({
   photos = SFC_CAMPUS_GALLERY,
   intervalMs = SFC_CAMPUS_GALLERY_INTERVAL_MS,
 }: SfcCampusGalleryProps) {
-  const total = photos.length
+  // 写真順はマウント時に一度だけランダムシャッフルし、以降の表示・自動切替・操作はその順序を使う。
+  const [orderedPhotos] = useState<readonly SfcCampusPhoto[]>(() => shuffleGalleryPhotos(photos))
+  const total = orderedPhotos.length
   const rootRef = useRef<HTMLDivElement | null>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   // ポインタ操作起点のフォーカスをキーボードフォーカスと区別するためのフラグ。
@@ -134,9 +137,11 @@ export function SfcCampusGallery({
   )
 
   const index = total > 0 ? ((state.index % total) + total) % total : 0
-  const currentPhoto = total > 0 ? photos[index] : undefined
+  const currentPhoto = total > 0 ? orderedPhotos[index] : undefined
   const previousPhoto =
-    state.previous !== null && total > 0 ? photos[((state.previous % total) + total) % total] : undefined
+    state.previous !== null && total > 0
+      ? orderedPhotos[((state.previous % total) + total) % total]
+      : undefined
 
   const goTo = useCallback(
     (target: number) => {
@@ -217,13 +222,13 @@ export function SfcCampusGallery({
   // 次の写真を先読みする。
   useEffect(() => {
     if (typeof Image === 'undefined' || total < 2) return
-    const nextPhoto = photos[nextGalleryIndex(index, total)]
+    const nextPhoto = orderedPhotos[nextGalleryIndex(index, total)]
     if (!nextPhoto) return
     const preload = new Image()
     preload.srcset = nextPhoto.srcSet
     preload.sizes = '100vw'
     preload.src = nextPhoto.src
-  }, [index, photos, total])
+  }, [index, orderedPhotos, total])
 
   const autoplayBlocked = hovered || focused || touching || documentHidden || total < 2
 

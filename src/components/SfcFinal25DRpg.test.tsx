@@ -458,15 +458,9 @@ describe('SfcFinal25DRpg screen', () => {
     expect(
       Boolean(gallery.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true)
-    const baseUrl = import.meta.env.BASE_URL.endsWith('/')
-      ? import.meta.env.BASE_URL
-      : `${import.meta.env.BASE_URL}/`
     const img = within(gallery).getByTestId('sfc-campus-gallery-image')
     expect(img).toBeInTheDocument()
-    expect(img).toHaveAttribute(
-      'src',
-      `${baseUrl}images/sfc-campus/01-kamoike-circular-building-large.webp`,
-    )
+    expect(img.getAttribute('src')).toMatch(/images\/sfc-campus\/.+\.webp$/)
     for (const id of [
       'sfc-campus-gallery-prev',
       'sfc-campus-gallery-next',

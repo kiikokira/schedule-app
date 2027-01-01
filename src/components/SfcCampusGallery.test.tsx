@@ -1,5 +1,5 @@
 import { createEvent } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { SfcCampusGallery } from './SfcCampusGallery'
 import {
@@ -72,6 +72,11 @@ function installMatchMedia(initialMatches: boolean): MatchMediaController {
 function currentPhotoId(): string | null {
   return screen.getByTestId('sfc-campus-gallery-slide').getAttribute('data-photo-id')
 }
+
+beforeEach(() => {
+  // 既存テストが固定順序を前提にできるよう、既定では恒等シャッフルになる乱数を返す。
+  vi.spyOn(Math, 'random').mockReturnValue(0.999999999)
+})
 
 afterEach(() => {
   vi.useRealTimers()
@@ -507,6 +512,74 @@ describe('SfcCampusGallery', () => {
       vi.advanceTimersByTime(3000)
     })
     expect(currentPhotoId()).toBe('test-photo-3')
+  })
+
+  it('shuffles photos once per mount and uses the shuffled order for navigation and wrap-around', () => {
+    // random=0 の Fisher–Yates: [p1,p2,p3,p4] -> [p2,p3,p4,p1]
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { rerender } = render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
+    const root = screen.getByTestId('sfc-campus-gallery')
+    const expectedOrder = ['test-photo-2', 'test-photo-3', 'test-photo-4', 'test-photo-1']
+
+    expect(currentPhotoId()).toBe(expectedOrder[0])
+    // 再レンダーしてもマウント時の順序を維持する。
+    rerender(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={60000} />)
+    expect(currentPhotoId()).toBe(expectedOrder[0])
+
+    for (let i = 1; i < expectedOrder.length; i += 1) {
+      fireEvent.keyDown(root, { key: 'ArrowRight' })
+      expect(currentPhotoId()).toBe(expectedOrder[i])
+    }
+    // 末尾から先頭へラップする。
+    fireEvent.keyDown(root, { key: 'ArrowRight' })
+    expect(currentPhotoId()).toBe(expectedOrder[0])
+    // 逆方向も先頭から末尾へラップする。
+    fireEvent.keyDown(root, { key: 'ArrowLeft' })
+    expect(currentPhotoId()).toBe(expectedOrder[3])
+    // スワイプもシャッフル順で進む。
+    fireEvent.touchStart(root, { touches: [{ clientX: 200, clientY: 100 }] })
+    fireEvent.touchEnd(root, { changedTouches: [{ clientX: 100, clientY: 100 }] })
+    expect(currentPhotoId()).toBe(expectedOrder[0])
+  })
+
+  it('preloads the next photo in shuffled order and autoplays through the shuffled sequence', () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const created: Array<{ src: string; srcset: string; sizes: string }> = []
+    class MockImage {
+      src = ''
+      srcset = ''
+      sizes = ''
+      constructor() {
+        created.push(this)
+      }
+    }
+    vi.stubGlobal('Image', MockImage)
+
+    render(<SfcCampusGallery photos={TEST_PHOTOS} intervalMs={3000} />)
+    expect(currentPhotoId()).toBe('test-photo-2')
+    expect(created[created.length - 1]).toMatchObject({
+      src: TEST_PHOTOS[2].src,
+      srcset: TEST_PHOTOS[2].srcSet,
+      sizes: '100vw',
+    })
+
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(currentPhotoId()).toBe('test-photo-3')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(currentPhotoId()).toBe('test-photo-4')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(currentPhotoId()).toBe('test-photo-1')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(currentPhotoId()).toBe('test-photo-2')
   })
 
   it('shows the empty fallback when there are no photos', () => {

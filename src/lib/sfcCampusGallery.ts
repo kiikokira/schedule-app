@@ -164,3 +164,21 @@ export function prevGalleryIndex(index: number, total: number): number {
   if (!Number.isFinite(safeTotal) || safeTotal <= 0) return 0
   return (normalizeIndex(index, safeTotal) - 1 + safeTotal) % safeTotal
 }
+
+/**
+ * Fisher–Yates 法で写真配列をシャッフルした新しい配列を返す。
+ * 入力配列は変更しない。`random` はテスト用に注入可能。
+ */
+export function shuffleGalleryPhotos<T>(
+  photos: readonly T[],
+  random: () => number = Math.random,
+): T[] {
+  const result = [...photos]
+  for (let i = result.length - 1; i >= 1; i -= 1) {
+    const j = Math.floor(random() * (i + 1))
+    const tmp = result[i]
+    result[i] = result[j]
+    result[j] = tmp
+  }
+  return result
+}

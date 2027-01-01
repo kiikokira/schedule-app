@@ -8,6 +8,7 @@ import {
   SFC_CAMPUS_GALLERY_TRANSITION_MS,
   nextGalleryIndex,
   prevGalleryIndex,
+  shuffleGalleryPhotos,
 } from './sfcCampusGallery'
 
 afterEach(() => {
@@ -188,6 +189,47 @@ describe('SFC campus gallery data', () => {
     expect(nextGalleryIndex(0, 0)).toBe(0)
     expect(nextGalleryIndex(5, 0)).toBe(0)
     expect(nextGalleryIndex(0, -3)).toBe(0)
+  })
+
+  it('shuffleGalleryPhotos returns a permutation of the input without mutating it', () => {
+    const input = SFC_CAMPUS_GALLERY
+    const snapshot = [...input]
+    const result = shuffleGalleryPhotos(input)
+    expect(result).not.toBe(input)
+    expect(result).toHaveLength(input.length)
+    expect(new Set(result)).toEqual(new Set(input))
+    expect(result.map((photo) => photo.id)).toEqual(
+      expect.arrayContaining(input.map((photo) => photo.id)),
+    )
+    expect(input).toEqual(snapshot)
+  })
+
+  it('shuffleGalleryPhotos is deterministic with an injected rng and follows Fisher–Yates', () => {
+    // identity shuffle: floor(0.999999999 * (i + 1)) === i
+    expect(shuffleGalleryPhotos([1, 2, 3, 4], () => 0.999999999)).toEqual([1, 2, 3, 4])
+    // always swap with index 0: [1,2,3,4] -> i=3 swap j=0: [4,2,3,1]
+    // i=2 swap j=0: [3,2,4,1]; i=1 swap j=0: [2,3,4,1]
+    expect(shuffleGalleryPhotos([1, 2, 3, 4], () => 0)).toEqual([2, 3, 4, 1])
+    const seq = [0.5, 0.1, 0.9]
+    let idx = 0
+    const expected: number[] = []
+    const copy = [1, 2, 3, 4]
+    for (let i = copy.length - 1; i >= 1; i -= 1) {
+      const j = Math.floor(seq[idx] * (i + 1))
+      idx += 1
+      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    }
+    expected.push(...copy)
+    expect(shuffleGalleryPhotos([1, 2, 3, 4], () => seq.shift() ?? 0)).toEqual(expected)
+  })
+
+  it('shuffleGalleryPhotos handles empty and single-element arrays', () => {
+    expect(shuffleGalleryPhotos([])).toEqual([])
+    expect(shuffleGalleryPhotos([42])).toEqual([42])
+    const empty: number[] = []
+    const single = [42]
+    expect(shuffleGalleryPhotos(empty)).not.toBe(empty)
+    expect(shuffleGalleryPhotos(single)).not.toBe(single)
   })
 
   it('cycles prevGalleryIndex safely', () => {
