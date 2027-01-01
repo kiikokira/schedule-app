@@ -1,0 +1,622 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useBooks } from '../hooks/useBooks'
+import { useRecords } from '../hooks/useRecords'
+import { useCycleRecords } from '../hooks/useCycleRecords'
+import { listAvailability, type AvailabilitySlot } from '../data/dayplanStore'
+import { CATALOG } from '../data/catalog'
+import {
+  ANNUAL_PLAN_BOOKS,
+  EXCLUDED_PLAN_BOOK_IDS,
+  PAST_EXAM_PHASE,
+  PAST_EXAM_PERIOD_GOALS,
+  PAST_EXAM_WEEKDAYS,
+  PREP_PHASE,
+  annualPlanBook,
+  type AnnualPlanBook,
+} from '../data/annualPlan'
+import {
+  buildMonthCells,
+  buildPlanTimeline,
+  buildPlanWarnings,
+  isFinalReviewDate,
+  planPhaseOf,
+  progressSummaryForPlan,
+  tokyoTodayStr,
+  type AnnualPlanInput,
+  type MonthCell,
+} from '../lib/annualPlan'
+import { formatJaFullDate, parseDate } from '../lib/progress'
+
+const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const
+
+const sectionStyle = {
+  marginTop: 12,
+  border: '1px solid var(--border)',
+  borderRadius: 12,
+  padding: 12,
+  background: 'var(--surface)',
+  maxWidth: '100%',
+  boxSizing: 'border-box' as const,
+}
+
+function phaseLabel(date: string): string {
+  const phase = planPhaseOf(date)
+  if (phase === 'before') return '開始前（フェーズ1開始前）'
+  if (phase === 'prep') {
+    return isFinalReviewDate(date)
+      ? 'フェーズ1：基礎・応用の参考書学習（最終確認・遅れ回収）'
+      : 'フェーズ1：基礎・応用の参考書学習'
+  }
+  if (phase === 'past-exam') {
+    return isFinalReviewDate(date)
+      ? 'フェーズ3：最終確認（2028/2/1〜2028/2/5）'
+      : 'フェーズ2：SFC過去問演習（過去問フェーズ）'
+  }
+  return '計画完了（終了後）'
+}
+
+function shortTitleOfPlan(plan: AnnualPlanBook | undefined, fallback: string): string {
+  return plan ? plan.shortTitle : fallback
+}
+
+function planByTitle(title: string | null): AnnualPlanBook | undefined {
+  if (!title) return undefined
+  return ANNUAL_PLAN_BOOKS.find((b) => b.title === title)
+}
+
+function pastExamShortLabel(date: string): string | null {
+  if (planPhaseOf(date) !== 'past-exam') return null
+  const entry = PAST_EXAM_WEEKDAYS.find((w) => w.day === parseDate(date).getDay())
+  if (!entry) return null
+  if (entry.subject === 'english') return 'SFC英語'
+  if (entry.subject === 'essay') return '小論文'
+  return '休養'
+}
+
+type Props = {
+  onBack: () => void
+  today?: string
+  nowMin?: number
+}
+
+export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
+  const resolvedToday = today ?? tokyoTodayStr()
+  const { books } = useBooks()
+  const { records } = useRecords()
+  const { cycleRecords } = useCycleRecords()
+  const [availability, setAvailability] = useState<AvailabilitySlot[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const loaded = await listAvailability()
+        if (!cancelled) setAvailability(loaded)
+      } catch {
+        if (!cancelled) setAvailability([])
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const input: AnnualPlanInput = useMemo(
+    () => ({
+      today: resolvedToday,
+      ...(nowMin !== undefined ? { nowMin } : {}),
+      books,
+      records,
+      cycleRecords,
+      availability,
+    }),
+    [resolvedToday, nowMin, books, records, cycleRecords, availability],
+  )
+
+  const warnings = useMemo(() => buildPlanWarnings(input), [input])
+  const warningCount = warnings.reduce((sum, w) => sum + w.messages.length, 0)
+  const timeline = useMemo(() => buildPlanTimeline(), [])
+
+  const initialYear = Number(resolvedToday.slice(0, 4))
+  const initialMonth = Number(resolvedToday.slice(5, 7))
+  const [monthState, setMonthState] = useState({
+    year: Number.isFinite(initialYear) && initialYear > 0 ? initialYear : 2027,
+    month: Number.isFinite(initialMonth) && initialMonth >= 1 && initialMonth <= 12 ? initialMonth : 1,
+  })
+  const [selectedDate, setSelectedDate] = useState(resolvedToday)
+
+  const cells: MonthCell[] = useMemo(
+    () => buildMonthCells(monthState.year, monthState.month, input),
+    [monthState, input],
+  )
+
+  const moveMonth = (delta: number) => {
+    setMonthState((prev) => {
+      const total = prev.year * 12 + (prev.month - 1) + delta
+      return { year: Math.floor(total / 12), month: (total % 12) + 1 }
+    })
+  }
+
+  const selectedPhase = planPhaseOf(selectedDate)
+  const selectedFinal = isFinalReviewDate(selectedDate)
+  const selectedMainPlan = ANNUAL_PLAN_BOOKS.find(
+    (p) =>
+      p.role === 'main' &&
+      selectedDate >= p.plannedStartDate &&
+      selectedDate <= p.plannedEndDate,
+  )
+  const selectedParallelPlan = ANNUAL_PLAN_BOOKS.find(
+    (p) =>
+      p.role === 'parallel' &&
+      selectedDate >= p.plannedStartDate &&
+      selectedDate <= p.plannedEndDate,
+  )
+  const selectedIsBuffer = selectedPhase === 'prep' && !selectedMainPlan && !selectedFinal
+  const selectedPastEntry =
+    selectedPhase === 'past-exam'
+      ? PAST_EXAM_WEEKDAYS.find((w) => w.day === parseDate(selectedDate).getDay())
+      : undefined
+  const selectedPastBook =
+    selectedPastEntry?.bookId !== undefined
+      ? annualPlanBook(selectedPastEntry.bookId)
+      : undefined
+
+  const pastExamBooks = ANNUAL_PLAN_BOOKS.filter((p) => p.role === 'past-exam')
+  const excludedTitles = EXCLUDED_PLAN_BOOK_IDS.map(
+    (id) => CATALOG.find((c) => c.id === id)?.title ?? id,
+  )
+
+  return (
+    <div
+      data-testid="annual-plan-screen"
+      style={{ maxWidth: 720, width: '100%', margin: '0 auto', padding: 16, boxSizing: 'border-box' }}
+    >
+      <button
+        data-testid="annual-plan-back"
+        type="button"
+        onClick={onBack}
+        style={{ minHeight: 44, padding: '0 12px' }}
+      >
+        ← ホームへ
+      </button>
+      <h1 style={{ fontSize: 20, margin: '12px 0 0' }}>年間計画</h1>
+
+      <section data-testid="annual-plan-summary" style={sectionStyle}>
+        <div style={{ fontSize: 16, fontWeight: 700 }}>{formatJaFullDate(resolvedToday)}</div>
+        <div style={{ fontSize: 13, marginTop: 4 }}>
+          現在フェーズ：{phaseLabel(resolvedToday)}
+        </div>
+        <div style={{ fontSize: 13, marginTop: 4, color: 'var(--text-dim)' }}>
+          警告 {warningCount}件
+        </div>
+      </section>
+
+      <section data-testid="annual-plan-phase1" style={sectionStyle}>
+        <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>
+          フェーズ1：基礎・応用の参考書学習（2026/12/30〜2027/8/6）
+        </h2>
+        <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 8px' }}>
+          メイン参考書を直列で進め、期間中は並行参考書をあわせて学習します。期間の隙間は予備日、2027/7/25〜2027/8/6は最終確認・遅れ回収です。
+        </p>
+        <div>
+          {timeline.map((row, index) => {
+            const parallels = row.parallelBookIds
+              .map((id) => annualPlanBook(id))
+              .filter((p): p is AnnualPlanBook => p !== undefined)
+            const parallelText =
+              parallels.length > 0
+                ? parallels.map((p) => `${p.shortTitle}（${p.title}）`).join('、')
+                : 'なし'
+            if (row.kind === 'period' && row.mainBookId) {
+              const main = annualPlanBook(row.mainBookId)
+              const progress = progressSummaryForPlan(
+                row.mainBookId,
+                books,
+                records,
+                cycleRecords,
+              )
+              return (
+                <div
+                  key={index}
+                  data-testid={`annual-plan-row-${index}`}
+                  style={{
+                    borderTop: '1px solid var(--border)',
+                    padding: '10px 0',
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+                    {row.start} 〜 {row.end}
+                  </div>
+                  <div style={{ fontWeight: 700, marginTop: 2 }}>
+                    {main ? `${main.shortTitle}（${main.title}）` : row.mainBookId}
+                  </div>
+                  <div style={{ marginTop: 2 }}>並行参考書：{parallelText}</div>
+                  <div style={{ marginTop: 2 }}>予定終了日：{row.end}</div>
+                  <div
+                    data-testid={`annual-plan-progress-${row.mainBookId}`}
+                    style={{ marginTop: 2 }}
+                  >
+                    進捗：{progress.done} / {progress.total ?? '-'}（{progress.pct}%）
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      marginTop: 6,
+                      height: 8,
+                      borderRadius: 4,
+                      background: 'var(--surface-2)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${progress.pct}%`,
+                        height: '100%',
+                        background: 'var(--accent)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )
+            }
+            if (row.kind === 'final-review') {
+              return (
+                <div
+                  key={index}
+                  data-testid={`annual-plan-row-${index}`}
+                  style={{
+                    borderTop: '1px solid var(--border)',
+                    padding: '10px 0',
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+                    {row.start} 〜 {row.end}
+                  </div>
+                  <div style={{ fontWeight: 700, marginTop: 2 }}>最終確認・遅れ回収</div>
+                  <div style={{ marginTop: 2 }}>並行参考書：{parallelText}</div>
+                  <div style={{ marginTop: 2 }}>予定終了日：{row.end}</div>
+                </div>
+              )
+            }
+            return (
+              <div
+                key={index}
+                data-testid={`annual-plan-row-${index}`}
+                style={{
+                  borderTop: '1px solid var(--border)',
+                  padding: '10px 0',
+                  fontSize: 13,
+                }}
+              >
+                <div style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+                  {row.start} 〜 {row.end}
+                </div>
+                <div style={{ fontWeight: 700, marginTop: 2 }}>予備日</div>
+                <div style={{ marginTop: 2 }}>並行参考書：{parallelText}</div>
+                <div style={{ marginTop: 2 }}>予定終了日：{row.end}</div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      <section data-testid="annual-plan-phase2" style={sectionStyle}>
+        <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>
+          フェーズ2：SFC過去問演習（2027/8/7〜2028/2/5）
+        </h2>
+        <p
+          data-testid="annual-plan-past-exam-start"
+          style={{ fontSize: 13, fontWeight: 700, margin: '0 0 8px' }}
+        >
+          過去問開始日：2027年8月7日
+        </p>
+        <div data-testid="annual-plan-weekday-table" style={{ maxWidth: '100%' }}>
+          <table
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              fontSize: 12,
+              tableLayout: 'fixed',
+            }}
+          >
+            <tbody>
+              {[...PAST_EXAM_WEEKDAYS]
+                .sort((a, b) => a.day - b.day)
+                .map((entry) => {
+                  const book =
+                    entry.bookId !== undefined ? annualPlanBook(entry.bookId) : undefined
+                  return (
+                    <tr key={entry.day} style={{ borderTop: '1px solid var(--border)' }}>
+                      <th
+                        style={{
+                          width: 36,
+                          textAlign: 'center',
+                          padding: '8px 4px',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {WEEKDAY_LABELS[entry.day]}
+                      </th>
+                      <td style={{ padding: '8px 4px', overflowWrap: 'anywhere' }}>
+                        <div>{entry.task}</div>
+                        {book && (
+                          <div style={{ color: 'var(--text-dim)', marginTop: 2 }}>
+                            {book.shortTitle}（{book.title}）
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ marginTop: 12 }}>
+          <h3 style={{ fontSize: 14, margin: '0 0 6px' }}>過去問教材</h3>
+          {pastExamBooks.map((book) => (
+            <div
+              key={book.id}
+              style={{ fontSize: 13, padding: '8px 0', borderTop: '1px solid var(--border)' }}
+            >
+              <div style={{ fontWeight: 700 }}>
+                {book.shortTitle}（{book.title}）
+              </div>
+              <div style={{ marginTop: 2 }}>開始日：{book.plannedStartDate}</div>
+              <div style={{ marginTop: 2 }}>最終期限：{PAST_EXAM_PHASE.end}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop: 12 }}>
+          <h3 style={{ fontSize: 14, margin: '0 0 6px' }}>時期別目標</h3>
+          {PAST_EXAM_PERIOD_GOALS.map((period) => (
+            <div
+              key={period.label}
+              style={{ padding: '8px 0', borderTop: '1px solid var(--border)' }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 700 }}>
+                {period.label}（{period.start} 〜 {period.end}）
+              </div>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 20, fontSize: 12 }}>
+                {period.goals.map((goal) => (
+                  <li key={goal} style={{ marginTop: 2 }}>
+                    {goal}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section data-testid="annual-plan-phase3" style={sectionStyle}>
+        <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>
+          フェーズ3：最終確認（2028/2/1〜2028/2/5）
+        </h2>
+        <p style={{ fontSize: 13, margin: 0 }}>
+          2028年2月1日から2月5日は最終確認の期間です。新しい参考書には手を出さず、既習範囲と過去問の間違いを確認し、無理な詰め込みを行わないでください。
+        </p>
+      </section>
+
+      <section data-testid="annual-plan-calendar" style={sectionStyle}>
+        <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>月間カレンダー</h2>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+            marginBottom: 8,
+          }}
+        >
+          <button
+            data-testid="annual-plan-prev-month"
+            type="button"
+            onClick={() => moveMonth(-1)}
+            style={{ minHeight: 44, padding: '0 12px' }}
+            aria-label="前月"
+          >
+            ← 前月
+          </button>
+          <span
+            data-testid="annual-plan-month-label"
+            style={{ fontSize: 16, fontWeight: 700, minWidth: 90, textAlign: 'center' }}
+          >
+            {monthState.year}年{monthState.month}月
+          </span>
+          <button
+            data-testid="annual-plan-next-month"
+            type="button"
+            onClick={() => moveMonth(1)}
+            style={{ minHeight: 44, padding: '0 12px' }}
+            aria-label="翌月"
+          >
+            翌月 →
+          </button>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+            gap: 4,
+            marginBottom: 4,
+          }}
+        >
+          {WEEKDAY_LABELS.map((label) => (
+            <span key={label} style={{ fontSize: 12, textAlign: 'center', fontWeight: 700 }}>
+              {label}
+            </span>
+          ))}
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+            gap: 4,
+          }}
+        >
+          {cells.map((cell, index) => {
+            if (!cell.date || cell.day === null) {
+              return (
+                <div
+                  key={`pad-${index}`}
+                  data-testid={`annual-plan-cell-pad-${index}`}
+                  aria-hidden="true"
+                  style={{ minHeight: 44 }}
+                />
+              )
+            }
+            const isSelected = cell.date === selectedDate
+            const mainShort = shortTitleOfPlan(planByTitle(cell.mainTitle), cell.mainTitle ?? '')
+            const parallelShort = shortTitleOfPlan(
+              planByTitle(cell.parallelTitle),
+              cell.parallelTitle ?? '',
+            )
+            const pastLabel = pastExamShortLabel(cell.date)
+            return (
+              <button
+                key={cell.date}
+                data-testid={`annual-plan-cell-${cell.date}`}
+                type="button"
+                onClick={() => setSelectedDate(cell.date as string)}
+                aria-label={cell.date}
+                aria-pressed={isSelected}
+                style={{
+                  minHeight: 56,
+                  padding: '4px 2px',
+                  fontSize: 12,
+                  lineHeight: 1.3,
+                  textAlign: 'center',
+                  overflow: 'hidden',
+                  overflowWrap: 'anywhere',
+                  borderRadius: 8,
+                  border: cell.isToday
+                    ? '2px solid var(--accent)'
+                    : isSelected
+                      ? '2px solid var(--accent-strong)'
+                      : '1px solid var(--border)',
+                  background: isSelected ? 'var(--surface-2)' : 'var(--surface)',
+                  color: cell.hasWarning ? 'var(--danger)' : 'var(--text)',
+                  fontWeight: cell.isToday ? 700 : 400,
+                }}
+              >
+                <span style={{ display: 'block' }}>{cell.day}</span>
+                {cell.isToday && <span style={{ display: 'block' }}>今日</span>}
+                {cell.isFinalReview ? (
+                  <span style={{ display: 'block' }}>最終確認</span>
+                ) : cell.isBuffer ? (
+                  <span style={{ display: 'block' }}>予備日</span>
+                ) : pastLabel ? (
+                  <span style={{ display: 'block' }}>{pastLabel}</span>
+                ) : null}
+                {cell.mainTitle && !cell.isFinalReview && (
+                  <span style={{ display: 'block' }}>{mainShort}</span>
+                )}
+                {cell.parallelTitle && (
+                  <span style={{ display: 'block', color: 'var(--text-dim)' }}>
+                    {parallelShort}
+                  </span>
+                )}
+                {cell.hasWarning && <span style={{ display: 'block' }}>警告</span>}
+              </button>
+            )
+          })}
+        </div>
+
+        <div
+          data-testid="annual-plan-day-detail"
+          style={{
+            marginTop: 12,
+            borderTop: '1px solid var(--border)',
+            paddingTop: 10,
+            fontSize: 13,
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>
+            {formatJaFullDate(selectedDate)}（{selectedDate}）
+          </div>
+          <div style={{ marginTop: 4 }}>フェーズ：{phaseLabel(selectedDate)}</div>
+          {selectedPhase === 'past-exam' ? (
+            <>
+              {selectedFinal && <div style={{ marginTop: 4 }}>最終確認・遅れ回収</div>}
+              {selectedPastEntry && (
+                <div style={{ marginTop: 4 }}>{selectedPastEntry.task}</div>
+              )}
+              {selectedPastBook && (
+                <div style={{ marginTop: 4 }}>
+                  過去問教材：{selectedPastBook.shortTitle}（{selectedPastBook.title}）
+                </div>
+              )}
+              {!selectedPastEntry && <div style={{ marginTop: 4 }}>過去問フェーズ</div>}
+            </>
+          ) : selectedMainPlan ? (
+            <div style={{ marginTop: 4 }}>
+              メイン参考書：{selectedMainPlan.shortTitle}（{selectedMainPlan.title}）
+            </div>
+          ) : selectedFinal ? (
+            <div style={{ marginTop: 4 }}>最終確認・遅れ回収</div>
+          ) : selectedIsBuffer ? (
+            <div style={{ marginTop: 4 }}>予備日（休養・復習・遅れ回収）</div>
+          ) : selectedPhase === 'before' ? (
+            <div style={{ marginTop: 4 }}>開始前（{PREP_PHASE.start}から開始）</div>
+          ) : (
+            <div style={{ marginTop: 4 }}>計画完了</div>
+          )}
+          {selectedParallelPlan && (
+            <div style={{ marginTop: 4 }}>
+              並行参考書：{selectedParallelPlan.shortTitle}（{selectedParallelPlan.title}）
+            </div>
+          )}
+          {selectedIsBuffer && selectedParallelPlan && (
+            <div style={{ marginTop: 4 }}>予備日</div>
+          )}
+        </div>
+      </section>
+
+      <section data-testid="annual-plan-warnings" style={sectionStyle}>
+        <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>警告一覧</h2>
+        {warnings.length === 0 ? (
+          <p style={{ fontSize: 13, margin: 0 }}>現在、期限・時間の警告はありません</p>
+        ) : (
+          warnings.map((warning) => {
+            const plan = annualPlanBook(warning.planId)
+            return (
+              <div
+                key={warning.planId}
+                style={{ padding: '8px 0', borderTop: '1px solid var(--border)', fontSize: 13 }}
+              >
+                <div style={{ fontWeight: 700 }}>
+                  {plan ? `${plan.shortTitle}（${warning.title}）` : warning.title}
+                </div>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+                  {warning.messages.map((message) => (
+                    <li key={message} style={{ marginTop: 2 }}>
+                      {message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })
+        )}
+      </section>
+
+      <section data-testid="annual-plan-excluded" style={sectionStyle}>
+        <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>計画外参考書</h2>
+        <p style={{ fontSize: 13, margin: '0 0 8px' }}>2026年で終了・計画外（データは保持）</p>
+        <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13 }}>
+          {excludedTitles.map((title) => (
+            <li key={title} style={{ marginTop: 4 }}>
+              {title}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
