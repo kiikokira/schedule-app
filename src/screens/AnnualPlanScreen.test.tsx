@@ -29,25 +29,57 @@ beforeEach(async () => {
 const renderScreen = (onBack = vi.fn(), today = '2027-01-04') =>
   render(<AnnualPlanScreen onBack={onBack} today={today} />)
 
+const expectCoverOrPlaceholder = (container: HTMLElement) => {
+  const img = container.querySelector('img')
+  if (img) {
+    expect(img.getAttribute('src')).toMatch(/^(https:\/\/|data:image\/|blob:)/)
+    return
+  }
+  expect(within(container).getByTestId('cover-placeholder')).toBeInTheDocument()
+}
+
 describe('AnnualPlanScreen', () => {
-  it('タイムラインに15冊の計画と予備日・最終確認が出る', async () => {
+  it('フェーズ1に月間カレンダーが表示され、参考書・予備日・最終確認が出る', async () => {
     renderScreen()
     const phase1 = await screen.findByTestId('annual-plan-phase1')
     expect(phase1).toHaveTextContent('フェーズ1：基礎・応用の参考書学習（2026/12/30〜2027/8/6）')
-    expect(phase1).toHaveTextContent('The Rules 1')
-    expect(phase1).toHaveTextContent('速読英熟語')
-    expect(phase1).toHaveTextContent('予備日')
-    expect(phase1).toHaveTextContent('最終確認')
-    // メイン10冊の期間行 + 予備日9行 + 最終確認1行
-    const rows = screen.getAllByTestId(/^annual-plan-row-\d+$/)
-    expect(rows.length).toBe(20)
-    // 並行3冊もタイムライン内に出る
-    expect(phase1).toHaveTextContent('速読英熟語')
-    expect(phase1).toHaveTextContent('英検準1級EX')
-    expect(phase1).toHaveTextContent('リンガメタリカ')
-    // メイン行に進捗 done/total が出る
-    expect(screen.getByTestId('annual-plan-progress-the-rules-1')).toHaveTextContent('0 / 12')
-    expect(screen.getByTestId('annual-plan-progress-eibunpo-polaris-2')).toHaveTextContent('0 / 320')
+
+    // フェーズ1内にカレンダーがあり、旧タイムライン行・旧下部カレンダーは存在しない
+    const calendar = within(phase1).getByTestId('annual-plan-calendar')
+    expect(screen.getAllByTestId('annual-plan-calendar')).toHaveLength(1)
+    expect(screen.queryAllByTestId(/^annual-plan-row-\d+$/)).toHaveLength(0)
+    expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年1月')
+
+    // 2027-01-04: メイン The Rules 1 + 並行 速読英熟語
+    const jan4 = screen.getByTestId('annual-plan-cell-2027-01-04')
+    expect(jan4).toHaveTextContent('The Rules 1')
+    expect(jan4).toHaveTextContent('速読英熟語')
+    expect(jan4.tagName).toBe('BUTTON')
+    expect(jan4).toHaveAttribute('aria-pressed', 'true')
+    expect(jan4.getAttribute('aria-label')).toContain('2027-01-04')
+    expect(jan4.getAttribute('aria-label')).toContain('The Rules 1')
+    const mainCellCover = screen.getByTestId('annual-plan-cell-cover-2027-01-04-main')
+    const parallelCellCover = screen.getByTestId('annual-plan-cell-cover-2027-01-04-parallel')
+    expectCoverOrPlaceholder(mainCellCover)
+    expectCoverOrPlaceholder(parallelCellCover)
+
+    // 予備日セル
+    const bufferCell = screen.getByTestId('annual-plan-cell-2027-01-03')
+    expect(bufferCell).toHaveTextContent('予備')
+
+    // 2027年7月へ移動すると最終確認セルがある
+    for (let i = 0; i < 6; i++) {
+      fireEvent.click(screen.getByTestId('annual-plan-next-month'))
+    }
+    expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年7月')
+    const jul25 = screen.getByTestId('annual-plan-cell-2027-07-25')
+    expect(jul25).toHaveTextContent('最終確認')
+
+    // 2027年8月6日も最終確認
+    fireEvent.click(screen.getByTestId('annual-plan-next-month'))
+    expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年8月')
+    expect(screen.getByTestId('annual-plan-cell-2027-08-06')).toHaveTextContent('最終確認')
+    expect(calendar).toBeInTheDocument()
 
     const phase2 = screen.getByTestId('annual-plan-phase2')
     expect(phase2).toHaveTextContent('フェーズ2：SFC過去問演習（2027/8/7〜2028/2/5）')
@@ -103,17 +135,27 @@ describe('AnnualPlanScreen', () => {
     renderScreen()
     await screen.findByTestId('annual-plan-calendar')
     expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年1月')
+    expect(screen.getByTestId('annual-plan-prev-month')).toHaveAttribute('aria-label', '前月')
+    expect(screen.getByTestId('annual-plan-next-month')).toHaveAttribute('aria-label', '翌月')
 
     fireEvent.click(screen.getByTestId('annual-plan-cell-2027-01-04'))
     const detail = screen.getByTestId('annual-plan-day-detail')
     expect(detail).toHaveTextContent(formatJaFullDate('2027-01-04'))
-    expect(detail).toHaveTextContent('The Rules 1')
-    expect(detail).toHaveTextContent('速読英熟語')
+    expect(detail).toHaveTextContent('フェーズ1：基礎・応用の参考書学習')
+    expect(detail).toHaveTextContent('メイン参考書：The Rules 1')
+    expect(detail).toHaveTextContent('並行参考書：速読英熟語')
+    expect(detail).toHaveTextContent('0 / 12')
+    expect(detail).toHaveTextContent('0 / 74')
+    expect(detail).toHaveTextContent('予定終了日：2027-01-23')
+    expect(detail).toHaveTextContent('予定終了日：2027-03-30')
 
     fireEvent.click(screen.getByTestId('annual-plan-prev-month'))
     expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2026年12月')
     fireEvent.click(screen.getByTestId('annual-plan-cell-2026-12-31'))
-    expect(screen.getByTestId('annual-plan-day-detail')).toHaveTextContent('ポラリス2')
+    const decDetail = screen.getByTestId('annual-plan-day-detail')
+    expect(decDetail).toHaveTextContent('ポラリス2')
+    expect(screen.getByTestId('annual-plan-progress-eibunpo-polaris-2')).toHaveTextContent('0 / 320')
+    expect(decDetail).toHaveTextContent('予定終了日：2027-01-02')
 
     fireEvent.click(screen.getByTestId('annual-plan-next-month'))
     expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年1月')
@@ -137,6 +179,31 @@ describe('AnnualPlanScreen', () => {
     expect(bufferCell).toHaveTextContent('予備')
     fireEvent.click(bufferCell)
     expect(screen.getByTestId('annual-plan-day-detail')).toHaveTextContent('予備日')
+    expect(screen.getByTestId('annual-plan-cell-2027-01-03')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('選択日詳細にメイン・並行参考書の表紙とタイトルが表示される', async () => {
+    renderScreen()
+    await screen.findByTestId('annual-plan-calendar')
+    fireEvent.click(screen.getByTestId('annual-plan-cell-2027-01-04'))
+    const detail = screen.getByTestId('annual-plan-day-detail')
+    const mainPlan = ANNUAL_PLAN_BOOKS.find((b) => b.id === 'the-rules-1')!
+    const parallelPlan = ANNUAL_PLAN_BOOKS.find((b) => b.id === 'sokudoku-eijukugo')!
+    expect(detail).toHaveTextContent(`メイン参考書：${mainPlan.shortTitle}（${mainPlan.title}）`)
+    expect(detail).toHaveTextContent(
+      `並行参考書：${parallelPlan.shortTitle}（${parallelPlan.title}）`,
+    )
+    const mainCover = within(detail).getByAltText(`${mainPlan.shortTitle}の表紙`)
+    const parallelCover = within(detail).getByAltText(`${parallelPlan.shortTitle}の表紙`)
+    expect(mainCover).toHaveAttribute('width', '56')
+    expect(mainCover).toHaveAttribute('height', '80')
+    expect(parallelCover).toHaveAttribute('width', '44')
+    expect(parallelCover).toHaveAttribute('height', '62')
+    expectCoverOrPlaceholder(mainCover.parentElement as HTMLElement)
+    expectCoverOrPlaceholder(parallelCover.parentElement as HTMLElement)
   })
 
   it('警告一覧に期限の遅れが表示される', async () => {
@@ -180,10 +247,14 @@ describe('AnnualPlanScreen', () => {
     await waitFor(() =>
       expect(warnings).toHaveTextContent('現在、期限・時間の警告はありません'),
     )
-    expect(screen.getByTestId('annual-plan-progress-eibunpo-polaris-2')).toHaveTextContent(
-      '320 / 320',
-    )
     expect(screen.getByTestId('annual-plan-summary')).toHaveTextContent(/警告\s*0件/)
+    fireEvent.click(screen.getByTestId('annual-plan-prev-month'))
+    fireEvent.click(screen.getByTestId('annual-plan-cell-2026-12-31'))
+    await waitFor(() =>
+      expect(screen.getByTestId('annual-plan-progress-eibunpo-polaris-2')).toHaveTextContent(
+        '320 / 320',
+      ),
+    )
   })
 
   it('戻るボタンでonBackが呼ばれる', async () => {
@@ -200,11 +271,28 @@ describe('AnnualPlanScreen', () => {
     await screen.findByTestId('annual-plan-calendar')
     expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年8月')
     expect(screen.getByTestId('annual-plan-summary')).toHaveTextContent(/フェーズ2|過去問フェーズ/)
-    fireEvent.click(screen.getByTestId('annual-plan-cell-2027-08-07'))
+    // 土曜日のセル: 小論文ラベルと該当教材の表紙
+    const aug7 = screen.getByTestId('annual-plan-cell-2027-08-07')
+    expect(aug7).toHaveTextContent('小論文')
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-cell-cover-2027-08-07-past'))
+    fireEvent.click(aug7)
     const detail = screen.getByTestId('annual-plan-day-detail')
     expect(detail).toHaveTextContent(formatJaFullDate('2027-08-07'))
     expect(detail).toHaveTextContent(/フェーズ2|過去問フェーズ/)
     // 2027-08-07 は土曜：小論文・答案作成と見直し
     expect(detail).toHaveTextContent('小論文・答案作成と見直し')
+    const pastPlan = ANNUAL_PLAN_BOOKS.find((b) => b.id === 'sfc-shoronbun')!
+    expect(detail).toHaveTextContent(`過去問教材：${pastPlan.shortTitle}（${pastPlan.title}）`)
+    expect(within(detail).getByAltText(`${pastPlan.shortTitle}の表紙`)).toBeInTheDocument()
+  })
+
+  it('過去問フェーズの日曜セルは休養ラベルになる', async () => {
+    renderScreen(vi.fn(), '2027-08-08')
+    await screen.findByTestId('annual-plan-calendar')
+    const aug8 = screen.getByTestId('annual-plan-cell-2027-08-08')
+    expect(aug8).toHaveTextContent('休養')
+    expect(screen.queryByTestId('annual-plan-cell-cover-2027-08-08-past')).toBeNull()
+    fireEvent.click(aug8)
+    expect(screen.getByTestId('annual-plan-day-detail')).toHaveTextContent('原則休養・予備日')
   })
 })
