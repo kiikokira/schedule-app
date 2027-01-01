@@ -392,7 +392,12 @@ function evaluatePlan(plan: AnnualPlanBook, ctx: EngineContext): StudyGoalCard {
       warnings.push('登録期限を過ぎています')
     }
   }
-  if (originalDeadline !== null && originalDeadline < plan.plannedEndDate) {
+  if (
+    remaining !== null &&
+    remaining > 0 &&
+    originalDeadline !== null &&
+    originalDeadline < plan.plannedEndDate
+  ) {
     warnings.push(
       `登録期限（${originalDeadline}）より計画終了日が${daysBetween(originalDeadline, plan.plannedEndDate)}日遅い`,
     )
@@ -400,7 +405,13 @@ function evaluatePlan(plan: AnnualPlanBook, ctx: EngineContext): StudyGoalCard {
   if (inPeriod && remaining !== null && remaining > 0 && D === 0) {
     warnings.push('残りの学習可能日がありません')
   }
-  if (tracking === 'pages' && inPeriod && remaining !== null && remaining > 0) {
+  if (
+    tracking === 'pages' &&
+    inPeriod &&
+    remaining !== null &&
+    remaining > 0 &&
+    availability.length > 0
+  ) {
     const mpp = minutesPerPageFor(plan.subject, book?.minutesPerPage)
     if (todayRemaining > 0) {
       const requiredToday = todayRemaining * mpp

@@ -112,7 +112,7 @@ export default function TodayStudyGoals({
       if (!Number.isInteger(pages) || pages <= 0) return
       const bookId = await ensurePlanBook(card.planId)
       if (!bookId) return
-      await addProgress(bookId, resolvedToday, pages)
+      await addProgress(bookId, resolvedToday, card.doneToday + pages)
       await refreshAvailability()
     },
     [addProgress, ensurePlanBook, refreshAvailability, resolvedToday],

@@ -623,6 +623,43 @@ describe('annualPlan engine (Task 2)', () => {
     ])
   })
 
+  it('availabilityが空のときは時間不足警告を出さない', () => {
+    const polaris = planBook('eibunpo-polaris-2', { deadline: '2027-01-02' })
+    const input = makeInput('2026-12-31', { books: [polaris], availability: [] })
+    const res = computeTodayGoals(input)
+    const card = res.cards.find((c) => c.role === 'main')!
+    expect(card.planId).toBe('eibunpo-polaris-2')
+    expect(card.remaining).toBeGreaterThan(0)
+    expect(card.todayRemaining).toBeGreaterThan(0)
+    expect(card.warnings.some((w) => w.includes('時間'))).toBe(false)
+    expect(card.warnings.some((w) => w.includes('不足'))).toBe(false)
+    const warnings = buildPlanWarnings(input)
+    expect(warnings.flatMap((w) => w.messages).some((m) => m.includes('時間'))).toBe(false)
+    expect(warnings.find((w) => w.planId === 'eibunpo-polaris-2')).toBeUndefined()
+  })
+
+  it('完了済みのページ型本は元の期限が計画終了日より早くても期限遅れ警告を出さない', () => {
+    const total =
+      ANNUAL_PLAN_BOOKS.find((p) => p.id === 'eibunpo-polaris-2')!.totalPages
+    const polaris = planBook('eibunpo-polaris-2', {
+      deadline: '2026-12-20',
+      initialDonePages: total,
+    })
+    const input = makeInput('2026-12-31', { books: [polaris] })
+    const res = computeTodayGoals(input)
+    const card = res.cards.find((c) => c.role === 'main')!
+    expect(card.planId).toBe('eibunpo-polaris-2')
+    expect(card.remaining).toBe(0)
+    expect(card.status).toBe('done')
+    expect(card.originalDeadline).toBe('2026-12-20')
+    expect(card.plannedEndDate).toBe('2027-01-02')
+    expect(card.warnings.some((w) => w.includes('登録期限（2026-12-20）'))).toBe(false)
+    expect(card.warnings).toEqual([])
+    expect(
+      buildPlanWarnings(input).find((w) => w.planId === 'eibunpo-polaris-2'),
+    ).toBeUndefined()
+  })
+
   it('tokyoTodayStr は Asia/Tokyo の日付を返す', () => {
     expect(tokyoTodayStr(new Date('2026-12-31T15:30:00Z'))).toBe('2027-01-01')
     expect(tokyoTodayStr(new Date('2026-12-31T14:59:00Z'))).toBe('2026-12-31')

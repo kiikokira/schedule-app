@@ -392,4 +392,80 @@ describe('TodayStudyGoals', () => {
     expect(createBook).not.toHaveBeenCalled()
     expect(addProgress).not.toHaveBeenCalled()
   })
+
+  it('ページのクイック記録を同日に2回行うと上書きせず累計になる', async () => {
+    const addProgress = vi.fn(async () => {})
+    render(<Harness today="2026-12-31" addProgressSpy={addProgress} />)
+    const main = await screen.findByTestId('goal-card-main')
+    // 1回目: 20ページを増分として記録（doneToday=0 + 20）
+    fireEvent.change(within(main).getByTestId('goal-card-pages-input'), {
+      target: { value: '20' },
+    })
+    fireEvent.click(within(main).getByTestId('goal-card-pages-record'))
+    await waitFor(() => expect(addProgress).toHaveBeenCalledTimes(1))
+    expect((addProgress.mock.calls as unknown as unknown[][])[0].slice(0, 3)).toEqual([
+      expect.any(String),
+      '2026-12-31',
+      20,
+    ])
+    await waitFor(() =>
+      expect(within(main).getByTestId('goal-card-main-today-done')).toHaveTextContent('20'),
+    )
+    await waitFor(() =>
+      expect(within(main).getByTestId('goal-card-pages-record')).not.toBeDisabled(),
+    )
+    // 2回目: 15ページ追加 → 今日の累計は35（15で上書きしない）
+    fireEvent.change(within(main).getByTestId('goal-card-pages-input'), {
+      target: { value: '15' },
+    })
+    fireEvent.click(within(main).getByTestId('goal-card-pages-record'))
+    await waitFor(() => expect(addProgress).toHaveBeenCalledTimes(2))
+    expect((addProgress.mock.calls as unknown as unknown[][])[1].slice(0, 3)).toEqual([
+      expect.any(String),
+      '2026-12-31',
+      35,
+    ])
+    await waitFor(() =>
+      expect(within(main).getByTestId('goal-card-main-today-done')).toHaveTextContent('35'),
+    )
+  })
+
+  it('既存の今日の記録がある状態でクイック記録すると上書きせず加算される', async () => {
+    const polaris = catalogOf('eibunpo-polaris-2')
+    const book = makeBook({
+      id: 'b-polaris',
+      catalogId: 'eibunpo-polaris-2',
+      title: polaris.title,
+      totalPages: polaris.totalPages,
+      deadline: '2027-01-02',
+    })
+    const records: ProgressRecordData[] = [
+      { id: 'r1', bookId: 'b-polaris', date: '2026-12-31', pages: 50 },
+    ]
+    const addProgress = vi.fn(async () => {})
+    render(
+      <Harness
+        today="2026-12-31"
+        initialBooks={[book]}
+        initialRecords={records}
+        addProgressSpy={addProgress}
+      />,
+    )
+    const main = await screen.findByTestId('goal-card-main')
+    expect(within(main).getByTestId('goal-card-main-today-done')).toHaveTextContent('50')
+    // 10ページ追加 → 今日の累計は60（10で上書きしない）
+    fireEvent.change(within(main).getByTestId('goal-card-pages-input'), {
+      target: { value: '10' },
+    })
+    fireEvent.click(within(main).getByTestId('goal-card-pages-record'))
+    await waitFor(() => expect(addProgress).toHaveBeenCalledTimes(1))
+    expect((addProgress.mock.calls as unknown as unknown[][])[0].slice(0, 3)).toEqual([
+      'b-polaris',
+      '2026-12-31',
+      60,
+    ])
+    await waitFor(() =>
+      expect(within(main).getByTestId('goal-card-main-today-done')).toHaveTextContent('60'),
+    )
+  })
 })
