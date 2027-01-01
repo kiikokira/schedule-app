@@ -5,10 +5,10 @@ The 羽田 LIVE BOARD (`src/flightBoard/`) supports two mutually exclusive modes
 - **DEMO** (default): `VITE_FLIGHT_PROXY_URL` is empty. Deterministic sample HND data
   (`source: 'demo'`), zero network requests. Never labeled LIVE.
 - **LIVE**: `VITE_FLIGHT_PROXY_URL` is set to a **public** proxy URL. The proxy holds
-  the Aviationstack API key server-side, enforces the rolling 32-day / max 80 requests
-  hard limit, and returns Aviationstack flight data plus the current server-side quota.
-  Successful `/flights` responses are briefly cached in the Durable Object (60 s per
-  direction) without consuming quota.
+  the Aviationstack API key server-side, enforces a hard limit of 80 requests per JST
+  calendar month (resets on day 1 at 00:00 Asia/Tokyo), and returns Aviationstack
+  flight data plus the current server-side quota. Successful `/flights` responses are
+  briefly cached in the Durable Object (60 s per direction) without consuming quota.
 
 The browser never talks to Aviationstack directly (CORS + API key exposure), and the
 API key never appears in the frontend bundle.
@@ -21,8 +21,8 @@ Durable Object). See "Deployment" below.
 - Aviationstack requires `access_key` on every request; it must stay server-side.
 - Aviationstack does not allow direct browser CORS calls.
 - The proxy restricts upstream queries to HND only and rejects arbitrary input.
-- The proxy is the **authority** for the rolling 32-day quota (the browser counter is
-  only a per-device convenience guard).
+- The proxy is the **authority** for the monthly (JST calendar month) quota (the
+  browser counter is only a per-device convenience guard).
 
 `AVIATIONSTACK_API_KEY` is the **only** secret. It is configured on the Worker
 (`wrangler secret put AVIATIONSTACK_API_KEY`), never in `VITE_*`, never in `wrangler.toml`
@@ -56,16 +56,19 @@ HTTP status contract:
 | `400` | Invalid/missing `direction`, or `iata` other than `HND` | `{ "error": "invalid direction" }` / `{ "error": "only HND is supported" }` |
 | `404` | Path does not end in `/flights` or `/quota` | `{ "error": "not found" }` |
 | `405` | Method other than `GET`/`OPTIONS` | `{ "error": "method not allowed" }` |
-| `429` | Rolling 32-day / 80-request hard limit reached, or corrupt stored state (fail closed); upstream is **not** called | `{ "error": "monthly_quota_exceeded", "quota": { ... } }` |
-| `500` | `AVIATIONSTACK_API_KEY` or quota binding missing (checked **before** consuming) | `{ "error": "server is not configured" }` |
-| `502` | Upstream non-2xx / network error / timeout (8 s) / invalid JSON / unexpected shape | `{ "error": "...", "quota": { ... } }` |
+| `429` | Monthly (JST calendar month) 80-request hard limit reached, or corrupt stored state (fail closed); upstream is **not** called | `{ "error": "monthly_quota_exceeded", "quota": { ... } }` |
+| `500` | `AVIATIONSTACK_API_KEY` missing (checked **before** consuming); quota binding missing | `{ "error": "MISSING_API_KEY", "message": "APIキーが設定されていません。" }` / `{ "error": "server is not configured" }` |
+| `502` | Upstream classified failure (non-2xx, 200 with `error`, network error, timeout (8 s), invalid JSON, unexpected shape) | `{ "error": "<CLASS>", "message": "<safe Japanese>", "quota": { ... }, "upstreamStatus"?: number, "upstreamCode"?: string }` |
 | `503` | Durable Object quota service unavailable (fail closed; upstream not called) | `{ "error": "quota service unavailable" }` |
 
 Validation errors, `404`/`405`, `OPTIONS`, missing-key `500`, `/quota`, and short-cache
 hits **do not consume** quota.
 
-Note: the 429 `error` string remains `monthly_quota_exceeded` for client compatibility,
-but the limit is a rolling 32-day window (not a calendar month).
+Note: the 429 `error` string remains `monthly_quota_exceeded` for client compatibility.
+The quota is a calendar-month limit in Asia/Tokyo (JST): requests reset on day 1 at
+00:00 JST. It is neither daily nor a rolling window. Aviationstack's own FAQ/pricing does
+not document the reset day of its account quota, so this app reset may differ from the
+Aviationstack account reset (see "Aviationstack free plan facts").
 
 ## Response contract (proxy → browser)
 
@@ -78,8 +81,8 @@ but the limit is a rolling 32-day window (not a calendar month).
     "limit": 80,
     "used": 1,
     "remaining": 79,
-    "resetAt": "2027-02-16T12:00:00.000Z",
-    "period": null,
+    "resetAt": "2027-01-31T15:00:00.000Z",
+    "period": "2027-01",
     "corrupted": false
   }
 }
@@ -91,6 +94,8 @@ but the limit is a rolling 32-day window (not a calendar month).
   consumed before the upstream call, so `used` already counts it).
 - Upstream failure still returns `quota`; the consumed request is not refunded
   (conservative, and there are no automatic retries). Failures are not cached.
+- An empty upstream `data` array is a normal successful `200` response
+  (`{ "data": [], "quota": { ... } }`), not an error.
 - **Short cache hit** (`200`, served from the DO in-memory cache within 60 s of a
   successful request for the same direction) returns
   `{ "data": ..., "quota": { ... }, "cached": true }`. A cache hit consumes **0**
@@ -109,8 +114,8 @@ contacting upstream:
   "limit": 80,
   "used": 0,
   "remaining": 80,
-  "resetAt": null,
-  "period": null,
+  "resetAt": "2027-01-31T15:00:00.000Z",
+  "period": "2027-01",
   "corrupted": false
 }
 ```
@@ -119,13 +124,15 @@ contacting upstream:
 
 - `limit`: always `80` (`HARD_REQUEST_LIMIT`; `HARD_MONTHLY_LIMIT` is kept as a
   compatibility alias).
-- `used`: number of requests in the rolling 32-day window (`0`–`80`).
+- `used`: number of requests consumed in the current JST calendar month (`0`–`80`).
 - `remaining`: `max(0, limit - used)` (always `0` when corrupt).
-- `resetAt`: ISO timestamp when the **oldest** in-window request expires
-  (`oldest timestamp + 32 days`). `null` when `used === 0` or when state is corrupt.
-- `period`: always `null` in v2 (UTC calendar months are no longer used).
+- `resetAt`: ISO timestamp of the next JST month start (day 1 at 00:00 Asia/Tokyo;
+  e.g. `2027-01-31T15:00:00.000Z` for February 2027). Reported for normal state
+  regardless of `used`; `null` only when state is corrupt.
+- `period`: current JST calendar month key (`YYYY-MM`, e.g. `2027-01`). Reflects the
+  server's current JST month, including for corrupt state.
 - `corrupted`: `true` when stored state is corrupt (fail closed: `used: 80`,
-  `remaining: 0`, `resetAt: null`, `period: null`); `false` for normal state.
+  `remaining: 0`, `resetAt: null`, `period: <current JST month>`); `false` for normal state.
 
 The browser client accepts quota either as a direct object (`/quota`) or nested under
 `quota` (`/flights`).
@@ -166,7 +173,7 @@ Files:
 
 - `wrangler.toml` — Worker + Durable Object binding `QUOTA` → class `QuotaCounter`,
   migration `v1` with `new_sqlite_classes`, `ALLOWED_ORIGIN` var.
-- `src/quotaCore.js` — pure rolling-window quota logic shared by the Worker/DO and tests.
+- `src/quotaCore.js` — pure monthly JST quota logic shared by the Worker/DO and tests.
 - `src/index.js` — default export Worker `{ fetch(request, env) }` and exported
   `QuotaCounter` Durable Object class.
 - `src/quotaCore.test.ts` / `src/worker.test.ts` — vitest tests (in-memory DO storage
@@ -174,20 +181,29 @@ Files:
 
 ### Where the 80 hard limit lives
 
-- `ROLLING_WINDOW_MS = 32 * 24 * 60 * 60 * 1000` (32 days) and
-  `HARD_REQUEST_LIMIT = 80` are defined in `workers/flight-board-proxy/src/quotaCore.js`
-  (`HARD_MONTHLY_LIMIT = 80` is kept as a compatibility alias).
+- `HARD_REQUEST_LIMIT = 80`, `HARD_MONTHLY_LIMIT = 80` (compatibility alias),
+  `JST_OFFSET_MS = 9 * 60 * 60 * 1000`, and the JST period helpers
+  `jstPeriodKey(now)` (`YYYY-MM` in Asia/Tokyo) and `nextJstResetAt(now)` (ISO
+  timestamp of the next JST month start) are defined in
+  `workers/flight-board-proxy/src/quotaCore.js`. Rolling-window semantics and
+  `ROLLING_WINDOW_MS` have been removed.
+- The period is computed by shifting UTC milliseconds by +9 hours and reading UTC
+  getters, and the next reset is
+  `Date.UTC(nextYear, nextMonthIndex, 1) - JST_OFFSET_MS`. For example, during
+  January 2027 `resetAt` is `2027-01-31T15:00:00.000Z` (2027-02-01 00:00 JST).
 - It is enforced in the `QuotaCounter` Durable Object, a **single global instance**
   (`env.QUOTA.idFromName('global')`).
 - `/flights` calls the DO `/consume?direction=...` path **before** calling
   Aviationstack. The DO checks its 60 s short cache first; on a miss it runs
-  read-modify-write of `{ version: 2, requests: number[] }` inside
+  read-modify-write of `{ version: 3, month: 'YYYY-MM', used: number }` inside
   `state.storage.transaction`, so concurrent requests from multiple devices are
-  serialized and can never exceed 80 requests in any rolling 32-day window.
-- The rolling window guarantees that any contiguous 31-day span contains at most 80
-  requests (a 1-day safety margin over the 100/month free tier).
-- When 80 requests are already in the window (or state is corrupt), the DO returns
-  `allowed: false`; the Worker returns `429` with `quota` and does **not** call upstream.
+  serialized and can never exceed 80 requests in the current JST calendar month.
+- The quota resets on day 1 of every month at 00:00 JST (not daily, not a rolling
+  window). The 80/month cap leaves a 20-request safety margin under the Aviationstack
+  free tier's 100 requests/month.
+- When 80 requests have already been used this JST month (or state is corrupt), the
+  DO returns `allowed: false`; the Worker returns `429` with `quota` and does **not**
+  call upstream.
 - The client-side `localStorage` counter is a per-browser guard only; the server quota
   is authoritative whenever available.
 
@@ -199,14 +215,60 @@ Files:
 - `/quota` consumes **0** and makes no upstream call.
 - Validation errors consume **0**.
 - Missing `AVIATIONSTACK_API_KEY` is checked before consuming (and before cache lookup):
-  returns `500` without burning quota or calling upstream.
+  returns `500` `{ "error": "MISSING_API_KEY", "message": "APIキーが設定されていません。" }`
+  without burning quota or calling upstream (`quota` is omitted; stored quota state is
+  not touched).
 - Upstream is called with a single `fetch` (no retries, no automatic pagination), with
   an **8 second timeout** (`AbortController` + `UPSTREAM_TIMEOUT_MS = 8000`) that also
   covers reading/parsing the response body (timer cleared once parsing finishes):
-  `https://api.aviationstack.com/v1/flights?access_key=<secret>&dep_iata|arr_iata=HND&limit=100`.
-- A failed upstream call (non-2xx, network error, timeout/abort, invalid JSON,
-  unexpected shape) returns `502`, is not cached, and still counts as consumed
-  (conservative; no refund, no retries).
+  `https://api.apilayer.net/aviationstack/v1/flights?access_key=<secret>&dep_iata|arr_iata=HND`.
+  The `limit` query parameter is intentionally **omitted** (Aviationstack's default
+  page size is 100), avoiding unnecessary free-plan parameter restrictions.
+- A failed upstream call (non-2xx, HTTP 200 with an `error` object, network error,
+  timeout/abort, invalid JSON, unexpected shape) returns `502`, is not cached, and still
+  counts as consumed (conservative; no refund, no retries). See "Upstream error
+  classification and safe diagnostics" below.
+
+### Upstream error classification and safe diagnostics
+
+`classifyAviationstackError(httpStatus, apiErrorCode)` in
+`workers/flight-board-proxy/src/index.js` is a pure exported mapper used for upstream
+failures. Matching is case-insensitive on `error.code`; status fallbacks apply when no
+code is present.
+
+| Classification | Upstream condition | Safe Japanese message |
+| --- | --- | --- |
+| `INVALID_API_KEY` | `invalid_access_key`, `missing_access_key`, or HTTP 401 without code | APIキーが無効です。 |
+| `INACTIVE_ACCOUNT` | `inactive_user` | APIアカウントが無効です。アカウントを確認してください。 |
+| `PLAN_RESTRICTED` | `function_access_restricted`, `https_access_restricted`, or HTTP 403 without code | 現在の契約プランではこの情報を取得できません。 |
+| `API_RATE_LIMIT` | `usage_limit_reached`, `rate_limit_reached`, or HTTP 429 | API提供元の利用制限に達しました。 |
+| `UPSTREAM_SERVER_ERROR` | `internal_error`, or HTTP >= 500 | API提供元が一時的に応答していません。 |
+| `UNKNOWN_ERROR` | any other upstream error response | API提供元で不明なエラーが発生しました。 |
+| `UPSTREAM_TIMEOUT` | fetch/body aborted by the 8 s timeout (`timedOut`) | API提供元への通信がタイムアウトしました。 |
+| `UPSTREAM_NETWORK_ERROR` | fetch threw without timeout | API提供元への通信に失敗しました。 |
+| `INVALID_RESPONSE` | invalid JSON, non-array/missing `data`, or empty response | API提供元から不正な応答を受信しました。 |
+| `MISSING_API_KEY` | server `AVIATIONSTACK_API_KEY` is not configured (`500`, before consume) | APIキーが設定されていません。 |
+
+Rules:
+
+- Upstream failures **always return HTTP `502`** with
+  `{ "error": "<CLASS>", "message": "<safe Japanese>", "quota": { ... }, "upstreamStatus"?: number, "upstreamCode"?: string }`.
+  Upstream `401`/`403`/`429` are never mirrored as the proxy status, so they cannot be
+  confused with proxy/local errors. The local monthly-limit `429`
+  `monthly_quota_exceeded` and config `500`/`503` responses are unchanged.
+- `upstreamStatus` is included when an upstream HTTP response was received (including an
+  HTTP 200 carrying an `error` object). `upstreamCode` is included only when the raw
+  `error.code` sanitizes to `/^[a-z0-9_]{1,64}$/i`.
+- HTTP 200 with an `error` object is treated as a failure classified from `error.code`.
+  HTTP 200 with an empty `data` array is a normal success.
+- Non-2xx bodies are parsed optionally for `error.code`; the raw body/`error.message`
+  is never returned to clients or logged.
+- Safe diagnostic logs are written with `console.warn(JSON.stringify(...))` using only
+  `{ event: 'aviationstack_upstream', direction, durationMs, upstreamStatus, contentType, timeout, jsonParsed, upstreamCode, classification, hasData }`.
+  `upstreamCode` is sanitized to the same allowlist regex (otherwise `null`).
+  Logs never include the API key, `access_key`, request URL/query, headers,
+  `Authorization`, raw upstream body, or raw upstream message. `contentType` is
+  truncated to 128 characters.
 
 ### Short cache (DO in-memory, best effort)
 
@@ -221,36 +283,63 @@ Files:
 - The cache is a bonus optimization; the hard quota remains authoritative regardless of
   cache state.
 
-### State format, rolling window expiry and corrupt/legacy state
+### State format (v3), JST monthly reset and migration rules
 
-Stored DO state: `{ version: 2, requests: number[] }` in key `quotaState`, where
-`requests` holds epoch-millisecond timestamps sorted ascending.
+Stored DO state: `{ version: 3, month: 'YYYY-MM', used: number }` in key `quotaState`,
+where `month` is the JST calendar month key and `used` is the number of requests
+consumed in that month.
 
-- The window is **rolling 32 days per request**, not a UTC calendar month. A request
-  expires exactly 32 days after its own timestamp (`now - ts >= 32 days`). There is no
-  monthly reset; crossing a day/month boundary never resets the count.
-- `resetAt` is `oldest in-window timestamp + 32 days` (when `used > 0`); it is the time
-  the next request slot frees up. It is `null` when `used === 0` or corrupt.
-- Missing state (`undefined` / `null`) is empty (`{ version: 2, requests: [] }`).
-- Legacy monthly state `{ period: "YYYY-MM", used: number }` is **never reset** on read.
-  It is conservatively migrated by synthesizing `ceil(used)` timestamps (capped at 80) at
-  the migration time `now`, so prior usage keeps blocking for 32 days from migration
-  (if `used >= 80`, all further requests are denied until those timestamps expire). The
-  migrated v2 state is persisted on the next `/quota` or `/flights` call.
-- **Corrupt/invalid state fails closed forever**: non-object state, bad `version`/shape,
-  non-array `requests`, NaN/negative/non-numeric timestamps, timestamps too far in the
-  future (> 5 minutes clock-skew tolerance), invalid legacy shape, or an existing corrupt
-  marker `{ version: 2, corrupted: true, requests: [] }` all normalize to
-  `{ version: 2, corrupted: true, requests: [] }`. `/quota` and `/flights` report
-  `used: 80`, `remaining: 0`, `resetAt: null`, `period: null`, `corrupted: true`, and
-  `/flights` returns `429` without calling upstream.
-- A corrupt marker **never auto-resets** (not after 32 days, not on any date change).
-  Manual recovery requires an operator to delete the DO storage key `quotaState`
-  (e.g. via a one-off DO/operator script or storage inspection); this repository
-  provides no automatic or HTTP reset endpoint. Do not simply clear it to bypass a
-  quota that might still be real.
-- Normalization (dropping expired timestamps, legacy migration, corrupt marker) is
-  persisted by `/quota` and `/flights` transactions.
+- The quota is a **JST calendar month** limit. It resets on day 1 at 00:00 Asia/Tokyo
+  (`nextJstResetAt(now)` / `resetAt(now)`). It is not daily and has no per-request
+  rolling expiry. The UTC date/month is irrelevant at the boundary: 2027-01-31
+  23:59:59 JST is still January, and 2027-02-01 00:00 JST is February even though UTC
+  is still January 31 (`2027-01-31T15:00:00.000Z`).
+- `normalizeState(state, now, limit = 80)`:
+  - `undefined` / `null` -> `{ version: 3, month: currentJstMonth, used: 0 }`.
+  - Any state with `corrupted: true` -> the persistable corrupt marker
+    `{ version: 3, month: currentJstMonth, used: limit, corrupted: true }` (never
+    heals automatically).
+  - v3 same month: requires valid `month` and finite `used >= 0`; keeps
+    `Math.min(Math.floor(used), limit)`. A valid v3 state from a different month
+    resets to `{ version: 3, month: currentJstMonth, used: 0 }`.
+  - v2 `{ version: 2, requests: number[] }`: validates every timestamp (finite number
+    `>= 0`, not more than 5 minutes in the future), counts only timestamps whose JST
+    month equals the current JST month (earlier months are excluded), and migrates to
+    `{ version: 3, month: currentJstMonth, used: Math.min(count, limit) }`. Timestamps
+    are discarded.
+  - Legacy `{ period, used }` (no `version`, valid `YYYY-MM` period, finite
+    `used >= 0`): conservatively carried into the current JST month as
+    `used = Math.min(Math.ceil(used), limit)` regardless of the stored period (never
+    reset or increased on migration).
+  - Anything else is corrupt -> the persistable corrupt marker.
+- **Existing usage is preserved on migration.** The deployed v2 state with 7
+  timestamps in January 2027 JST migrates to
+  `{ version: 3, month: '2027-01', used: 7 }` (`remaining: 73`), not to 0 or 80.
+- `quotaFromState` returns `{ limit, used, remaining, resetAt: nextJstResetAt(now),
+  period: currentJstMonth, corrupted: false }`, or for corrupt state
+  `{ limit, used: limit, remaining: 0, resetAt: null, period: currentJstMonth,
+  corrupted: true }`.
+- `applyConsume` normalizes first; corrupt state or `used >= limit` is denied with the
+  normalized state unchanged; otherwise it stores
+  `{ version: 3, month: currentJstMonth, used: used + 1 }`. A new JST month
+  automatically starts from 0 and then increments to 1.
+- **Corrupt/invalid state fails closed forever**: non-object state, bad
+  `version`/shape, invalid v3 fields (bad month, missing/NaN/negative/non-numeric
+  `used`), invalid v2 `requests` (non-array, NaN/negative/non-numeric timestamps,
+  timestamps > 5 minutes in the future), invalid legacy shape, or any `corrupted: true`
+  marker all normalize to `{ version: 3, month: currentJstMonth, used: 80,
+  corrupted: true }`. `/quota` and `/flights` report `used: 80`, `remaining: 0`,
+  `resetAt: null`, `period: <current JST month>`, `corrupted: true`, and `/flights`
+  returns `429` without calling upstream (even if the 60 s cache is warm).
+- A corrupt marker **never auto-resets**, not on a date change and not on a JST month
+  boundary. Manual recovery requires an operator to delete the DO storage key
+  `quotaState` (e.g. via a one-off DO/operator script or storage inspection); this
+  repository provides no automatic or HTTP reset endpoint. Do not simply clear it to
+  bypass a quota that might still be real.
+- Normalization (v2/legacy migration, monthly rollover to `used: 0`, corrupt marker)
+  is persisted as v3 inside the `/quota` and `/flights` DO transactions, including on
+  cache hits. Storage is never deleted or reset automatically, and the state key stays
+  `quotaState`.
 - If the DO is unreachable, `/flights` fails closed with `503` and does not call
   upstream.
 
@@ -258,13 +347,21 @@ Stored DO state: `{ version: 2, requests: number[] }` in key `quotaState`, where
 
 - Free tier: **100 requests/month**, non-commercial use, no credit card required.
   Overage can become chargeable automatically, so the proxy stops itself at **80**
-  requests/month (20-request safety margin).
+  requests per JST calendar month (20-request safety margin).
+- **Aviationstack account reset day/time is undocumented**: Aviationstack's FAQ and
+  pricing page do not document when the account's monthly quota resets. The app
+  resets its own quota on the 1st at 00:00 Asia/Tokyo, which **may not match** the
+  Aviationstack account quota reset (day/time or time zone). The 20-request margin
+  reduces, but does not eliminate, the chance of hitting Aviationstack's cap; upstream
+  `usage_limit_reached` / `rate_limit_reached` / HTTP 429 errors are still classified
+  and returned as `API_RATE_LIMIT` (HTTP `502`). No Aviationstack paid plan changes are
+  made or required by this proxy; paid-plan features/requirements below are unchanged.
 - Free endpoints include `/v1/flights` (real-time) and reference endpoints (airports
   etc.). History (`flight_date`), `flight_schedules` / `flightsFuture` (future flights /
   timetables), and `routes` require a paid plan (Basic or above).
-- `/v1/flights` accepts `dep_iata=HND` or `arr_iata=HND` and `limit` up to 100;
-  pagination uses `offset` and **each page is one request** (the proxy does not
-  paginate).
+- `/v1/flights` accepts `dep_iata=HND` or `arr_iata=HND`, and its default page size is
+  100 flights (the proxy omits `limit` and relies on that default); pagination uses
+  `offset` and **each page is one request** (the proxy does not paginate).
 - Terminal/gate fields are present in the response but coverage is not guaranteed;
   `null` renders as `—`.
 - `live` position/altitude/speed is paid-plan only (null on free plan).
@@ -275,8 +372,8 @@ Stored DO state: `{ version: 2, requests: number[] }` in key `quotaState`, where
 ## Quota math and client guards
 
 - One full board refresh = **2 proxy requests** (1 departure + 1 arrival) = 2 upstream
-  requests. With the rolling 80-request / 32-day hard limit: at most **40 full
-  refreshes** in any rolling 32-day window.
+  requests. With the monthly (JST) 80-request hard limit: at most **40 full refreshes
+  per JST calendar month** (the quota resets on day 1 at 00:00 Asia/Tokyo).
 - The 60 s per-direction short cache means repeated refreshes within a minute can be
   served without consuming quota (best effort, in-memory only; do not rely on it for
   planning).
@@ -284,9 +381,11 @@ Stored DO state: `{ version: 2, requests: number[] }` in key `quotaState`, where
   Manual-only use once a day for 30 days costs 60 requests, within both the 80
   self-limit and the 100 free tier.
 - If auto refresh is enabled (`VITE_FLIGHT_AUTO_REFRESH=1`): every 10 minutes while the
-  page is visible = 6 refreshes/hour × 2 = 12 requests/hour; the rolling 80-request cap
-  is exhausted after about **6 hours 40 minutes** of visible auto refresh (and does not
-  reset on the 1st of the month). Only enable with a paid plan.
+  page is visible = 6 refreshes/hour × 2 = 12 requests/hour. The monthly 80-request cap
+  is therefore reached after **6 hours 40 minutes** of cumulative visible auto refresh
+  in a JST month (80 ÷ 12 = 6⅔ hours; ≈ 6 h 40 min), after which requests return `429`
+  until the next JST month starts on day 1 at 00:00 Asia/Tokyo. Only enable with a
+  paid plan (and keep in mind the Aviationstack reset day may differ).
 - The client stores its own local counter (`flightBoard.rateLimit.v1`) and last fetch
   time (`lastManualFetchAt`) in `localStorage`; it also applies a 60 s cooldown measured
   from the last fetch (mount, auto, and manual). This is per device/browser, so the
@@ -333,8 +432,10 @@ dependency is added to this repository). No API key is stored in this repo.
 Corrupt-state recovery (manual only): if `/quota` reports `corrupted: true`, the stored
 `quotaState` in the `QuotaCounter` Durable Object must be repaired by an operator
 (deleting the `quotaState` storage key via a one-off DO/operator procedure). The Worker
-never auto-resets corrupt state, and there is no reset endpoint. Redeploying the Worker
-without touching DO storage preserves the fail-closed marker.
+never auto-resets corrupt state (not even on a JST month boundary), and there is no
+reset endpoint. Redeploying the Worker without touching DO storage preserves the
+fail-closed marker. Existing v2/legacy state is migrated automatically to v3 while
+preserving current-month usage; no manual migration is needed.
 
 Verification note: no real API key or deployed proxy exists in this repository, so
 actual Aviationstack requests have not been exercised end-to-end. The quota logic,
@@ -347,9 +448,10 @@ A plain Vercel Serverless Function is **not sufficient** for the hard limit: a
 serverless function has no shared atomic state, so concurrent requests across instances
 could overspend. Any alternative host must provide an equivalent atomic store (e.g. a
 single-instance Durable Object, a database row with conditional/atomic increment, or a
-transactional queue) before enforcing the rolling 80 requests / 32 days cap. The
-previous sample-style Vercel implementation without atomic storage is intentionally not
-provided here; there is no Vercel deployment path or Vercel environment setup.
+transactional queue) before enforcing the monthly (JST) 80 requests per calendar month
+cap. The previous sample-style Vercel implementation without atomic storage is
+intentionally not provided here; there is no Vercel deployment path or Vercel
+environment setup.
 
 ## Current limitations
 
@@ -364,24 +466,29 @@ provided here; there is no Vercel deployment path or Vercel environment setup.
 - **Provider data freshness is not exposed** by the documented response; the app does
   not fabricate `sourceUpdatedAt` (shows `—`) and displays the last fetch time
   separately.
-- **Free plan quota is 100 requests/month** (proxy self-caps at a rolling 80 requests
-  per 32 days) and data is not real-time (30–60 s delay). Auto refresh must stay off on
-  the free plan.
+- **Free plan quota is 100 requests/month** (proxy self-caps at 80 requests per JST
+  calendar month) and data is not real-time (30–60 s delay). Auto refresh must stay off
+  on the free plan. Aviationstack's account quota reset day/time is undocumented, so the
+  app's JST month-start reset may not coincide with Aviationstack's reset.
 - **Server-side cache is short-lived and best effort**: successful `/flights` responses
   are cached per direction in Durable Object memory for 60 s (cache hits consume no
   quota). The cache is lost on DO restart, is not persisted, and is not shared beyond
   the single global DO instance. There is no long-lived cache and no automatic
-  pagination (`limit=100`, single page only). A hung upstream request is aborted after
-  8 s (returns `502`, still consumes quota, no retries).
+  pagination (`limit` omitted, single page only). A hung upstream request or response
+  body is aborted after 8 s (returns `502` with `UPSTREAM_TIMEOUT`, still consumes
+  quota, no retries). Upstream failures are classified (`401`/`403`/`429`/`500`, etc.)
+  and always returned as `502` with a safe Japanese message; see "Upstream error
+  classification and safe diagnostics".
 - **Official Haneda Airport site**: the board does not scrape, embed, or redistribute
   the official site. Its terms of use should be reviewed before any such integration;
   they are not used here.
 - **Proxy URL is public** (it is shipped in the JS bundle). It is not a secret; rely on
-  origin restriction, HND-only filtering, and the server-side rolling 80 / 32-day quota.
-- **Quota is global, not per user**: one shared rolling-window counter for all clients.
-  Corrupt stored state fails closed (remaining 0, no upstream call) **forever until
-  manually repaired** by deleting the DO storage key `quotaState`; it never auto-resets
-  on a date/month boundary.
+  origin restriction, HND-only filtering, and the server-side monthly (JST) 80-request
+  quota.
+- **Quota is global, not per user**: one shared monthly counter for all clients (resets
+  on day 1 at 00:00 Asia/Tokyo). Corrupt stored state fails closed (remaining 0, no
+  upstream call) **forever until manually repaired** by deleting the DO storage key
+  `quotaState`; it never auto-resets on a date or JST month boundary.
 
 ## Client-side references
 

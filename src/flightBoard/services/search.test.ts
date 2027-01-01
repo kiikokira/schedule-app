@@ -159,6 +159,9 @@ describe('buildSearchText / matchesFlightText', () => {
     expect(matchesFlightText(intlDepartureDelayed, '遅延')).toBe(true)
     expect(matchesFlightText(intlDepartureDelayed, 'delayed')).toBe(true)
     expect(matchesFlightText(domesticDeparture, '定刻')).toBe(true)
+    expect(matchesFlightText(domesticDeparture, 'scheduled')).toBe(true)
+    expect(matchesFlightText(unknownRoute, '不明')).toBe(true)
+    expect(matchesFlightText(unknownRoute, 'unknown')).toBe(true)
   })
 
   it('treats empty or whitespace-only queries as matching everything', () => {

@@ -3,6 +3,8 @@ import type { FlightRecord } from '../types/flight'
 import type { AviationstackFlightRaw } from '../utils/normalize'
 import {
   AVIATIONSTACK_PROVIDER_ID,
+  FLIGHT_PROXY_ERROR_MESSAGES,
+  FlightProxyError,
   buildFlightsUrl,
   buildQuotaUrl,
   createAviationstackProvider,
@@ -228,7 +230,7 @@ describe('parseServerQuota', () => {
     })
   })
 
-  it('parses the optional corrupted flag and rolling resetAt', () => {
+  it('parses the optional corrupted flag and monthly resetAt', () => {
     expect(
       parseServerQuota({
         limit: 80,
@@ -815,6 +817,230 @@ describe('createAviationstackProvider', () => {
     // One /flights request per call, no retry.
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(provider.lastQuota).toEqual(quota)
+    expect(error).toBeInstanceOf(FlightProxyError)
+    expect((error as FlightProxyError).code).toBe('monthly_quota_exceeded')
+    expect((error as FlightProxyError).status).toBe(429)
+    expect((error as FlightProxyError).quota).toEqual(quota)
+  })
+
+  it('maps every worker error classification on 502 to a friendly Japanese message', async () => {
+    const quota = {
+      limit: 80,
+      used: 5,
+      remaining: 75,
+      resetAt: '2027-02-01T00:00:00.000Z',
+      period: '2027-01',
+    }
+    const classifications: Array<[string, string]> = [
+      ['INVALID_API_KEY', 'APIキーが無効です。'],
+      ['MISSING_API_KEY', 'APIキーが設定されていません。'],
+      ['INACTIVE_ACCOUNT', 'APIアカウントが無効です。アカウントを確認してください。'],
+      ['PLAN_RESTRICTED', '現在の契約プランではこの情報を取得できません。'],
+      ['API_RATE_LIMIT', 'API提供元の利用制限に達しました。'],
+      ['UPSTREAM_TIMEOUT', 'API提供元への通信がタイムアウトしました。'],
+      ['UPSTREAM_NETWORK_ERROR', 'API提供元への通信に失敗しました。'],
+      ['UPSTREAM_SERVER_ERROR', 'API提供元が一時的に応答していません。'],
+      ['INVALID_RESPONSE', 'API提供元から不正な応答を受信しました。'],
+      ['UNKNOWN_ERROR', 'API提供元で不明なエラーが発生しました。'],
+    ]
+
+    for (const [classification, expectedMessage] of classifications) {
+      expect(FLIGHT_PROXY_ERROR_MESSAGES[classification]).toBe(expectedMessage)
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        makeResponse(
+          {
+            error: classification,
+            message: expectedMessage,
+            quota,
+            upstreamStatus: 401,
+            upstreamCode: 'invalid_access_key',
+          },
+          { status: 502, statusText: 'Bad Gateway' },
+        ),
+      )
+      const provider = createAviationstackProvider({
+        proxyUrl: PROXY,
+        fetchImpl: fetchMock,
+        now: () => FETCHED_AT,
+      })
+
+      const error = await provider.fetchFlights('departure').then(
+        () => null,
+        (reason: unknown) => reason,
+      )
+      expect(error).toBeInstanceOf(FlightProxyError)
+      const proxyError = error as FlightProxyError
+      expect(proxyError.message).toBe(expectedMessage)
+      expect(proxyError.code).toBe(classification)
+      expect(proxyError.status).toBe(502)
+      expect(proxyError.upstreamStatus).toBe(401)
+      expect(proxyError.upstreamCode).toBe('invalid_access_key')
+      expect(proxyError.quota).toEqual(quota)
+      expect(provider.lastQuota).toEqual(quota)
+      expect(proxyError.message).not.toMatch(/proxy\.example\.com|access_key|api\.aviationstack\.com/i)
+    }
+  })
+
+  it('prefers the client message for a known code even when the server message is missing or unsafe', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(
+        {
+          error: 'PLAN_RESTRICTED',
+          message: 'https://proxy.example.com/api?access_key=SECRET',
+        },
+        { status: 502, statusText: 'Bad Gateway' },
+      ),
+    )
+    const provider = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: fetchMock,
+      now: () => FETCHED_AT,
+    })
+
+    const error = await provider.fetchFlights('departure').then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(FlightProxyError)
+    expect((error as FlightProxyError).message).toBe(
+      '現在の契約プランではこの情報を取得できません。',
+    )
+    expect((error as FlightProxyError).message).not.toContain('SECRET')
+    expect((error as FlightProxyError).message).not.toContain('proxy.example.com')
+  })
+
+  it('falls back to a generic status message when the error body is missing or invalid JSON', async () => {
+    const emptyBody = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(null, { status: 502, statusText: 'Bad Gateway' }),
+    )
+    const provider1 = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: emptyBody,
+      now: () => FETCHED_AT,
+    })
+    await expect(provider1.fetchFlights('departure')).rejects.toThrow(
+      /Flight proxy request failed: 502 Bad Gateway/,
+    )
+
+    const invalidJson = {
+      ok: false,
+      status: 502,
+      statusText: 'Bad Gateway',
+      json: vi.fn().mockRejectedValue(new SyntaxError('Unexpected token')),
+    } as unknown as Response
+    const badJsonFetch = vi.fn<typeof fetch>().mockResolvedValue(invalidJson)
+    const provider2 = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: badJsonFetch,
+      now: () => FETCHED_AT,
+    })
+    const error = await provider2.fetchFlights('departure').then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(FlightProxyError)
+    expect((error as FlightProxyError).message).toContain('502')
+    expect((error as FlightProxyError).code).toBeNull()
+    expect((error as FlightProxyError).status).toBe(502)
+  })
+
+  it('uses a safe server message for unknown codes and rejects secret-bearing messages', async () => {
+    const safeFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(
+        {
+          error: 'SOME_NEW_CLASS',
+          message: 'しばらくしてから再度お試しください。',
+        },
+        { status: 502, statusText: 'Bad Gateway' },
+      ),
+    )
+    const provider1 = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: safeFetch,
+      now: () => FETCHED_AT,
+    })
+    const safeError = await provider1.fetchFlights('departure').then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect((safeError as FlightProxyError).message).toBe(
+      'しばらくしてから再度お試しください。',
+    )
+    expect((safeError as FlightProxyError).code).toBe('SOME_NEW_CLASS')
+
+    const unsafeFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(
+        {
+          error: 'SOME_NEW_CLASS',
+          message: 'https://api.aviationstack.com/v1/flights?access_key=SECRET',
+        },
+        { status: 502, statusText: 'Bad Gateway' },
+      ),
+    )
+    const provider2 = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: unsafeFetch,
+      now: () => FETCHED_AT,
+    })
+    const unsafeError = await provider2.fetchFlights('departure').then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    const message = (unsafeError as FlightProxyError).message
+    expect(message).toContain('502')
+    expect(message).not.toContain('SECRET')
+    expect(message).not.toContain('access_key')
+    expect(message).not.toContain('api.aviationstack.com')
+    expect(message).not.toContain(PROXY)
+  })
+
+  it('maps a 500 MISSING_API_KEY response to the friendly message', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(
+        { error: 'MISSING_API_KEY', message: 'APIキーが設定されていません。' },
+        { status: 500, statusText: 'Internal Server Error' },
+      ),
+    )
+    const provider = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: fetchMock,
+      now: () => FETCHED_AT,
+    })
+    const error = await provider.fetchFlights('departure').then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(FlightProxyError)
+    expect((error as FlightProxyError).message).toBe('APIキーが設定されていません。')
+    expect((error as FlightProxyError).code).toBe('MISSING_API_KEY')
+    expect((error as FlightProxyError).status).toBe(500)
+  })
+
+  it('never includes the API key or proxy URL in error text', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(
+        {
+          error: 'INVALID_API_KEY',
+          message: 'APIキーが無効です。',
+          quota: { limit: 80, used: 1, remaining: 79, resetAt: null, period: null },
+        },
+        { status: 502, statusText: 'Bad Gateway' },
+      ),
+    )
+    const provider = createAviationstackProvider({
+      proxyUrl: PROXY,
+      fetchImpl: fetchMock,
+      now: () => FETCHED_AT,
+    })
+    const error = await provider.fetchFlights('departure').then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    const text = `${(error as Error).message} ${JSON.stringify(error)}`
+    expect(text).not.toContain('access_key')
+    expect(text).not.toContain('api.aviationstack.com')
+    expect(text).not.toContain(PROXY)
+    expect(text).not.toMatch(/https?:\/\//i)
   })
 })
 

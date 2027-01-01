@@ -45,6 +45,22 @@ export function formatJstDate(iso: string | null | undefined): string {
 }
 
 /**
+ * Formats an ISO timestamp as `YYYY年M月D日 HH:mm` in Asia/Tokyo.
+ * Missing/invalid -> `—`.
+ */
+export function formatJstJapaneseDateTime(
+  iso: string | null | undefined,
+): string {
+  const datePart = formatJstDate(iso)
+  const timePart = formatJstTime(iso)
+  if (datePart === MISSING_VALUE || timePart === MISSING_VALUE) {
+    return MISSING_VALUE
+  }
+  const [year, month, day] = datePart.split('-')
+  return `${year}年${Number(month)}月${Number(day)}日 ${timePart}`
+}
+
+/**
  * Difference in whole minutes from `a` to `b` (`b - a`).
  * Returns null when either value is missing or invalid.
  */

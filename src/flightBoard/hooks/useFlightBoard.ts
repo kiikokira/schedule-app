@@ -74,8 +74,9 @@ export interface FlightBoardState {
   /** Latest server-authoritative quota, or null when unavailable (e.g. DEMO / old proxy). */
   serverQuota: ServerQuota | null
   /**
-   * Server reset timestamp (`ServerQuota.resetAt`: oldest in-window request
-   * expiry), or null when unknown/unused/corrupt. No monthly fallback.
+   * Server reset timestamp (`ServerQuota.resetAt`: next JST month start ISO),
+   * or null when unknown/unavailable/corrupt. The local fallback computes its
+   * own next JST month start for display.
    */
   quotaResetAt: string | null
 }
@@ -199,9 +200,9 @@ export function canFetchDirection(
 
 /**
  * True when a server quota snapshot is still current at `nowMs`.
- * A snapshot whose resetAt (oldest in-window request expiry) has already
- * passed is inactive: the rolling window has reopened since the snapshot was
- * taken, so the client must not keep treating it as authoritative.
+ * A snapshot whose resetAt (next JST month start) has already passed is
+ * inactive: the server's monthly window has rolled over since the snapshot
+ * was taken, so the client must not keep treating it as authoritative.
  */
 export function isServerQuotaActive(
   quota: ServerQuota | null,

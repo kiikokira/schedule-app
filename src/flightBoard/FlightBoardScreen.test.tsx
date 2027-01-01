@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import FlightBoardScreen, { ROW_HIGHLIGHT_MS } from './FlightBoardScreen'
+import { createAviationstackProvider } from './providers/aviationstackProvider'
 import { CACHE_TTL_MS } from './services/cache'
 import {
   MANUAL_COOLDOWN_MS,
@@ -171,6 +172,12 @@ async function advanceTimersAsync(ms: number) {
   })
 }
 
+function visibleRowIds(): string[] {
+  return screen
+    .getAllByTestId(/^flight-row-/)
+    .map((row) => row.getAttribute('data-flight-id') ?? '')
+}
+
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
@@ -209,9 +216,13 @@ describe('FlightBoardScreen', () => {
     expect(document.querySelector('[data-status="live"]')).toBeNull()
     expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
     expect(screen.getByTestId('demo-notice')).toBeInTheDocument()
-    expect(screen.getAllByText('DEMO表示：実在の運航情報ではありません').length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText('DEMO DISPLAY: Not real flight information').length,
+    ).toBeGreaterThan(0)
     expect(screen.queryByTestId('live-notice')).not.toBeInTheDocument()
-    expect(screen.getByTestId('refresh-button')).toHaveTextContent('出発を更新')
+    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
+      'Refresh Departures',
+    )
 
     expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
     expect(screen.getByText('TOKYO INTERNATIONAL AIRPORT')).toBeInTheDocument()
@@ -219,9 +230,11 @@ describe('FlightBoardScreen', () => {
     expect(screen.getByTestId('jst-clock')).toHaveTextContent(/^\d{2}:\d{2}:\d{2}$/)
     expect(screen.getByTestId('last-fetched')).toHaveTextContent(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/)
     expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
-      'データ提供元更新: —',
+      'Source updated: —',
     )
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('DEMO（通信なし）')
+    expect(screen.getByTestId('quota-display')).toHaveTextContent(
+      'DEMO (no network)',
+    )
 
     const departureButton = screen.getByRole('button', { name: /DEPARTURES/ })
     expect(departureButton).toHaveAttribute('aria-pressed', 'true')
@@ -243,18 +256,19 @@ describe('FlightBoardScreen', () => {
       .getAllByRole('columnheader')
       .map((header) => header.textContent ?? '')
     expect(headers).toHaveLength(8)
-    expect(headers[0]).toMatch(/TIME.*予定\/変更後/)
-    expect(headers[1]).toMatch(/DESTINATION.*行先/)
-    expect(headers[2]).toMatch(/AIRLINE.*航空会社/)
-    expect(headers[3]).toMatch(/FLIGHT.*便名/)
-    expect(headers[4]).toMatch(/CODESHARE.*コードシェア便/)
-    expect(headers[5]).toMatch(/TERMINAL.*ターミナル/)
-    expect(headers[6]).toMatch(/GATE.*ゲート/)
-    expect(headers[7]).toMatch(/INFORMATION.*案内/)
+    expect(headers[0]).toBe('TIME')
+    expect(headers[1]).toBe('DESTINATION')
+    expect(headers[2]).toBe('AIRLINE')
+    expect(headers[3]).toBe('FLIGHT')
+    expect(headers[4]).toBe('CODESHARE')
+    expect(headers[5]).toBe('TERMINAL')
+    expect(headers[6]).toBe('GATE')
+    expect(headers[7]).toBe('INFORMATION')
     expect(screen.getByText('TIME')).toBeInTheDocument()
     expect(screen.getByText('CODESHARE')).toBeInTheDocument()
-    expect(screen.getByText('コードシェア便')).toBeInTheDocument()
-    expect(screen.getByText('予定/変更後')).toBeInTheDocument()
+    // Initial language is English only (no simultaneous Japanese labels).
+    expect(screen.queryByText('コードシェア便')).not.toBeInTheDocument()
+    expect(screen.queryByText('時刻')).not.toBeInTheDocument()
     expect(screen.getAllByText('10:00').length).toBeGreaterThan(0)
     expect(screen.queryByText('DM201')).not.toBeInTheDocument()
     expect(screen.getByText('DEMOコードシェア AD901')).toBeInTheDocument()
@@ -263,7 +277,9 @@ describe('FlightBoardScreen', () => {
     const codeshareCell = firstRow.querySelector('.fb-cell-codeshare')
     expect(codeshareCell).not.toBeNull()
     expect(codeshareCell).toHaveTextContent('—')
-    expect(screen.getByTestId('result-count')).toHaveTextContent('表示中 2 件 / 全 2 件')
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      'Showing 2 of 2 flights',
+    )
   })
 
   it('calls onBack when the back button is clicked', async () => {
@@ -281,7 +297,7 @@ describe('FlightBoardScreen', () => {
       />,
     )
     await screen.findByText('DM101')
-    fireEvent.click(screen.getByRole('button', { name: /戻る/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
@@ -324,16 +340,16 @@ describe('FlightBoardScreen', () => {
       .getAllByRole('columnheader')
       .map((header) => header.textContent ?? '')
     expect(arrivalHeaders).toHaveLength(10)
-    expect(arrivalHeaders[0]).toMatch(/SCHEDULED.*定刻/)
-    expect(arrivalHeaders[1]).toMatch(/ESTIMATED.*推定時刻/)
-    expect(arrivalHeaders[2]).toMatch(/ORIGIN.*出発地/)
-    expect(arrivalHeaders[3]).toMatch(/AIRLINE.*航空会社/)
-    expect(arrivalHeaders[4]).toMatch(/FLIGHT.*便名/)
-    expect(arrivalHeaders[5]).toMatch(/CODESHARE.*コードシェア便/)
-    expect(arrivalHeaders[6]).toMatch(/TERMINAL.*ターミナル/)
-    expect(arrivalHeaders[7]).toMatch(/GATE.*ゲート/)
-    expect(arrivalHeaders[8]).toMatch(/REMARKS.*備考/)
-    expect(arrivalHeaders[9]).toMatch(/STATUS.*到着状況/)
+    expect(arrivalHeaders[0]).toBe('SCHEDULED')
+    expect(arrivalHeaders[1]).toBe('ESTIMATED')
+    expect(arrivalHeaders[2]).toBe('ORIGIN')
+    expect(arrivalHeaders[3]).toBe('AIRLINE')
+    expect(arrivalHeaders[4]).toBe('FLIGHT')
+    expect(arrivalHeaders[5]).toBe('CODESHARE')
+    expect(arrivalHeaders[6]).toBe('TERMINAL')
+    expect(arrivalHeaders[7]).toBe('GATE')
+    expect(arrivalHeaders[8]).toBe('REMARKS')
+    expect(arrivalHeaders[9]).toBe('STATUS')
     expect(screen.getByText('DM201')).toBeInTheDocument()
     expect(screen.queryByText('DM101')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /ARRIVALS/ })).toHaveAttribute(
@@ -415,7 +431,7 @@ describe('FlightBoardScreen', () => {
     expect(screen.queryByTestId('board-empty')).not.toBeInTheDocument()
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: '検索をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(searchbox).toHaveValue('')
     expect(screen.getByText('NH101')).toBeInTheDocument()
     expect(screen.getByText('NH102')).toBeInTheDocument()
@@ -455,22 +471,22 @@ describe('FlightBoardScreen', () => {
 
     const firstRow = screen.getByTestId('flight-row-demo-dep-1')
     expect(within(firstRow).getByText('A12')).toHaveClass('fb-gate-highlight')
-    expect(within(firstRow).getByText('定刻').closest('.fb-status')).toHaveClass(
+    expect(within(firstRow).getByText('Scheduled').closest('.fb-status')).toHaveClass(
       'fb-status-normal',
     )
-    expect(within(firstRow).getByText('国内')).toBeInTheDocument()
+    expect(within(firstRow).getByText('DOMESTIC')).toBeInTheDocument()
 
     const cancelledRow = screen.getByTestId('flight-row-demo-dep-2')
     expect(
-      within(cancelledRow).getByText('欠航').closest('.fb-status'),
+      within(cancelledRow).getByText('Cancelled').closest('.fb-status'),
     ).toHaveClass('fb-status-danger')
     expect(within(cancelledRow).getAllByText('—').length).toBeGreaterThanOrEqual(2)
 
     const delayedRow = screen.getByTestId('flight-row-demo-dep-3')
     expect(
-      within(delayedRow).getByText('遅延').closest('.fb-status'),
+      within(delayedRow).getByText('Delayed').closest('.fb-status'),
     ).toHaveClass('fb-status-warning')
-    expect(within(delayedRow).getByText('予想 11:00')).toHaveClass('fb-time-estimated')
+    expect(within(delayedRow).getByText('Estimated 11:00')).toHaveClass('fb-time-estimated')
   })
 
   it('opens the detail modal with all fields, uses — for unavailable values, and closes via button/Escape/backdrop', async () => {
@@ -509,18 +525,22 @@ describe('FlightBoardScreen', () => {
     fireEvent.click(row)
     let dialog = screen.getByRole('dialog')
     expect(dialog).toBeInTheDocument()
-    expect(within(dialog).getByText('便詳細')).toBeInTheDocument()
+    expect(within(dialog).getByText('Flight details')).toBeInTheDocument()
     expect(screen.getByTestId('detail-flightNumber')).toHaveTextContent('DM101')
     expect(screen.getByTestId('detail-airlineName')).toHaveTextContent('DEMO AIR')
     expect(screen.getByTestId('detail-airlineCode')).toHaveTextContent('DM')
     expect(screen.getByTestId('detail-codeshareText')).toHaveTextContent(
       'DEMOコードシェア DM900',
     )
-    expect(screen.getByTestId('detail-origin')).toHaveTextContent('HND')
-    expect(screen.getByTestId('detail-destination')).toHaveTextContent('JFK')
-    expect(screen.getByTestId('detail-routeType')).toHaveTextContent('国際線')
-    expect(screen.getByTestId('detail-direction')).toHaveTextContent('出発')
-    expect(screen.getByTestId('detail-status')).toHaveTextContent('遅延')
+    expect(screen.getByTestId('detail-origin')).toHaveTextContent('HND (Tokyo)')
+    expect(screen.getByTestId('detail-destination')).toHaveTextContent(
+      'JFK (New York)',
+    )
+    expect(screen.getByTestId('detail-routeType')).toHaveTextContent(
+      'INTERNATIONAL',
+    )
+    expect(screen.getByTestId('detail-direction')).toHaveTextContent('DEPARTURES')
+    expect(screen.getByTestId('detail-status')).toHaveTextContent('Delayed')
     expect(screen.getByTestId('detail-scheduledTime')).toHaveTextContent('10:00')
     expect(screen.getByTestId('detail-estimatedTime')).toHaveTextContent('10:25')
     expect(screen.getByTestId('detail-actualTime')).toHaveTextContent('—')
@@ -544,10 +564,10 @@ describe('FlightBoardScreen', () => {
     expect(screen.getByTestId('detail-flightId')).toHaveTextContent('demo-dep-1')
 
     // Clicking inside the dialog does not close it.
-    fireEvent.click(within(dialog).getByText('便詳細'))
+    fireEvent.click(within(dialog).getByText('Flight details'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // Reopen with keyboard and close with Escape.
@@ -651,6 +671,9 @@ describe('FlightBoardScreen', () => {
       />,
     )
     expect(screen.getByTestId('board-loading')).toBeInTheDocument()
+    expect(screen.getByTestId('board-loading')).toHaveTextContent(
+      'Loading flight information.',
+    )
     expect(screen.queryByTestId('board-empty')).not.toBeInTheDocument()
     expect(screen.queryByTestId('board-error')).not.toBeInTheDocument()
 
@@ -660,6 +683,9 @@ describe('FlightBoardScreen', () => {
       await Promise.resolve()
     })
     expect(await screen.findByTestId('board-empty')).toBeInTheDocument()
+    expect(screen.getByTestId('board-empty')).toHaveTextContent(
+      'No flights available',
+    )
     expect(screen.queryByTestId('board-loading')).not.toBeInTheDocument()
     expect(screen.queryByTestId('board-error')).not.toBeInTheDocument()
     expect(screen.getByTestId('board-status-badge')).toHaveTextContent('EMPTY')
@@ -695,6 +721,49 @@ describe('FlightBoardScreen', () => {
     expect(screen.queryByTestId('board-empty')).not.toBeInTheDocument()
     expect(screen.queryByTestId('board-loading')).not.toBeInTheDocument()
     expect(screen.getByTestId('board-status-badge')).toHaveTextContent('ERROR')
+  })
+
+  it('shows the friendly Japanese message for a classified 502 without exposing secrets or URLs', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      ({
+        ok: false,
+        status: 502,
+        statusText: 'Bad Gateway',
+        json: vi.fn().mockResolvedValue({
+          error: 'INACTIVE_ACCOUNT',
+          message: 'APIアカウントが無効です。アカウントを確認してください。',
+          quota: {
+            limit: 80,
+            used: 1,
+            remaining: 79,
+            resetAt: '2027-02-01T00:00:00.000Z',
+            period: '2027-01',
+          },
+          upstreamStatus: 401,
+          upstreamCode: 'inactive_user',
+        }),
+      }) as unknown as Response,
+    )
+    const provider = createAviationstackProvider({
+      proxyUrl: 'https://proxy.example.com/api',
+      fetchImpl: fetchMock,
+      now: () => T0,
+    })
+
+    render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+
+    const errorPanel = await screen.findByTestId('board-error')
+    expect(errorPanel).toHaveTextContent(
+      'APIアカウントが無効です。アカウントを確認してください。',
+    )
+    expect(screen.getByTestId('board-status-badge')).toHaveTextContent('ERROR')
+    const fullText = document.body.textContent ?? ''
+    expect(fullText).not.toContain('access_key')
+    expect(fullText).not.toContain('api.aviationstack.com')
+    expect(fullText).not.toContain('proxy.example.com')
+    expect(fullText).not.toContain('inactive_user')
   })
 
   it('keeps the 1-second JST clock separate from data fetching', async () => {
@@ -824,7 +893,10 @@ describe('FlightBoardScreen', () => {
     expect(screen.getByTestId('refresh-button')).not.toBeDisabled()
 
     version = 1
-    expect(screen.getByTestId('refresh-button')).toHaveTextContent('出発を更新')
+    // 60s of fake timers = 10 language toggles, so the board is English again.
+    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
+      'Refresh Departures',
+    )
     fireEvent.click(screen.getByTestId('refresh-button'))
     await flushPromises()
 
@@ -835,9 +907,9 @@ describe('FlightBoardScreen', () => {
     expect(updatedRow).toHaveClass('flight-row-updated')
     expect(updatedRow).toHaveAttribute('data-updated', 'true')
     expect(within(updatedRow).getByText('A9')).toBeInTheDocument()
-    expect(within(updatedRow).getByText('変更（旧 A1）')).toBeInTheDocument()
-    expect(within(updatedRow).getByText('遅延')).toBeInTheDocument()
-    expect(within(updatedRow).getByText('予想 10:25')).toBeInTheDocument()
+    expect(within(updatedRow).getByText('Changed (was A1)')).toBeInTheDocument()
+    expect(within(updatedRow).getByText('Delayed')).toBeInTheDocument()
+    expect(within(updatedRow).getByText('Estimated 10:25')).toBeInTheDocument()
 
     // Highlight is short-lived.
     await advanceTimersAsync(ROW_HIGHLIGHT_MS + 1000)
@@ -873,7 +945,9 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
     fireEvent.click(screen.getByRole('button', { name: /ARRIVALS/ }))
-    expect(screen.getByTestId('refresh-button')).toHaveTextContent('到着を更新')
+    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
+      'Refresh Arrivals',
+    )
 
     await advanceTimersAsync(MANUAL_COOLDOWN_MS)
     arrival = {
@@ -920,10 +994,16 @@ describe('FlightBoardScreen', () => {
 
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 0/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
     const reason = screen.getByTestId('refresh-blocked-reason')
-    expect(reason).toHaveTextContent(/残りが0回のため更新できません/)
-    expect(reason).toHaveTextContent(/1回の更新に1回必要/)
+    expect(reason).toHaveTextContent(
+      'Cannot refresh: 0 requests remaining (1 required per refresh)',
+    )
     expect(screen.getByTestId('board-status-badge')).not.toHaveTextContent('LIVE')
   })
 
@@ -948,17 +1028,27 @@ describe('FlightBoardScreen', () => {
 
     // Pair mount needs 2 requests, so it was blocked; per-direction needs 1.
     expect(fetchFlights).not.toHaveBeenCalled()
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 1/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 79/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 1/80',
+    )
     const button = screen.getByTestId('refresh-button')
     expect(button).not.toBeDisabled()
-    expect(button).toHaveTextContent('出発を更新')
+    expect(button).toHaveTextContent('Refresh Departures')
 
     fireEvent.click(button)
     await flushPromises()
 
     expect(fetchFlights).toHaveBeenCalledTimes(1)
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 0/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
   })
 
@@ -975,10 +1065,15 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('board-status-badge')).toHaveTextContent('LIVE')
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 78/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 2/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 78/80',
+    )
     const reason = screen.getByTestId('refresh-blocked-reason')
-    expect(reason).toHaveTextContent(/クールダウン中/)
-    expect(reason).toHaveTextContent(/秒後に更新できます/)
+    expect(reason).toHaveTextContent(/Cooling down/)
+    expect(reason).toHaveTextContent(/refresh again in \d+s/)
   })
 
   it('keeps previous data, shows STALE badge and an error banner when a refresh fails', async () => {
@@ -1017,15 +1112,18 @@ describe('FlightBoardScreen', () => {
     expect(screen.getByTestId('board-status-badge')).toHaveTextContent('STALE')
     expect(screen.getByTestId('board-error-banner')).toHaveTextContent('ERROR')
     expect(screen.getByTestId('board-error-banner')).toHaveTextContent(
+      'Refresh failed',
+    )
+    expect(screen.getByTestId('board-error-banner')).toHaveTextContent(
       'proxy down',
     )
     expect(screen.queryByTestId('board-error')).not.toBeInTheDocument()
     expect(screen.getByTestId('refresh-blocked-reason')).toHaveTextContent(
-      /クールダウン中/,
+      /Cooling down/,
     )
   })
 
-  it('shows server-backed quota, JST reset date, and source update time separately', async () => {
+  it('shows server-backed monthly quota, JST next reset, basis, caveat, and source update time', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(T0))
 
@@ -1039,8 +1137,9 @@ describe('FlightBoardScreen', () => {
       limit: 80,
       used: 12,
       remaining: 68,
-      resetAt: '2027-02-16T12:00:00.000Z',
-      period: null,
+      // 2027-01-31T15:00:00Z = 2027-02-01 00:00 JST (next JST month start).
+      resetAt: '2027-01-31T15:00:00.000Z',
+      period: '2027-01',
       corrupted: false,
     }
     const getQuota = vi.fn(
@@ -1054,26 +1153,41 @@ describe('FlightBoardScreen', () => {
     expect(getQuota).toHaveBeenCalled()
     expect(fetchFlights).toHaveBeenCalledTimes(2)
     const quotaDisplay = screen.getByTestId('quota-display')
-    expect(quotaDisplay).toHaveTextContent('残り 68/80回')
     expect(quotaDisplay).toHaveAttribute('data-quota-source', 'server')
-    expect(screen.getByTestId('quota-source')).toHaveTextContent('サーバー管理')
-    // Reset date comes from server resetAt (rolling expiry, not month start).
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 12/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 68/80',
+    )
+    expect(screen.getByTestId('quota-source')).toHaveTextContent(
+      'Server-managed',
+    )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'リセット: 2027/02/16',
+      'Next reset: 2027年2月1日 00:00',
+    )
+    expect(screen.getByTestId('quota-reset-basis')).toHaveTextContent(
+      'Reset basis: 1st of every month (JST)',
+    )
+    expect(screen.getByTestId('quota-reset-caveat')).toHaveTextContent(
+      "May not match Aviationstack's own quota reset date",
+    )
+    expect(document.body.textContent ?? '').not.toMatch(
+      /ローリング|32日|rolling/i,
     )
     expect(screen.getByTestId('last-fetched')).toHaveTextContent(
-      '最終取得: 2027-01-01 09:00',
+      'Last fetched: 2027-01-01 09:00',
     )
     expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
-      'データ提供元更新: 2027-01-01 09:00',
+      'Source updated: 2027-01-01 09:00',
     )
     expect(screen.getByTestId('live-notice')).toHaveTextContent(
-      'リアルタイム取得便（Aviationstackの取得範囲のみ・全便を網羅しません）',
+      'Live flights (Aviationstack coverage only — not all flights)',
     )
     expect(screen.queryByTestId('demo-notice')).not.toBeInTheDocument()
   })
 
-  it('shows — for reset when server resetAt is unavailable and when sourceUpdatedAt is null', async () => {
+  it('shows local fallback quota and computed next JST reset when server quota is unavailable', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(T0))
 
@@ -1087,13 +1201,66 @@ describe('FlightBoardScreen', () => {
     await flushPromises()
 
     const quotaDisplay = screen.getByTestId('quota-display')
-    expect(quotaDisplay).toHaveTextContent('残り 78/80回')
     expect(quotaDisplay).toHaveAttribute('data-quota-source', 'local')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 2/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 78/80',
+    )
     expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
-    // No monthly fallback: local-only quota has no server resetAt -> —.
-    expect(screen.getByTestId('quota-reset')).toHaveTextContent('リセット: —')
+    // Local fallback resets at the next JST month start computed from the clock.
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年2月1日 00:00',
+    )
+    expect(screen.getByTestId('quota-reset-basis')).toHaveTextContent(
+      'Reset basis: 1st of every month (JST)',
+    )
+    expect(screen.getByTestId('quota-reset-caveat')).toHaveTextContent(
+      "May not match Aviationstack's own quota reset date",
+    )
     expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
-      'データ提供元更新: —',
+      'Source updated: —',
+    )
+  })
+
+  it('shows — for next reset when server quota is corrupt with resetAt null', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(T0))
+
+    const { provider, fetchFlights } = createStaticProvider(
+      true,
+      [makeLiveRecord('departure', { fetchedAt: T0 })],
+      [makeLiveRecord('arrival', { fetchedAt: T0 })],
+    )
+    const quota = {
+      limit: 80,
+      used: 80,
+      remaining: 0,
+      resetAt: null,
+      period: '2027-01',
+      corrupted: true,
+    }
+    provider.getQuota = vi.fn(
+      async (_signal?: AbortSignal): Promise<typeof quota> => quota,
+    )
+
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    expect(fetchFlights).not.toHaveBeenCalled()
+    expect(screen.getByTestId('quota-display')).toHaveAttribute(
+      'data-quota-source',
+      'server',
+    )
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: —',
     )
   })
 
@@ -1110,8 +1277,8 @@ describe('FlightBoardScreen', () => {
       limit: 80,
       used: 80,
       remaining: 0,
-      resetAt: '2027-02-16T12:00:00.000Z',
-      period: null,
+      resetAt: '2027-01-31T15:00:00.000Z',
+      period: '2027-01',
       corrupted: false,
     }
     provider.getQuota = vi.fn(
@@ -1123,15 +1290,24 @@ describe('FlightBoardScreen', () => {
 
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('board-empty')).toBeInTheDocument()
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 0/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
       'server',
     )
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年2月1日 00:00',
+    )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     const reason = screen.getByTestId('refresh-blocked-reason')
-    expect(reason).toHaveTextContent(/残りが0回のため更新できません/)
-    expect(reason).toHaveTextContent(/1回の更新に1回必要/)
+    expect(reason).toHaveTextContent(
+      'Cannot refresh: 0 requests remaining (1 required per refresh)',
+    )
   })
 
   it('uses active server remaining for per-direction gating and updates the display', async () => {
@@ -1147,8 +1323,8 @@ describe('FlightBoardScreen', () => {
       limit: 80,
       used: 79,
       remaining: 1,
-      resetAt: '2027-02-16T12:00:00.000Z',
-      period: null,
+      resetAt: '2027-01-31T15:00:00.000Z',
+      period: '2027-01',
       corrupted: false,
     }
     const getQuota = vi.fn(
@@ -1162,10 +1338,15 @@ describe('FlightBoardScreen', () => {
     // Mount pair refresh requires 2 requests: blocked with server remaining 1.
     expect(getQuota).toHaveBeenCalledTimes(1)
     expect(fetchFlights).not.toHaveBeenCalled()
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 1/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 79/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 1/80',
+    )
     const button = screen.getByTestId('refresh-button')
     expect(button).not.toBeDisabled()
-    expect(button).toHaveTextContent('出発を更新')
+    expect(button).toHaveTextContent('Refresh Departures')
 
     quota = { ...quota, used: 80, remaining: 0 }
     fireEvent.click(button)
@@ -1174,10 +1355,15 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(1)
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
     expect(getQuota).toHaveBeenCalledTimes(2)
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 0/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     expect(screen.getByTestId('refresh-blocked-reason')).toHaveTextContent(
-      /残りが0回のため更新できません/,
+      /0 requests remaining/,
     )
   })
 
@@ -1190,7 +1376,7 @@ describe('FlightBoardScreen', () => {
       used: 80,
       remaining: 0,
       resetAt: new Date(T0_MS + 5000).toISOString(),
-      period: null,
+      period: '2027-01',
       corrupted: false,
     }
     const { provider, fetchFlights } = createStaticProvider(
@@ -1207,30 +1393,44 @@ describe('FlightBoardScreen', () => {
     await flushPromises()
 
     expect(fetchFlights).not.toHaveBeenCalled()
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 0/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
       'server',
     )
-    expect(screen.getByTestId('quota-source')).toHaveTextContent('サーバー管理')
+    expect(screen.getByTestId('quota-source')).toHaveTextContent(
+      'Server-managed',
+    )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'リセット: 2027/01/01',
+      'Next reset: 2027年1月1日 09:00',
     )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     expect(screen.getByTestId('refresh-blocked-reason')).toHaveTextContent(
-      /残りが0回のため更新できません/,
+      /0 requests remaining/,
     )
 
     // Clock passes resetAt: the server snapshot is stale, so re-evaluate it
     // against the clock and fall back to the local counter immediately.
     await advanceTimersAsync(5000)
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 80/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 0/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 80/80',
+    )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
       'local',
     )
     expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
-    expect(screen.getByTestId('quota-reset')).toHaveTextContent('リセット: —')
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年2月1日 00:00',
+    )
     expect(screen.getByTestId('refresh-button')).not.toBeDisabled()
     expect(
       screen.queryByTestId('refresh-blocked-reason'),
@@ -1241,10 +1441,1311 @@ describe('FlightBoardScreen', () => {
     // The expired snapshot no longer blocks the per-direction refresh.
     expect(fetchFlights).toHaveBeenCalledTimes(1)
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
-    expect(screen.getByTestId('quota-display')).toHaveTextContent('残り 79/80回')
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 1/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 79/80',
+    )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
       'local',
     )
+  })
+
+  it('updates used/remaining and next reset across the JST month boundary using the local fallback', async () => {
+    vi.useFakeTimers()
+    // 2027-01-31 23:59:58 JST (still January in JST and UTC).
+    vi.setSystemTime(new Date('2027-01-31T14:59:58.000Z'))
+    const storage = new MemoryStorage()
+    storage.setItem(
+      RATE_LIMIT_STORAGE_KEY,
+      JSON.stringify({
+        month: '2027-01',
+        count: 80,
+        lastManualFetchAt: Date.parse('2027-01-31T14:00:00.000Z'),
+      }),
+    )
+    const { provider, fetchFlights } = createStaticProvider(
+      true,
+      [makeLiveRecord('departure')],
+      [makeLiveRecord('arrival')],
+    )
+
+    render(<FlightBoardScreen provider={provider} storage={storage} />)
+    await flushPromises()
+    expect(fetchFlights).not.toHaveBeenCalled()
+    expect(screen.getByTestId('quota-display')).toHaveAttribute(
+      'data-quota-source',
+      'local',
+    )
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年2月1日 00:00',
+    )
+    expect(screen.getByTestId('quota-reset-basis')).toHaveTextContent(
+      'Reset basis: 1st of every month (JST)',
+    )
+    expect(screen.getByTestId('quota-reset-caveat')).toHaveTextContent(
+      "May not match Aviationstack's own quota reset date",
+    )
+    expect(screen.getByTestId('refresh-blocked-reason')).toBeInTheDocument()
+
+    // 2027-01-31T15:00:00Z = 2027-02-01 00:00 JST -> new local month.
+    await advanceTimersAsync(2000)
+    expect(screen.getByTestId('quota-display')).toHaveAttribute(
+      'data-quota-source',
+      'local',
+    )
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 0/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 80/80',
+    )
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年3月1日 00:00',
+    )
+    expect(
+      screen.queryByTestId('refresh-blocked-reason'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('drops an expired server quota snapshot at the JST month boundary and updates the display', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-31T14:59:58.000Z'))
+    const { provider, fetchFlights } = createStaticProvider(
+      true,
+      [makeLiveRecord('departure')],
+      [makeLiveRecord('arrival')],
+    )
+    const quota = {
+      limit: 80,
+      used: 80,
+      remaining: 0,
+      resetAt: '2027-01-31T15:00:00.000Z',
+      period: '2027-01',
+      corrupted: false,
+    }
+    provider.getQuota = vi.fn(
+      async (_signal?: AbortSignal): Promise<typeof quota> => quota,
+    )
+
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    expect(fetchFlights).not.toHaveBeenCalled()
+    expect(screen.getByTestId('quota-display')).toHaveAttribute(
+      'data-quota-source',
+      'server',
+    )
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 80/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 0/80',
+    )
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年2月1日 00:00',
+    )
+    expect(screen.getByTestId('quota-source')).toBeInTheDocument()
+
+    // 2027-01-31T15:00:00Z = 2027-02-01 00:00 JST -> snapshot inactive.
+    await advanceTimersAsync(2000)
+    expect(screen.getByTestId('quota-display')).toHaveAttribute(
+      'data-quota-source',
+      'local',
+    )
+    expect(screen.getByTestId('quota-used')).toHaveTextContent(
+      'Monthly usage: 0/80',
+    )
+    expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
+      'Remaining: 80/80',
+    )
+    expect(screen.getByTestId('quota-reset')).toHaveTextContent(
+      'Next reset: 2027年3月1日 00:00',
+    )
+    expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
+  })
+
+  it('sorts visible rows: upcoming by time, completed/past below, unknown time last', async () => {
+    vi.useFakeTimers()
+    // 2027-01-01 11:00 JST
+    vi.setSystemTime(new Date('2027-01-01T02:00:00.000Z'))
+
+    const departures = [
+      makeDemoRecord('departure', {
+        flightId: 'dep-past',
+        flightNumber: 'DM101',
+        scheduledTime: '2027-01-01T01:00:00.000Z', // 10:00 JST (past)
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-late',
+        flightNumber: 'DM102',
+        scheduledTime: '2027-01-01T04:00:00.000Z', // 13:00 JST
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-unknown',
+        flightNumber: 'DM103',
+        scheduledTime: null,
+        estimatedTime: null,
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-departed',
+        flightNumber: 'DM104',
+        scheduledTime: '2027-01-01T05:00:00.000Z', // 14:00 JST, completed by status
+        status: 'Departed',
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-early',
+        flightNumber: 'DM105',
+        scheduledTime: '2027-01-01T03:00:00.000Z', // 12:00 JST
+      }),
+    ]
+    const { provider } = createStaticProvider(false, departures, [
+      makeDemoRecord('arrival'),
+    ])
+
+    render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+    await flushPromises()
+
+    expect(visibleRowIds()).toEqual([
+      'dep-early',
+      'dep-late',
+      'dep-past',
+      'dep-departed',
+      'dep-unknown',
+    ])
+  })
+
+  it('keeps time order when route filters and local search are applied', async () => {
+    vi.useFakeTimers()
+    // 2027-01-01 11:00 JST
+    vi.setSystemTime(new Date('2027-01-01T02:00:00.000Z'))
+
+    const departures = [
+      makeDemoRecord('departure', {
+        flightId: 'dep-dom-late',
+        flightNumber: 'NH103',
+        destination: 'ITM',
+        domesticOrInternational: 'domestic',
+        scheduledTime: '2027-01-01T04:00:00.000Z', // 13:00 JST
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-intl-mid',
+        flightNumber: 'NH105',
+        destination: 'JFK',
+        domesticOrInternational: 'international',
+        scheduledTime: '2027-01-01T03:30:00.000Z', // 12:30 JST
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-dom-early',
+        flightNumber: 'NH101',
+        destination: 'ITM',
+        domesticOrInternational: 'domestic',
+        scheduledTime: '2027-01-01T03:00:00.000Z', // 12:00 JST
+      }),
+    ]
+    const { provider, fetchFlights } = createStaticProvider(false, departures, [
+      makeDemoRecord('arrival'),
+    ])
+
+    render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+    await flushPromises()
+    expect(visibleRowIds()).toEqual([
+      'dep-dom-early',
+      'dep-intl-mid',
+      'dep-dom-late',
+    ])
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /DOMESTIC/ }))
+    expect(visibleRowIds()).toEqual(['dep-dom-early', 'dep-dom-late'])
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /INTERNATIONAL/ }))
+    expect(visibleRowIds()).toEqual(['dep-intl-mid'])
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /ALL/ }))
+    expect(visibleRowIds()).toEqual([
+      'dep-dom-early',
+      'dep-intl-mid',
+      'dep-dom-late',
+    ])
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'NH10' },
+    })
+    expect(visibleRowIds()).toEqual([
+      'dep-dom-early',
+      'dep-intl-mid',
+      'dep-dom-late',
+    ])
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+  })
+
+  it('re-sorts rows after a refresh changes a flight to delayed (mock provider only)', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(T0))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    const dep1v1 = makeLiveRecord('departure', {
+      flightId: 'dep-1',
+      flightNumber: 'NH101',
+      scheduledTime: '2027-01-01T01:00:00.000Z', // 10:00 JST
+      estimatedTime: null,
+      status: 'Scheduled',
+      fetchedAt: T0,
+    })
+    const dep2 = makeLiveRecord('departure', {
+      flightId: 'dep-2',
+      flightNumber: 'NH102',
+      scheduledTime: '2027-01-01T01:30:00.000Z', // 10:30 JST
+      estimatedTime: null,
+      status: 'Scheduled',
+      fetchedAt: T0,
+    })
+    const dep1v2 = makeLiveRecord('departure', {
+      flightId: 'dep-1',
+      flightNumber: 'NH101',
+      scheduledTime: '2027-01-01T01:00:00.000Z', // 10:00 JST
+      estimatedTime: '2027-01-01T02:00:00.000Z', // 11:00 JST after delay
+      status: 'Delayed',
+      fetchedAt: new Date(T0_MS + MANUAL_COOLDOWN_MS).toISOString(),
+    })
+    const arrival = makeLiveRecord('arrival', {
+      flightId: 'arr-1',
+      flightNumber: 'NH201',
+      scheduledTime: '2027-01-01T01:20:00.000Z',
+      fetchedAt: T0,
+    })
+
+    let refreshed = false
+    const { provider, fetchFlights } = createMockProvider(true, (direction) => {
+      if (direction === 'arrival') return [arrival]
+      return refreshed ? [dep1v2, dep2] : [dep1v1, dep2]
+    })
+
+    render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+    await flushPromises()
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+    expect(visibleRowIds()).toEqual(['dep-1', 'dep-2'])
+
+    await advanceTimersAsync(MANUAL_COOLDOWN_MS)
+    refreshed = true
+    fireEvent.click(screen.getByTestId('refresh-button'))
+    await flushPromises()
+
+    expect(fetchFlights).toHaveBeenCalledTimes(3)
+    expect(fetchFlights.mock.calls[2][0]).toBe('departure')
+    expect(visibleRowIds()).toEqual(['dep-2', 'dep-1'])
+    expect(screen.getByTestId('flight-row-dep-1')).toHaveTextContent('Delayed')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('moves a flight below upcoming rows when the 1s JST clock passes its time without fetching', async () => {
+    vi.useFakeTimers()
+    // 2027-01-01 10:59:58 JST
+    vi.setSystemTime(new Date('2027-01-01T01:59:58.000Z'))
+
+    const departures = [
+      makeDemoRecord('departure', {
+        flightId: 'dep-leaving-soon',
+        flightNumber: 'DM101',
+        scheduledTime: '2027-01-01T02:00:00.000Z', // 11:00:00 JST
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-later',
+        flightNumber: 'DM102',
+        scheduledTime: '2027-01-01T02:30:00.000Z', // 11:30 JST
+      }),
+    ]
+    const { provider, fetchFlights } = createStaticProvider(false, departures, [
+      makeDemoRecord('arrival'),
+    ])
+
+    render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+    await flushPromises()
+    expect(visibleRowIds()).toEqual(['dep-leaving-soon', 'dep-later'])
+
+    // 10:59:59 JST — still upcoming.
+    await advanceTimersAsync(1000)
+    expect(visibleRowIds()).toEqual(['dep-leaving-soon', 'dep-later'])
+
+    // 11:00:01 JST — effective time is now in the past, so it drops below.
+    await advanceTimersAsync(2000)
+    expect(visibleRowIds()).toEqual(['dep-later', 'dep-leaving-soon'])
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('FlightBoardScreen language cycle', () => {
+  function useFakeBoardClock() {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(T0))
+  }
+
+  function demoBoard() {
+    const departure = makeDemoRecord('departure', {
+      flightId: 'lang-dep-1',
+      flightNumber: 'DM101',
+      destination: 'ITM',
+    })
+    const arrival = makeDemoRecord('arrival', {
+      flightId: 'lang-arr-1',
+      flightNumber: 'DM201',
+      origin: 'ITM',
+    })
+    return createStaticProvider(false, [departure], [arrival])
+  }
+
+  it('starts in English, toggles to Japanese at 6s, back to English at 12s, and repeats', async () => {
+    useFakeBoardClock()
+    const { provider, fetchFlights } = demoBoard()
+    const onBack = vi.fn()
+    render(
+      <FlightBoardScreen
+        provider={provider}
+        storage={new MemoryStorage()}
+        onBack={onBack}
+      />,
+    )
+    await flushPromises()
+
+    // Initial English only.
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(screen.getByText('TOKYO INTERNATIONAL AIRPORT')).toBeInTheDocument()
+    expect(screen.queryByText('羽田空港')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /戻る/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('direction-departure')).toHaveTextContent(
+      'DEPARTURES',
+    )
+    expect(screen.getByTestId('direction-arrival')).toHaveTextContent(
+      'ARRIVALS',
+    )
+    expect(screen.queryByText('出発')).not.toBeInTheDocument()
+    expect(screen.getByTestId('filter-all')).toHaveTextContent('ALL')
+    expect(screen.getByTestId('filter-domestic')).toHaveTextContent('DOMESTIC')
+    expect(screen.getByTestId('filter-international')).toHaveTextContent(
+      'INTERNATIONAL',
+    )
+    expect(screen.queryByText('すべて')).not.toBeInTheDocument()
+    expect(screen.queryByText('国内線')).not.toBeInTheDocument()
+
+    expect(
+      screen.getByRole('region', { name: 'Display switch and search' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', {
+        name: 'Switch between departures and arrivals',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', {
+        name: 'Filter domestic and international flights',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Search')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveAttribute(
+      'placeholder',
+      'Flight no., airline, destination, status',
+    )
+    expect(
+      document.querySelector('.fb-iata')?.getAttribute('aria-label'),
+    ).toBe('Airport code HND')
+    expect(
+      screen.getByTestId('jst-clock').getAttribute('aria-label'),
+    ).toMatch(/^Current time \d{2}:\d{2}:\d{2} JST$/)
+    expect(
+      screen.getByRole('region', { name: 'Flight list' }),
+    ).toBeInTheDocument()
+    expect(document.querySelector('caption')?.textContent).toBe(
+      'Haneda Airport departures',
+    )
+    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveAttribute(
+      'title',
+      'Click to show flight details',
+    )
+
+    expect(
+      screen.getAllByRole('columnheader').map((th) => th.textContent),
+    ).toEqual([
+      'TIME',
+      'DESTINATION',
+      'AIRLINE',
+      'FLIGHT',
+      'CODESHARE',
+      'TERMINAL',
+      'GATE',
+      'INFORMATION',
+    ])
+    expect(screen.queryByText('時刻')).not.toBeInTheDocument()
+    expect(screen.getByTestId('demo-notice')).toHaveTextContent(
+      'DEMO DISPLAY: Not real flight information',
+    )
+    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
+      'Refresh Departures',
+    )
+    expect(screen.getByTestId('quota-display')).toHaveTextContent(
+      'DEMO (no network)',
+    )
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      'Showing 1 of 1 flights',
+    )
+    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveTextContent(
+      'Scheduled',
+    )
+    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveTextContent(
+      'DOMESTIC',
+    )
+    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveTextContent(
+      'Osaka',
+    )
+    expect(document.querySelector('.fb-footer')).toHaveTextContent(
+      'All times are shown in Japan Standard Time (Asia/Tokyo).',
+    )
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    // 5999ms: still English.
+    await advanceTimersAsync(5999)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+
+    // 6s: Japanese only.
+    await advanceTimersAsync(1)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(screen.getByText('東京国際空港')).toBeInTheDocument()
+    expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
+    expect(screen.queryByText('TOKYO INTERNATIONAL AIRPORT')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /戻る/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('direction-departure')).toHaveTextContent('出発')
+    expect(screen.getByTestId('direction-arrival')).toHaveTextContent('到着')
+    expect(screen.queryByText('DEPARTURES')).not.toBeInTheDocument()
+    expect(screen.queryByText('ARRIVALS')).not.toBeInTheDocument()
+    expect(screen.getByTestId('filter-all')).toHaveTextContent('すべて')
+    expect(screen.getByTestId('filter-domestic')).toHaveTextContent('国内線')
+    expect(screen.getByTestId('filter-international')).toHaveTextContent(
+      '国際線',
+    )
+    expect(screen.queryByText('ALL')).not.toBeInTheDocument()
+    expect(screen.queryByText('DOMESTIC')).not.toBeInTheDocument()
+
+    expect(
+      screen.getByRole('region', { name: '表示切替と検索' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: '出発・到着の切替' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: '国内・国際の絞り込み' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('検索')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveAttribute(
+      'placeholder',
+      '便名・航空会社・行先・ステータス',
+    )
+    expect(
+      document.querySelector('.fb-iata')?.getAttribute('aria-label'),
+    ).toBe('空港コード HND')
+    expect(
+      screen.getByTestId('jst-clock').getAttribute('aria-label'),
+    ).toMatch(/^現在時刻 \d{2}:\d{2}:\d{2} JST$/)
+    expect(
+      screen.getByRole('region', { name: '便一覧' }),
+    ).toBeInTheDocument()
+    expect(document.querySelector('caption')?.textContent).toBe(
+      '羽田空港 出発便一覧',
+    )
+    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveAttribute(
+      'title',
+      'クリックで便の詳細を表示',
+    )
+
+    expect(
+      screen.getAllByRole('columnheader').map((th) => th.textContent),
+    ).toEqual([
+      '時刻',
+      '行先',
+      '航空会社',
+      '便名',
+      'コードシェア便',
+      'ターミナル',
+      '搭乗口',
+      '運航情報',
+    ])
+    expect(screen.queryByText('TIME')).not.toBeInTheDocument()
+    expect(screen.getByTestId('demo-notice')).toHaveTextContent(
+      'DEMO表示：実在の運航情報ではありません',
+    )
+    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
+      '出発を更新',
+    )
+    expect(screen.getByTestId('quota-display')).toHaveTextContent(
+      'DEMO（通信なし）',
+    )
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      '表示中 1 件 / 全 1 件',
+    )
+    const rowJa = screen.getByTestId('flight-row-lang-dep-1')
+    expect(rowJa).toHaveTextContent('定刻')
+    expect(rowJa).not.toHaveTextContent('Scheduled')
+    expect(rowJa).toHaveTextContent('国内線')
+    expect(rowJa).not.toHaveTextContent('DOMESTIC')
+    expect(rowJa).toHaveTextContent('大阪')
+    expect(rowJa).not.toHaveTextContent('Osaka')
+    expect(rowJa.querySelector('.fb-airport-code')).toHaveTextContent('ITM')
+    expect(rowJa.querySelector('.fb-time-main')).toHaveTextContent('10:00')
+    expect(rowJa.querySelector('.fb-flight-number')).toHaveTextContent('DM101')
+    expect(document.querySelector('.fb-footer')).toHaveTextContent(
+      '全時刻は日本時間 (Asia/Tokyo) 表示です。',
+    )
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    // 12s: back to English.
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(screen.queryByText('羽田空港')).not.toBeInTheDocument()
+    expect(screen.getByTestId('filter-all')).toHaveTextContent('ALL')
+    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveTextContent(
+      'Scheduled',
+    )
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      'Showing 1 of 1 flights',
+    )
+
+    // 18s: Japanese again (cycle repeats).
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
+
+    // 24s: English again.
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+  })
+
+  it('localizes departure sublabels, gate change, headers, tooltip, and modal while keeping values identical', async () => {
+    useFakeBoardClock()
+    const departure = makeDemoRecord('departure', {
+      flightId: 'departure-detail-1',
+      flightNumber: 'DM405',
+      airlineName: 'DEMO AIR',
+      airlineCode: 'DM',
+      codeshareText: 'DEMO SHARE AD777',
+      origin: 'HND',
+      destination: 'ITM',
+      domesticOrInternational: 'domestic',
+      scheduledTime: '2027-01-01T01:00:00.000Z', // 10:00 JST
+      estimatedTime: '2027-01-01T01:20:00.000Z', // 10:20 JST
+      actualTime: '2027-01-01T01:10:00.000Z', // 10:10 JST
+      terminal: '2',
+      gate: 'A2',
+      gateChangedFrom: 'A1',
+      status: 'Delayed',
+      remarks: 'DEMO REMARK',
+      source: 'demo',
+    })
+    const { provider } = createStaticProvider(false, [departure], [
+      makeDemoRecord('arrival'),
+    ])
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    const row = screen.getByTestId('flight-row-departure-detail-1')
+    expect(row.querySelector('.fb-time-main')).toHaveTextContent('10:00')
+    expect(row.querySelector('.fb-time-actual')).toHaveTextContent(
+      'Actual 10:10',
+    )
+    expect(row.querySelector('.fb-time-estimated')).toHaveTextContent(
+      'Estimated 10:20',
+    )
+    expect(row.querySelector('.fb-airport-code')).toHaveTextContent('ITM')
+    expect(row.querySelector('.fb-airport-en')).toHaveTextContent('Osaka')
+    expect(row.querySelector('.fb-route-tag')).toHaveTextContent('DOMESTIC')
+    expect(row.querySelector('.fb-gate-changed')).toHaveTextContent(
+      'Changed (was A1)',
+    )
+    expect(row.querySelector('.fb-gate')).toHaveTextContent('A2')
+    expect(row.querySelector('.fb-status-label')).toHaveTextContent('Delayed')
+
+    await advanceTimersAsync(6000)
+    const rowJa = screen.getByTestId('flight-row-departure-detail-1')
+    expect(rowJa.querySelector('.fb-time-main')).toHaveTextContent('10:00')
+    expect(rowJa.querySelector('.fb-time-actual')).toHaveTextContent(
+      '実績 10:10',
+    )
+    expect(rowJa.querySelector('.fb-time-estimated')).toHaveTextContent(
+      '推定 10:20',
+    )
+    expect(rowJa.querySelector('.fb-airport-code')).toHaveTextContent('ITM')
+    expect(rowJa.querySelector('.fb-airport-en')).toHaveTextContent('大阪')
+    expect(rowJa.querySelector('.fb-route-tag')).toHaveTextContent('国内線')
+    expect(rowJa.querySelector('.fb-gate-changed')).toHaveTextContent(
+      '変更（旧 A1）',
+    )
+    expect(rowJa.querySelector('.fb-gate')).toHaveTextContent('A2')
+    expect(rowJa.querySelector('.fb-status-label')).toHaveTextContent('遅延')
+    expect(rowJa.querySelector('.fb-flight-number')).toHaveTextContent('DM405')
+    expect(rowJa.querySelector('.fb-codeshare')).toHaveTextContent(
+      'DEMO SHARE AD777',
+    )
+    expect(rowJa.querySelector('.fb-terminal')).toHaveTextContent('2')
+    expect(rowJa).toHaveAttribute('title', 'クリックで便の詳細を表示')
+
+    // Modal opened in Japanese.
+    fireEvent.click(rowJa)
+    let dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('便詳細')
+    expect(screen.getByTestId('detail-flightNumber')).toHaveTextContent('DM405')
+    expect(screen.getByTestId('detail-airlineName')).toHaveTextContent(
+      'DEMO AIR',
+    )
+    expect(screen.getByTestId('detail-airlineCode')).toHaveTextContent('DM')
+    expect(screen.getByTestId('detail-codeshareText')).toHaveTextContent(
+      'DEMO SHARE AD777',
+    )
+    expect(screen.getByTestId('detail-direction')).toHaveTextContent('出発')
+    expect(screen.getByTestId('detail-routeType')).toHaveTextContent('国内線')
+    expect(screen.getByTestId('detail-origin')).toHaveTextContent('HND (東京)')
+    expect(screen.getByTestId('detail-destination')).toHaveTextContent(
+      'ITM (大阪)',
+    )
+    expect(screen.getByTestId('detail-status')).toHaveTextContent('遅延')
+    expect(screen.getByTestId('detail-scheduledTime')).toHaveTextContent('10:00')
+    expect(screen.getByTestId('detail-estimatedTime')).toHaveTextContent('10:20')
+    expect(screen.getByTestId('detail-actualTime')).toHaveTextContent('10:10')
+    expect(screen.getByTestId('detail-terminal')).toHaveTextContent('2')
+    expect(screen.getByTestId('detail-gate')).toHaveTextContent('A2')
+    expect(screen.getByTestId('detail-gate')).toHaveTextContent('（旧: A1）')
+    expect(screen.getByTestId('detail-source')).toHaveTextContent(
+      'DEMO（架空のサンプルデータ）',
+    )
+    expect(within(dialog).getByText('便名')).toBeInTheDocument()
+    expect(within(dialog).getByText('搭乗口')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '閉じる' }),
+    ).toBeInTheDocument()
+
+    // Switching language while modal is open updates labels only.
+    await advanceTimersAsync(6000)
+    dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Flight details')
+    expect(screen.getByTestId('detail-direction')).toHaveTextContent(
+      'DEPARTURES',
+    )
+    expect(screen.getByTestId('detail-routeType')).toHaveTextContent('DOMESTIC')
+    expect(screen.getByTestId('detail-origin')).toHaveTextContent(
+      'HND (Tokyo)',
+    )
+    expect(screen.getByTestId('detail-destination')).toHaveTextContent(
+      'ITM (Osaka)',
+    )
+    expect(screen.getByTestId('detail-status')).toHaveTextContent('Delayed')
+    expect(screen.getByTestId('detail-flightNumber')).toHaveTextContent('DM405')
+    expect(screen.getByTestId('detail-scheduledTime')).toHaveTextContent('10:00')
+    expect(screen.getByTestId('detail-estimatedTime')).toHaveTextContent('10:20')
+    expect(screen.getByTestId('detail-actualTime')).toHaveTextContent('10:10')
+    expect(screen.getByTestId('detail-terminal')).toHaveTextContent('2')
+    expect(screen.getByTestId('detail-gate')).toHaveTextContent('A2')
+    expect(screen.getByTestId('detail-gate')).toHaveTextContent('(was: A1)')
+    expect(screen.getByTestId('detail-source')).toHaveTextContent(
+      'DEMO (fictional sample data)',
+    )
+    expect(within(dialog).getByText('Flight number')).toBeInTheDocument()
+    expect(within(dialog).getByText('Gate')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('flight-detail-close'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('switches arrival columns and labels between English and Japanese', async () => {
+    useFakeBoardClock()
+    const arrival = makeDemoRecord('arrival', {
+      flightId: 'arrival-lang-1',
+      flightNumber: 'DM501',
+      origin: 'ITM',
+      destination: 'HND',
+      scheduledTime: '2027-01-01T01:00:00.000Z', // 10:00 JST
+      estimatedTime: '2027-01-01T01:30:00.000Z', // 10:30 JST
+      status: 'Delayed',
+      remarks: 'ARRIVAL DATA',
+      terminal: '1',
+      gate: 'B11',
+    })
+    const { provider, fetchFlights } = createStaticProvider(
+      false,
+      [makeDemoRecord('departure')],
+      [arrival],
+    )
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    fireEvent.click(screen.getByTestId('direction-arrival'))
+    expect(
+      screen.getAllByRole('columnheader').map((th) => th.textContent),
+    ).toEqual([
+      'SCHEDULED',
+      'ESTIMATED',
+      'ORIGIN',
+      'AIRLINE',
+      'FLIGHT',
+      'CODESHARE',
+      'TERMINAL',
+      'GATE',
+      'REMARKS',
+      'STATUS',
+    ])
+    expect(document.querySelector('caption')?.textContent).toBe(
+      'Haneda Airport arrivals',
+    )
+    let row = screen.getByTestId('flight-row-arrival-lang-1')
+    expect(row.querySelector('.fb-airport-code')).toHaveTextContent('ITM')
+    expect(row.querySelector('.fb-airport-en')).toHaveTextContent('Osaka')
+    expect(row.querySelector('.fb-route-tag')).toHaveTextContent('DOMESTIC')
+    expect(row.querySelector('.fb-status-label')).toHaveTextContent('Delayed')
+    expect(row.querySelector('.fb-cell-scheduled')).toHaveTextContent('10:00')
+    expect(row.querySelector('.fb-cell-estimated')).toHaveTextContent('10:30')
+    expect(row).toHaveTextContent('DM501')
+    expect(row).toHaveTextContent('B11')
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    await advanceTimersAsync(6000)
+    expect(
+      screen.getAllByRole('columnheader').map((th) => th.textContent),
+    ).toEqual([
+      '定刻',
+      '推定時刻',
+      '出発地',
+      '航空会社',
+      '便名',
+      'コードシェア便',
+      'ターミナル',
+      '搭乗口',
+      '備考',
+      '到着状況',
+    ])
+    expect(document.querySelector('caption')?.textContent).toBe(
+      '羽田空港 到着便一覧',
+    )
+    expect(screen.getByTestId('direction-arrival')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    row = screen.getByTestId('flight-row-arrival-lang-1')
+    expect(row.querySelector('.fb-airport-code')).toHaveTextContent('ITM')
+    expect(row.querySelector('.fb-airport-en')).toHaveTextContent('大阪')
+    expect(row.querySelector('.fb-route-tag')).toHaveTextContent('国内線')
+    expect(row.querySelector('.fb-status-label')).toHaveTextContent('遅延')
+    expect(row.querySelector('.fb-cell-scheduled')).toHaveTextContent('10:00')
+    expect(row.querySelector('.fb-cell-estimated')).toHaveTextContent('10:30')
+    expect(row).toHaveTextContent('DM501')
+    expect(row).toHaveTextContent('B11')
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    await advanceTimersAsync(6000)
+    expect(
+      screen.getAllByRole('columnheader').map((th) => th.textContent),
+    ).toEqual([
+      'SCHEDULED',
+      'ESTIMATED',
+      'ORIGIN',
+      'AIRLINE',
+      'FLIGHT',
+      'CODESHARE',
+      'TERMINAL',
+      'GATE',
+      'REMARKS',
+      'STATUS',
+    ])
+    expect(screen.getByTestId('flight-row-arrival-lang-1')).toHaveTextContent(
+      'Osaka',
+    )
+  })
+
+  it('keeps the language timer running across data refresh without resetting it', async () => {
+    useFakeBoardClock()
+    let version = 0
+    const { provider, fetchFlights } = createMockProvider(false, (direction) => {
+      if (direction === 'departure') {
+        return [
+          makeDemoRecord('departure', {
+            flightId: 'refresh-dep',
+            flightNumber: version === 0 ? 'DM601' : 'DM602',
+            destination: 'ITM',
+            ...(version === 0
+              ? {}
+              : {
+                  status: 'Delayed' as const,
+                  estimatedTime: '2027-01-01T02:00:00.000Z', // 11:00 JST
+                }),
+          }),
+        ]
+      }
+      return [
+        makeDemoRecord('arrival', {
+          flightId: 'refresh-arr',
+          flightNumber: 'DM701',
+          origin: 'ITM',
+        }),
+      ]
+    })
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+
+    // 4s into the 6s English stage: data refreshes without any language change.
+    await advanceTimersAsync(4000)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    version = 1
+    fireEvent.click(screen.getByTestId('refresh-button'))
+    await flushPromises()
+    expect(fetchFlights).toHaveBeenCalledTimes(3)
+    expect(screen.getByTestId('flight-row-refresh-dep')).toHaveTextContent(
+      'DM602',
+    )
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+
+    // 2s later (6s from mount) the original interval still fires: Japanese.
+    await advanceTimersAsync(2000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
+    expect(screen.getByTestId('flight-row-refresh-dep')).toHaveTextContent(
+      'DM602',
+    )
+    expect(screen.getByTestId('flight-row-refresh-dep')).toHaveTextContent(
+      '遅延',
+    )
+    expect(screen.getByTestId('flight-row-refresh-dep')).toHaveTextContent(
+      '推定 11:00',
+    )
+
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(fetchFlights).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps the active language through search and route filter changes', async () => {
+    useFakeBoardClock()
+    const departures = [
+      makeDemoRecord('departure', {
+        flightId: 'persist-dom-1',
+        flightNumber: 'DM101',
+        destination: 'ITM',
+        domesticOrInternational: 'domestic',
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'persist-intl-1',
+        flightNumber: 'DM105',
+        destination: 'JFK',
+        domesticOrInternational: 'international',
+      }),
+    ]
+    const { provider, fetchFlights } = createStaticProvider(
+      false,
+      departures,
+      [makeDemoRecord('arrival')],
+    )
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    const searchbox = screen.getByRole('searchbox')
+    fireEvent.change(searchbox, { target: { value: 'DM' } })
+    fireEvent.click(screen.getByTestId('filter-domestic'))
+    expect(visibleRowIds()).toEqual(['persist-dom-1'])
+    expect(searchbox).toHaveValue('DM')
+    expect(screen.getByTestId('filter-domestic')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      'Showing 1 of 2 flights',
+    )
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('DM')
+    expect(screen.getByTestId('filter-domestic')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByTestId('filter-domestic')).toHaveTextContent('国内線')
+    expect(screen.getByTestId('filter-international')).toHaveTextContent(
+      '国際線',
+    )
+    expect(visibleRowIds()).toEqual(['persist-dom-1'])
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      '表示中 1 件 / 全 2 件',
+    )
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('DM')
+    expect(screen.getByTestId('filter-domestic')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(visibleRowIds()).toEqual(['persist-dom-1'])
+    expect(screen.getByTestId('result-count')).toHaveTextContent(
+      'Showing 1 of 2 flights',
+    )
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+
+    // Clearing search while English persists filter state after another cycle.
+    fireEvent.click(screen.getByTestId('search-clear'))
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(visibleRowIds()).toEqual(['persist-dom-1'])
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(screen.getByTestId('filter-domestic')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(visibleRowIds()).toEqual(['persist-dom-1'])
+  })
+
+  it('does not duplicate the language interval on re-renders or refresh', async () => {
+    useFakeBoardClock()
+    const { provider } = demoBoard()
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+    const timersAtMount = vi.getTimerCount()
+
+    // Re-render via local UI state changes while halfway through EN stage.
+    await advanceTimersAsync(3000)
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'DM10' },
+    })
+    fireEvent.click(screen.getByTestId('filter-domestic'))
+    expect(vi.getTimerCount()).toBe(timersAtMount)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+
+    // Exactly one switch at 6s (duplicate timers would toggle twice or early).
+    await advanceTimersAsync(3000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(vi.getTimerCount()).toBe(timersAtMount)
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'DM101' },
+    })
+    expect(vi.getTimerCount()).toBe(timersAtMount)
+    await advanceTimersAsync(5999)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    await advanceTimersAsync(1)
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(vi.getTimerCount()).toBe(timersAtMount)
+  })
+
+  it('stops the language timer on unmount without errors', async () => {
+    useFakeBoardClock()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { provider, fetchFlights } = demoBoard()
+    const { unmount } = render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+    await flushPromises()
+    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    await act(async () => {
+      vi.advanceTimersByTime(18000)
+    })
+    expect(consoleError).not.toHaveBeenCalled()
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('flight-board-screen')).not.toBeInTheDocument()
+  })
+
+  it('keeps times, flight numbers, gates, and other data values identical across languages', async () => {
+    useFakeBoardClock()
+    const departure = makeDemoRecord('departure', {
+      flightId: 'values-dep-1',
+      flightNumber: 'DM901',
+      airlineName: 'DATA AIRLINE',
+      airlineCode: 'D9',
+      codeshareText: 'DATA SHARE D900',
+      origin: 'HND',
+      destination: 'ITM',
+      domesticOrInternational: 'domestic',
+      scheduledTime: '2027-01-01T01:00:00.000Z', // 10:00
+      estimatedTime: '2027-01-01T01:20:00.000Z', // 10:20
+      actualTime: '2027-01-01T01:10:00.000Z', // 10:10
+      terminal: '2',
+      gate: 'A9',
+      status: 'Delayed',
+      remarks: 'DATA REMARK',
+      source: 'demo',
+      sourceUpdatedAt: '2027-01-01T00:00:00.000Z',
+    })
+    const { provider } = createStaticProvider(false, [departure], [
+      makeDemoRecord('arrival'),
+    ])
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    const rowSelectors = [
+      '.fb-time-main',
+      '.fb-flight-number',
+      '.fb-gate',
+      '.fb-terminal',
+      '.fb-codeshare',
+      '.fb-airline-name',
+      '.fb-airline-code-badge',
+      '.fb-remarks',
+      '.fb-airport-code',
+    ]
+    const row = screen.getByTestId('flight-row-values-dep-1')
+    const beforeRow = rowSelectors.map(
+      (selector) => row.querySelector(selector)?.textContent,
+    )
+    const beforeActualDigits =
+      row.querySelector('.fb-time-actual')?.textContent?.match(/\d{2}:\d{2}/)?.[0]
+    const beforeEstimatedDigits =
+      row.querySelector('.fb-time-estimated')?.textContent?.match(
+        /\d{2}:\d{2}/,
+      )?.[0]
+    const lastFetchedDigits =
+      screen
+        .getByTestId('last-fetched')
+        .textContent?.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/)?.[0] ?? ''
+    const sourceUpdatedDigits =
+      screen
+        .getByTestId('source-updated-at')
+        .textContent?.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/)?.[0] ?? ''
+
+    // Open modal in English and capture data field values.
+    fireEvent.click(row)
+    let dialog = screen.getByRole('dialog')
+    const modalSelectors = [
+      'detail-flightNumber',
+      'detail-airlineName',
+      'detail-airlineCode',
+      'detail-codeshareText',
+      'detail-flightDate',
+      'detail-scheduledTime',
+      'detail-estimatedTime',
+      'detail-actualTime',
+      'detail-terminal',
+      'detail-gate',
+      'detail-remarks',
+      'detail-fetchedAt',
+      'detail-sourceUpdatedAt',
+      'detail-flightId',
+    ]
+    const beforeModal = modalSelectors.map(
+      (testId) => within(dialog).getByTestId(testId).textContent,
+    )
+    expect(beforeModal[0]).toBe('DM901')
+    expect(beforeModal[5]).toBe('10:00')
+    expect(beforeModal[6]).toBe('10:20')
+    expect(beforeModal[7]).toBe('10:10')
+    expect(beforeModal[9]).toBe('A9')
+
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    const rowJa = screen.getByTestId('flight-row-values-dep-1')
+    expect(
+      rowSelectors.map(
+        (selector) => rowJa.querySelector(selector)?.textContent,
+      ),
+    ).toEqual(beforeRow)
+    expect(
+      rowJa.querySelector('.fb-time-actual')?.textContent?.match(/\d{2}:\d{2}/)?.[0],
+    ).toBe(beforeActualDigits)
+    expect(
+      rowJa
+        .querySelector('.fb-time-estimated')
+        ?.textContent?.match(/\d{2}:\d{2}/)?.[0],
+    ).toBe(beforeEstimatedDigits)
+    expect(beforeActualDigits).toBe('10:10')
+    expect(beforeEstimatedDigits).toBe('10:20')
+    expect(
+      screen
+        .getByTestId('last-fetched')
+        .textContent?.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/)?.[0],
+    ).toBe(lastFetchedDigits)
+    expect(
+      screen
+        .getByTestId('source-updated-at')
+        .textContent?.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/)?.[0],
+    ).toBe(sourceUpdatedDigits)
+    expect(lastFetchedDigits).toBe('2027-01-01 09:00')
+
+    dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('便詳細')
+    const afterModal = modalSelectors.map(
+      (testId) => within(dialog).getByTestId(testId).textContent,
+    )
+    expect(afterModal).toEqual(beforeModal)
+    expect(within(dialog).getByTestId('detail-status')).toHaveTextContent('遅延')
+    expect(within(dialog).getByTestId('detail-routeType')).toHaveTextContent(
+      '国内線',
+    )
+    expect(screen.getByTestId('result-count')).toHaveTextContent('1')
+  })
+
+  it('never invents a translation for untranslated or unknown cities', async () => {
+    useFakeBoardClock()
+    const departures = [
+      makeDemoRecord('departure', {
+        flightId: 'dep-bzn',
+        flightNumber: 'DM811',
+        destination: 'BZN',
+        domesticOrInternational: 'international',
+      }),
+      makeDemoRecord('departure', {
+        flightId: 'dep-zzz',
+        flightNumber: 'DM812',
+        destination: 'ZZZ',
+        domesticOrInternational: 'domestic',
+      }),
+    ]
+    const { provider } = createStaticProvider(false, departures, [
+      makeDemoRecord('arrival'),
+    ])
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    const bznRow = screen.getByTestId('flight-row-dep-bzn')
+    const zzzRow = screen.getByTestId('flight-row-dep-zzz')
+    expect(bznRow.querySelector('.fb-airport-code')).toHaveTextContent('BZN')
+    expect(bznRow.querySelector('.fb-airport-en')).toHaveTextContent('Bozeman')
+    expect(zzzRow.querySelector('.fb-airport-code')).toHaveTextContent('ZZZ')
+    expect(zzzRow.querySelector('.fb-airport-en')).toBeNull()
+
+    await advanceTimersAsync(6000)
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    const bznRowJa = screen.getByTestId('flight-row-dep-bzn')
+    const zzzRowJa = screen.getByTestId('flight-row-dep-zzz')
+    expect(bznRowJa.querySelector('.fb-airport-code')).toHaveTextContent('BZN')
+    // BZN has an English-only entry (ja: null): fall back to English.
+    expect(bznRowJa.querySelector('.fb-airport-en')).toHaveTextContent(
+      'Bozeman',
+    )
+    expect(bznRowJa.querySelector('.fb-route-tag')).toHaveTextContent('国際線')
+    // Unknown code keeps only the raw code, no invented Japanese name.
+    expect(zzzRowJa.querySelector('.fb-airport-code')).toHaveTextContent('ZZZ')
+    expect(zzzRowJa.querySelector('.fb-airport-en')).toBeNull()
+    expect(zzzRowJa.querySelector('.fb-route-tag')).toHaveTextContent('国内線')
+
+    fireEvent.click(bznRowJa)
+    expect(screen.getByTestId('detail-destination')).toHaveTextContent(
+      'BZN (Bozeman)',
+    )
+    fireEvent.click(screen.getByTestId('flight-detail-close'))
+    fireEvent.click(zzzRowJa)
+    expect(screen.getByTestId('detail-destination').textContent).toBe('ZZZ')
+    fireEvent.click(screen.getByTestId('flight-detail-close'))
+  })
+
+  it('applies the language crossfade class only to translated text elements', async () => {
+    useFakeBoardClock()
+    const departure = makeDemoRecord('departure', {
+      flightId: 'fade-dep-1',
+      flightNumber: 'DM951',
+      destination: 'ITM',
+      scheduledTime: '2027-01-01T01:00:00.000Z',
+      estimatedTime: '2027-01-01T01:20:00.000Z',
+      actualTime: '2027-01-01T01:10:00.000Z',
+      gate: 'A2',
+      gateChangedFrom: 'A1',
+      terminal: '2',
+      codeshareText: 'DEMO SHARE AD951',
+      status: 'Delayed',
+      remarks: 'DATA REMARK',
+    })
+    const { provider } = createStaticProvider(false, [departure], [
+      makeDemoRecord('arrival'),
+    ])
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    // Translated elements are wrapped for the crossfade.
+    expect(document.querySelector('.fb-airport-name .fb-lang-fade')).not.toBeNull()
+    expect(document.querySelector('.fb-airport-sub .fb-lang-fade')).not.toBeNull()
+    expect(document.querySelector('.fb-clock-label .fb-lang-fade')).not.toBeNull()
+    expect(document.querySelectorAll('.fb-toggle-label.fb-lang-fade')).toHaveLength(2)
+    expect(document.querySelectorAll('.fb-filter-label.fb-lang-fade')).toHaveLength(3)
+    expect(document.querySelectorAll('.fb-th-label.fb-lang-fade')).toHaveLength(8)
+    expect(document.querySelector('.fb-refresh-button .fb-lang-fade')).not.toBeNull()
+    expect(document.querySelector('.fb-result-summary .fb-lang-fade')).not.toBeNull()
+    expect(document.querySelector('.fb-footer .fb-lang-fade')).not.toBeNull()
+
+    const row = screen.getByTestId('flight-row-fade-dep-1')
+    expect(row.querySelector('.fb-airport-en')).toHaveClass('fb-lang-fade')
+    expect(row.querySelector('.fb-route-tag')).toHaveClass('fb-lang-fade')
+    expect(row.querySelector('.fb-status-label')).toHaveClass('fb-lang-fade')
+    expect(row.querySelector('.fb-gate-changed')).toHaveClass('fb-lang-fade')
+    expect(row.querySelector('.fb-time-actual')).toHaveClass('fb-lang-fade')
+    expect(row.querySelector('.fb-time-estimated')).toHaveClass('fb-lang-fade')
+
+    // Data values never carry the language crossfade class.
+    for (const selector of [
+      '.fb-time-main',
+      '.fb-flight-number',
+      '.fb-gate',
+      '.fb-terminal',
+      '.fb-codeshare',
+      '.fb-airline-name',
+      '.fb-airline-code-badge',
+      '.fb-airport-code',
+    ]) {
+      expect(row.querySelector(selector)).not.toHaveClass('fb-lang-fade')
+    }
+
+    const titleNode = document.querySelector(
+      '.fb-airport-name .fb-lang-fade',
+    )
+    fireEvent.click(row)
+    const dialog = screen.getByRole('dialog')
+    expect(
+      dialog.querySelector('.fb-modal-title .fb-lang-fade'),
+    ).not.toBeNull()
+    expect(dialog.querySelectorAll('dt .fb-lang-fade').length).toBeGreaterThan(
+      0,
+    )
+    for (const testId of [
+      'detail-flightNumber',
+      'detail-scheduledTime',
+      'detail-estimatedTime',
+      'detail-actualTime',
+      'detail-terminal',
+    ]) {
+      expect(
+        within(dialog).getByTestId(testId).querySelector('.fb-lang-fade'),
+      ).toBeNull()
+    }
+    // The gate value itself is untouched; only its translated change note fades.
+    const modalGate = within(dialog).getByTestId('detail-gate')
+    expect(modalGate.firstChild?.textContent).toBe('A2')
+    expect(modalGate.querySelector('.fb-detail-gate-change')).toHaveClass(
+      'fb-lang-fade',
+    )
+
+    // The keyed wrapper remounts on language switch so the animation restarts.
+    await advanceTimersAsync(6000)
+    const nextTitleNode = document.querySelector(
+      '.fb-airport-name .fb-lang-fade',
+    )
+    expect(nextTitleNode).not.toBe(titleNode)
+    expect(nextTitleNode).toHaveTextContent('羽田空港')
   })
 })

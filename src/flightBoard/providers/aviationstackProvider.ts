@@ -18,6 +18,76 @@ export const DEFAULT_IATA = 'HND'
 export const FLIGHT_PROXY_URL_ENV = 'VITE_FLIGHT_PROXY_URL'
 export const AVIATIONSTACK_PROVIDER_ID = 'aviationstack'
 
+/**
+ * Friendly Japanese messages for the worker's public error classifications.
+ * Kept client-side so a known classification is always rendered as a safe,
+ * friendly message regardless of any extra fields in the proxy response.
+ */
+export const FLIGHT_PROXY_ERROR_MESSAGES = Object.freeze({
+  INVALID_API_KEY: 'APIキーが無効です。',
+  MISSING_API_KEY: 'APIキーが設定されていません。',
+  INACTIVE_ACCOUNT: 'APIアカウントが無効です。アカウントを確認してください。',
+  PLAN_RESTRICTED: '現在の契約プランではこの情報を取得できません。',
+  API_RATE_LIMIT: 'API提供元の利用制限に達しました。',
+  UPSTREAM_TIMEOUT: 'API提供元への通信がタイムアウトしました。',
+  UPSTREAM_NETWORK_ERROR: 'API提供元への通信に失敗しました。',
+  UPSTREAM_SERVER_ERROR: 'API提供元が一時的に応答していません。',
+  INVALID_RESPONSE: 'API提供元から不正な応答を受信しました。',
+  UNKNOWN_ERROR: 'API提供元で不明なエラーが発生しました。',
+}) as Readonly<Record<string, string>>
+
+function friendlyMessageForCode(code: string | null): string | null {
+  if (!code) return null
+  const normalized = code.trim().toUpperCase()
+  return Object.prototype.hasOwnProperty.call(FLIGHT_PROXY_ERROR_MESSAGES, normalized)
+    ? FLIGHT_PROXY_ERROR_MESSAGES[normalized]
+    : null
+}
+
+const UNSAFE_MESSAGE_PATTERN =
+  /(?:https?:\/\/|access_key|api[_-]?key|authorization|bearer\s|token=|key=|[?&][a-z_]+=)/i
+
+/**
+ * Server-provided messages are only used for unknown classifications, and
+ * only when they look like a short plain message (never a URL/query/secret).
+ */
+function isSafeServerMessage(message: string | null): message is string {
+  if (!message) return false
+  const trimmed = message.trim()
+  if (!trimmed || trimmed.length > 200) return false
+  return !UNSAFE_MESSAGE_PATTERN.test(trimmed)
+}
+
+export interface FlightProxyErrorInit {
+  code?: string | null
+  status?: number
+  upstreamStatus?: number | null
+  upstreamCode?: string | null
+  quota?: ServerQuota | null
+}
+
+/**
+ * Error raised for non-2xx flight proxy responses. Carries the parsed safe
+ * error fields without exposing request URLs, headers, or upstream bodies.
+ */
+export class FlightProxyError extends Error {
+  readonly code: string | null
+  readonly status: number
+  readonly upstreamStatus: number | null
+  readonly upstreamCode: string | null
+  readonly quota: ServerQuota | null
+
+  constructor(message: string, init: FlightProxyErrorInit = {}) {
+    super(message)
+    this.name = 'FlightProxyError'
+    this.code = init.code ?? null
+    this.status = init.status ?? 0
+    this.upstreamStatus = init.upstreamStatus ?? null
+    this.upstreamCode = init.upstreamCode ?? null
+    this.quota = init.quota ?? null
+  }
+}
+
 const FLIGHT_STATUSES: ReadonlySet<string> = new Set<FlightStatus>([
   'Scheduled',
   'Delayed',
@@ -404,29 +474,58 @@ export function createAviationstackProvider(
       })
 
       if (!response.ok) {
-        if (response.status === 429) {
-          let quota: ServerQuota | null = null
-          let serverError: string | null = null
-          try {
-            const body: unknown = await response.json()
-            quota = extractServerQuota(body)
-            if (isPlainObject(body)) {
-              serverError = asStringOrNull(body.error)
-            }
-          } catch {
-            // 429 body without a valid JSON quota object is still a quota error.
+        let quota: ServerQuota | null = null
+        let serverError: string | null = null
+        let serverMessage: string | null = null
+        let upstreamStatus: number | null = null
+        let upstreamCode: string | null = null
+        try {
+          const body: unknown = await response.json()
+          quota = extractServerQuota(body)
+          if (isPlainObject(body)) {
+            serverError = asStringOrNull(body.error)
+            serverMessage = asStringOrNull(body.message)
+            upstreamStatus = asNonNegativeIntOrNull(body.upstreamStatus)
+            upstreamCode = asStringOrNull(body.upstreamCode)
           }
-          if (quota) provider.lastQuota = quota
-          const statusText = response.statusText ? ` ${response.statusText}` : ''
+        } catch {
+          // Non-2xx body with missing/invalid JSON still maps to an error below.
+        }
+        if (quota) provider.lastQuota = quota
+
+        const statusText = response.statusText ? ` ${response.statusText}` : ''
+
+        if (response.status === 429) {
+          // Preserve the existing local monthly-quota handling for 429.
           const detail = serverError ? `: ${serverError}` : ''
-          throw new Error(
+          throw new FlightProxyError(
             `Flight proxy request failed: ${response.status}${statusText} (monthly quota exceeded${detail})`,
+            {
+              code: serverError,
+              status: response.status,
+              upstreamStatus,
+              upstreamCode,
+              quota,
+            },
           )
         }
-        const statusText = response.statusText ? ` ${response.statusText}` : ''
-        throw new Error(
-          `Flight proxy request failed: ${response.status}${statusText}`,
-        )
+
+        const friendly = friendlyMessageForCode(serverError)
+        const fallbackServerMessage =
+          friendly === null && isSafeServerMessage(serverMessage)
+            ? serverMessage.trim()
+            : null
+        const message =
+          friendly ??
+          fallbackServerMessage ??
+          `Flight proxy request failed: ${response.status}${statusText}`
+        throw new FlightProxyError(message, {
+          code: serverError,
+          status: response.status,
+          upstreamStatus,
+          upstreamCode,
+          quota,
+        })
       }
 
       let payload: unknown

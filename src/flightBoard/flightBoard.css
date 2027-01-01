@@ -42,6 +42,22 @@
   box-sizing: border-box;
 }
 
+/* Language switch crossfade: applies only to elements wrapping translated
+   text. Starts at 0.55 (never fully transparent), animates opacity only (no
+   layout shift), and is disabled under prefers-reduced-motion. */
+@keyframes fbLangFade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fb-lang-fade {
+  animation: fbLangFade 240ms ease-out;
+}
+
 .fb-screen button {
   font-family: inherit;
   touch-action: manipulation;
@@ -282,9 +298,22 @@
   white-space: nowrap;
 }
 
+.fb-quota-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
 .fb-quota-server {
   color: var(--fb-green);
   font-weight: 700;
+}
+
+.fb-quota-caveat {
+  flex-basis: 100%;
+  text-align: right;
+  color: #8f9baa;
 }
 
 .fb-refresh-reason {
@@ -334,17 +363,19 @@
   border-color: var(--fb-yellow);
 }
 
-.fb-toggle-button .fb-toggle-en {
+.fb-toggle-button .fb-toggle-label {
   font-size: 0.86rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
   line-height: 1.15;
+  white-space: nowrap;
+}
+
+.fb-toggle-button .fb-toggle-en {
+  letter-spacing: 0.08em;
 }
 
 .fb-toggle-button .fb-toggle-ja {
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.15;
+  letter-spacing: 0.04em;
 }
 
 .fb-toggle-button.is-active {
@@ -369,7 +400,9 @@
 .fb-filter-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  min-width: 88px;
   min-height: 42px;
   padding: 0.4rem 0.75rem;
   border-radius: 999px;
@@ -379,15 +412,19 @@
   cursor: pointer;
 }
 
-.fb-filter-button .fb-filter-en {
+.fb-filter-button .fb-filter-label {
   font-size: 0.76rem;
   font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fb-filter-button .fb-filter-en {
   letter-spacing: 0.05em;
 }
 
 .fb-filter-button .fb-filter-ja {
-  font-size: 0.72rem;
-  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .fb-filter-button.is-active {
@@ -573,10 +610,85 @@
 .fb-table {
   width: 100%;
   min-width: 1180px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 15px;
   color: var(--fb-text);
   background: var(--fb-deep);
+}
+
+/* Fixed percentage column widths per direction keep column widths and row
+   heights stable across the EN/JA switch (no reflow when labels change). */
+.fb-col-departure-time {
+  width: 9%;
+}
+
+.fb-col-departure-destination {
+  width: 16%;
+}
+
+.fb-col-departure-airline {
+  width: 14%;
+}
+
+.fb-col-departure-flight {
+  width: 8%;
+}
+
+.fb-col-departure-codeshare {
+  width: 15%;
+}
+
+.fb-col-departure-terminal {
+  width: 8%;
+}
+
+.fb-col-departure-gate {
+  width: 9%;
+}
+
+.fb-col-departure-information {
+  width: 21%;
+}
+
+.fb-col-arrival-scheduled {
+  width: 8%;
+}
+
+.fb-col-arrival-estimated {
+  width: 9%;
+}
+
+.fb-col-arrival-origin {
+  width: 13%;
+}
+
+.fb-col-arrival-airline {
+  width: 14%;
+}
+
+.fb-col-arrival-flight {
+  width: 8%;
+}
+
+.fb-col-arrival-codeshare {
+  width: 12%;
+}
+
+.fb-col-arrival-terminal {
+  width: 7%;
+}
+
+.fb-col-arrival-gate {
+  width: 7%;
+}
+
+.fb-col-arrival-remarks {
+  width: 10%;
+}
+
+.fb-col-arrival-status {
+  width: 12%;
 }
 
 .fb-table thead th {
@@ -588,23 +700,18 @@
   vertical-align: bottom;
 }
 
-.fb-th-en {
+.fb-th-label {
   display: block;
   font-size: 0.76rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   color: var(--fb-yellow);
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .fb-th-ja {
-  display: block;
-  margin-top: 2px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: #bfd7f3;
-  line-height: 1.2;
+  letter-spacing: 0.03em;
 }
 
 .fb-table tbody td {
@@ -656,6 +763,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fb-lang-fade {
+    animation: none;
+  }
+
   .fb-row.flight-row-updated {
     animation: none;
     background-color: rgba(255, 216, 74, 0.2);
@@ -665,7 +776,6 @@
 
 .fb-cell-time {
   font-variant-numeric: tabular-nums;
-  min-width: 98px;
 }
 
 .fb-time-main {
@@ -730,7 +840,6 @@
 }
 
 .fb-cell-airline {
-  max-width: 210px;
   white-space: normal !important;
 }
 
@@ -769,10 +878,6 @@
   font-size: 1.02rem;
 }
 
-.fb-cell-codeshare {
-  min-width: 150px;
-}
-
 .fb-codeshare {
   color: #d9e9ff;
   font-size: 0.88rem;
@@ -783,8 +888,6 @@
 
 .fb-cell-remarks {
   white-space: normal !important;
-  min-width: 180px;
-  max-width: 260px;
 }
 
 .fb-remarks-inline {
@@ -797,7 +900,7 @@
 }
 
 .fb-cell-status {
-  min-width: 120px;
+  min-width: 0;
 }
 
 .fb-terminal {
@@ -850,7 +953,6 @@
 
 .fb-cell-info {
   white-space: normal !important;
-  min-width: 190px;
 }
 
 .fb-status {
@@ -865,16 +967,10 @@
   white-space: nowrap;
 }
 
-.fb-status-ja {
+.fb-status-label {
   font-size: 0.84rem;
   font-weight: 800;
-}
-
-.fb-status-en {
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  opacity: 0.9;
+  line-height: 1.15;
 }
 
 .fb-status-normal {
@@ -1104,6 +1200,10 @@
     text-align: left;
   }
 
+  .fb-quota-caveat {
+    text-align: left;
+  }
+
   .fb-filters {
     padding: 10px;
     gap: 10px;
@@ -1156,14 +1256,6 @@
     font-size: 1.38rem;
   }
 
-  .fb-cell-time {
-    min-width: 84px;
-  }
-
-  .fb-cell-codeshare {
-    min-width: 120px;
-  }
-
   .fb-remarks {
     max-width: 190px;
   }
@@ -1193,9 +1285,17 @@
 }
 
 @media (max-width: 390px) {
-  .fb-toggle-button .fb-toggle-en {
+  .fb-toggle-button .fb-toggle-label {
     font-size: 0.78rem;
     letter-spacing: 0.04em;
+  }
+
+  .fb-filter-button {
+    padding: 0.4rem 0.45rem;
+  }
+
+  .fb-filter-button .fb-filter-label {
+    font-size: 0.72rem;
   }
 
   .fb-clock {

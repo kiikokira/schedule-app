@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatJstDate,
+  formatJstJapaneseDateTime,
   formatJstTime,
   MISSING_VALUE,
   minutesBetween,
@@ -37,6 +38,23 @@ describe('formatJstDate', () => {
     expect(formatJstDate(null)).toBe(MISSING_VALUE)
     expect(formatJstDate(undefined)).toBe(MISSING_VALUE)
     expect(formatJstDate('bad')).toBe(MISSING_VALUE)
+  })
+})
+
+describe('formatJstJapaneseDateTime', () => {
+  it('formats YYYY年M月D日 HH:mm in Asia/Tokyo', () => {
+    expect(formatJstJapaneseDateTime('2027-01-31T15:00:00.000Z')).toBe(
+      '2027年2月1日 00:00',
+    )
+    expect(formatJstJapaneseDateTime('2027-01-15T00:00:00.000Z')).toBe(
+      '2027年1月15日 09:00',
+    )
+  })
+
+  it('returns missing marker for missing or invalid values', () => {
+    expect(formatJstJapaneseDateTime(null)).toBe(MISSING_VALUE)
+    expect(formatJstJapaneseDateTime(undefined)).toBe(MISSING_VALUE)
+    expect(formatJstJapaneseDateTime('bad')).toBe(MISSING_VALUE)
   })
 })
 

@@ -53,26 +53,40 @@ describe('initial state and quota helpers', () => {
     expect(cooldownRemainingMs(T0)).toBe(0)
   })
 
-  it('computes the month key in UTC', () => {
+  it('computes the month key as a JST (Asia/Tokyo) calendar month', () => {
     expect(getMonthKey('2027-01-01T00:00:00.000Z')).toBe('2027-01')
-    expect(getMonthKey('2027-01-31T23:59:59.999Z')).toBe('2027-01')
+    expect(getMonthKey('2027-01-31T14:59:59.999Z')).toBe('2027-01')
+    // 2027-01-31T15:00:00Z is 2027-02-01 00:00 JST even though UTC is Jan.
+    expect(getMonthKey('2027-01-31T15:00:00.000Z')).toBe('2027-02')
     expect(getMonthKey('2027-02-01T00:00:00.000Z')).toBe('2027-02')
-    expect(getMonthKey(new Date('2027-12-31T23:59:59.999Z'))).toBe('2027-12')
+    // Year rollover happens at 2027-12-31T15:00:00Z (2028-01-01 00:00 JST).
+    expect(getMonthKey('2027-12-31T14:59:59.999Z')).toBe('2027-12')
+    expect(getMonthKey('2027-12-31T15:00:00.000Z')).toBe('2028-01')
+    expect(getMonthKey(new Date('2027-12-31T14:59:59.999Z'))).toBe('2027-12')
     expect(getMonthKey(Date.parse('2027-03-15T12:00:00.000Z'))).toBe('2027-03')
   })
 
-  it('computes the next reset timestamp as the start of the next UTC month', () => {
+  it('computes the next reset timestamp as the start of the next JST month', () => {
     expect(nextResetAt('2027-01-15T00:00:00.000Z')).toBe(
-      '2027-02-01T00:00:00.000Z',
+      '2027-01-31T15:00:00.000Z',
     )
-    expect(nextResetAt('2027-01-31T23:59:59.999Z')).toBe(
-      '2027-02-01T00:00:00.000Z',
+    expect(nextResetAt('2027-01-31T14:59:59.999Z')).toBe(
+      '2027-01-31T15:00:00.000Z',
+    )
+    // Already Feb 1 00:00 JST -> next reset is Mar 1 00:00 JST.
+    expect(nextResetAt('2027-01-31T15:00:00.000Z')).toBe(
+      '2027-02-28T15:00:00.000Z',
     )
     expect(nextResetAt(new Date('2027-02-01T00:00:00.000Z'))).toBe(
-      '2027-03-01T00:00:00.000Z',
+      '2027-02-28T15:00:00.000Z',
     )
-    expect(nextResetAt(Date.parse('2027-12-31T23:59:59.999Z'))).toBe(
-      '2028-01-01T00:00:00.000Z',
+    // Year rollover: Dec 2027 JST -> Jan 1 2028 00:00 JST.
+    expect(nextResetAt(Date.parse('2027-12-31T14:59:59.999Z'))).toBe(
+      '2027-12-31T15:00:00.000Z',
+    )
+    // Leap year: Feb 2028 JST -> Mar 1 2028 00:00 JST.
+    expect(nextResetAt('2028-02-29T00:00:00.000Z')).toBe(
+      '2028-02-29T15:00:00.000Z',
     )
   })
 })
@@ -151,11 +165,13 @@ describe('monthly quota', () => {
     expect(canFetch(T0_MS + 120_000, 0)).toBe(false)
   })
 
-  it('resets the count when the month changes but keeps a recent cooldown', () => {
-    const janEnd = '2027-01-31T23:59:30.000Z'
+  it('resets the count at the JST month boundary but keeps a recent cooldown', () => {
+    // 2027-01-31T14:59:30Z = 2027-01-31 23:59:30 JST.
+    const janEnd = '2027-01-31T14:59:30.000Z'
     const janEndMs = Date.parse(janEnd)
     recordFetch(janEnd)
 
+    // 40s later is 2027-02-01 00:00:10 JST (still Jan 31 in UTC).
     const febSoon = janEndMs + 40_000
     const state = getRateLimitState(febSoon)
     expect(state.month).toBe('2027-02')
@@ -169,15 +185,30 @@ describe('monthly quota', () => {
     expect(canFetch(febAfterCooldown)).toBe(true)
   })
 
-  it('starts a new month count from zero on the next recorded fetch', () => {
-    recordFetch('2027-01-31T23:59:00.000Z')
-    const state = recordFetch('2027-02-01T00:00:00.000Z')
+  it('keeps January JST during the last UTC day before the JST month boundary', () => {
+    recordFetch('2027-01-31T14:59:00.000Z') // 23:59 JST
+    expect(getRateLimitState('2027-01-31T14:59:30.000Z')).toMatchObject({
+      month: '2027-01',
+      count: 1,
+    })
+    expect(remainingQuota('2027-01-31T14:59:30.000Z')).toBe(79)
+
+    expect(getRateLimitState('2027-01-31T15:00:00.000Z')).toMatchObject({
+      month: '2027-02',
+      count: 0,
+    })
+    expect(remainingQuota('2027-01-31T15:00:00.000Z')).toBe(80)
+  })
+
+  it('starts a new JST month count from zero on the next recorded fetch', () => {
+    recordFetch('2027-01-31T14:59:00.000Z') // 2027-01-31 23:59 JST
+    const state = recordFetch('2027-01-31T15:00:00.000Z') // 2027-02-01 00:00 JST
     expect(state).toEqual({
       month: '2027-02',
       count: 1,
-      lastManualFetchAt: Date.parse('2027-02-01T00:00:00.000Z'),
+      lastManualFetchAt: Date.parse('2027-01-31T15:00:00.000Z'),
     })
-    expect(remainingQuota('2027-02-01T00:05:00.000Z')).toBe(79)
+    expect(remainingQuota('2027-01-31T15:05:00.000Z')).toBe(79)
   })
 })
 

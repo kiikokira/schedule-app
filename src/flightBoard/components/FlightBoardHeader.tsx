@@ -3,9 +3,17 @@ import {
   type FlightBoardMode,
   type FlightBoardStatus,
 } from '../hooks/useFlightBoard'
+import type { BoardLanguage } from '../hooks/useLanguageCycle'
 import type { FlightDirection, ServerQuota } from '../types/flight'
-import { MONTHLY_LIMIT } from '../services/rateLimit'
-import { MISSING_VALUE, formatJstDate, formatJstTime } from '../utils/time'
+import { MONTHLY_LIMIT, nextResetAt } from '../services/rateLimit'
+import { getBoardLabels } from '../utils/labels'
+import {
+  MISSING_VALUE,
+  formatJstDate,
+  formatJstJapaneseDateTime,
+  formatJstTime,
+} from '../utils/time'
+import LanguageText from './LanguageText'
 
 export type BoardBadgeTone =
   | 'live'
@@ -72,14 +80,8 @@ function formatLastFetched(iso: string | null): string {
   return `${date} ${time}`
 }
 
-/** Formats a reset timestamp as `YYYY/MM/DD` in JST. */
-function formatResetDate(iso: string | null): string {
-  if (!iso) return MISSING_VALUE
-  const date = formatJstDate(iso)
-  return date === MISSING_VALUE ? MISSING_VALUE : date.replace(/-/g, '/')
-}
-
 export interface FlightBoardHeaderProps {
+  language: BoardLanguage
   clock: Date
   mode: FlightBoardMode
   /** Clock-aware effective status (resolveFlightBoardStatus result). */
@@ -101,6 +103,7 @@ export interface FlightBoardHeaderProps {
 }
 
 export function FlightBoardHeader({
+  language,
   clock,
   mode,
   status,
@@ -117,9 +120,29 @@ export function FlightBoardHeader({
   onBack,
 }: FlightBoardHeaderProps) {
   const badge = getBoardBadge(mode, status)
+  const labels = getBoardLabels(language).header
   const clockText = formatJstClock(clock)
-  // Reset comes from the server's rolling resetAt; null/unknown renders as —.
-  const resetDate = formatResetDate(quotaResetAt)
+
+  // Actual quota values from the server while active, else the local JST
+  // monthly fallback. Limit comes from the server quota when present.
+  const quotaLimit =
+    serverQuota && Number.isFinite(serverQuota.limit) && serverQuota.limit > 0
+      ? serverQuota.limit
+      : MONTHLY_LIMIT
+  const quotaRemainingValue = Math.max(
+    0,
+    Math.min(quotaLimit, quotaRemaining),
+  )
+  const quotaUsedValue = serverQuota
+    ? Math.max(0, Math.min(quotaLimit, serverQuota.used))
+    : Math.max(0, quotaLimit - quotaRemainingValue)
+
+  // Server resetAt is authoritative while the snapshot is active; a null
+  // server resetAt renders as —. With no server quota (local fallback), the
+  // local JST monthly counter resets at the next JST month start from clock.
+  const resetIso =
+    quotaResetAt ?? (serverQuota ? null : nextResetAt(clock.getTime()))
+  const resetText = formatJstJapaneseDateTime(resetIso)
 
   const requestsNeeded = Math.max(1, refreshRequests)
   const quotaBlocked = mode === 'live' && quotaRemaining < requestsNeeded
@@ -128,17 +151,17 @@ export function FlightBoardHeader({
 
   const idleRefreshLabel =
     refreshDirection === 'departure'
-      ? '出発を更新'
+      ? labels.refreshDeparture
       : refreshDirection === 'arrival'
-        ? '到着を更新'
-        : '更新'
+        ? labels.refreshArrival
+        : labels.refresh
 
   let blockedReason: string | null = null
   if (quotaBlocked) {
-    blockedReason = `リクエストの残りが${quotaRemaining}回のため更新できません（1回の更新に${requestsNeeded}回必要）`
+    blockedReason = labels.quotaBlocked(quotaRemaining, requestsNeeded)
   } else if (cooldownBlocked) {
     const seconds = Math.max(1, Math.ceil(cooldownRemainingMs / 1000))
-    blockedReason = `クールダウン中です。あと${seconds}秒後に更新できます`
+    blockedReason = labels.cooldownBlocked(seconds)
   }
 
   return (
@@ -151,29 +174,38 @@ export function FlightBoardHeader({
             data-testid="flight-board-back"
             onClick={onBack}
           >
-            ← 戻る
+            <LanguageText language={language}>{labels.back}</LanguageText>
           </button>
         ) : null}
 
         <div className="fb-title">
           <div className="fb-title-main">
-            <h1 className="fb-airport-name">HANEDA AIRPORT</h1>
-            <span className="fb-iata" aria-label="空港コード HND">
+            <h1 className="fb-airport-name">
+              <LanguageText language={language}>{labels.title}</LanguageText>
+            </h1>
+            <span
+              className="fb-iata"
+              aria-label={labels.airportCodeAria('HND')}
+            >
               HND
             </span>
           </div>
-          <p className="fb-airport-sub">TOKYO INTERNATIONAL AIRPORT</p>
+          <p className="fb-airport-sub">
+            <LanguageText language={language}>{labels.subtitle}</LanguageText>
+          </p>
         </div>
 
         <div className="fb-clock-wrap">
           <div
             className="fb-clock"
             data-testid="jst-clock"
-            aria-label={`現在時刻 ${clockText} JST`}
+            aria-label={labels.clockAria(clockText)}
           >
             {clockText}
           </div>
-          <div className="fb-clock-label">JST 日本時間</div>
+          <div className="fb-clock-label">
+            <LanguageText language={language}>{labels.clockLabel}</LanguageText>
+          </div>
         </div>
       </div>
 
@@ -189,22 +221,26 @@ export function FlightBoardHeader({
 
         {mode === 'demo' ? (
           <span className="fb-demo-notice" data-testid="demo-notice">
-            DEMO表示：実在の運航情報ではありません
+            <LanguageText language={language}>{labels.demoNotice}</LanguageText>
           </span>
         ) : null}
 
         {mode === 'live' ? (
           <span className="fb-live-notice" data-testid="live-notice">
-            リアルタイム取得便（Aviationstackの取得範囲のみ・全便を網羅しません）
+            <LanguageText language={language}>{labels.liveNotice}</LanguageText>
           </span>
         ) : null}
 
         <span className="fb-meta" data-testid="last-fetched">
-          最終取得: {formatLastFetched(lastFetchedAt)}
+          <LanguageText language={language}>
+            {labels.lastFetched(formatLastFetched(lastFetchedAt))}
+          </LanguageText>
         </span>
 
         <span className="fb-meta" data-testid="source-updated-at">
-          データ提供元更新: {formatLastFetched(sourceUpdatedAt)}
+          <LanguageText language={language}>
+            {labels.sourceUpdated(formatLastFetched(sourceUpdatedAt))}
+          </LanguageText>
         </span>
 
         <div className="fb-refresh-area">
@@ -215,33 +251,63 @@ export function FlightBoardHeader({
             disabled={refreshDisabled}
             onClick={onRefresh}
           >
-            {isRefreshing ? '更新中…' : idleRefreshLabel}
+            <LanguageText language={language}>
+              {isRefreshing ? labels.refreshing : idleRefreshLabel}
+            </LanguageText>
           </button>
 
           {mode === 'live' ? (
             <>
               <span
-                className="fb-quota"
+                className="fb-quota fb-quota-group"
                 data-testid="quota-display"
                 data-quota-source={serverQuota ? 'server' : 'local'}
               >
-                残り {quotaRemaining}/{MONTHLY_LIMIT}回
+                <span data-testid="quota-used">
+                  <LanguageText language={language}>
+                    {labels.quotaUsage(quotaUsedValue, quotaLimit)}
+                  </LanguageText>
+                </span>
+                <span data-testid="quota-remaining">
+                  <LanguageText language={language}>
+                    {labels.quotaRemaining(quotaRemainingValue, quotaLimit)}
+                  </LanguageText>
+                </span>
               </span>
               {serverQuota ? (
                 <span
                   className="fb-quota fb-quota-server"
                   data-testid="quota-source"
                 >
-                  サーバー管理
+                  <LanguageText language={language}>
+                    {labels.quotaServerManaged}
+                  </LanguageText>
                 </span>
               ) : null}
               <span className="fb-quota" data-testid="quota-reset">
-                リセット: {resetDate}
+                <LanguageText language={language}>
+                  {labels.quotaNextReset(resetText)}
+                </LanguageText>
+              </span>
+              <span className="fb-quota" data-testid="quota-reset-basis">
+                <LanguageText language={language}>
+                  {labels.quotaResetBasis}
+                </LanguageText>
+              </span>
+              <span
+                className="fb-quota fb-quota-caveat"
+                data-testid="quota-reset-caveat"
+              >
+                <LanguageText language={language}>
+                  {labels.quotaCaveat}
+                </LanguageText>
               </span>
             </>
           ) : (
             <span className="fb-quota" data-testid="quota-display">
-              DEMO（通信なし）
+              <LanguageText language={language}>
+                {labels.demoNoNetwork}
+              </LanguageText>
             </span>
           )}
 
@@ -251,7 +317,7 @@ export function FlightBoardHeader({
               data-testid="refresh-blocked-reason"
               role="status"
             >
-              {blockedReason}
+              <LanguageText language={language}>{blockedReason}</LanguageText>
             </span>
           ) : null}
         </div>

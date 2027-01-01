@@ -1,5 +1,13 @@
-import { AIRPORT_NAMES } from '../services/search'
+import type { BoardLanguage } from '../hooks/useLanguageCycle'
 import type { FlightDirection, FlightRecord } from '../types/flight'
+import { airportDisplayName } from '../utils/airports'
+import {
+  formatTimeSubLabel,
+  gateChangedLabel,
+  getBoardLabels,
+  routeTagLabel,
+  type BoardColumnLabels,
+} from '../utils/labels'
 import {
   statusLabelEn,
   statusLabelJa,
@@ -8,20 +16,49 @@ import {
 import { MISSING_VALUE, formatJstTime } from '../utils/time'
 
 export interface FlightBoardTableProps {
+  language: BoardLanguage
   flights: readonly FlightRecord[]
   direction: FlightDirection
   updatedIds: ReadonlySet<string>
   onSelectFlight: (flight: FlightRecord) => void
 }
 
-function airportName(code: string | null): string | null {
-  if (!code) return null
-  return AIRPORT_NAMES[code.toUpperCase()]?.[0] ?? null
-}
+type BoardColumnKey = keyof BoardColumnLabels
 
-function routeLabel(record: FlightRecord): string {
-  if (record.domesticOrInternational === 'domestic') return '国内'
-  if (record.domesticOrInternational === 'international') return '国際'
+const DEPARTURE_COLUMNS: readonly BoardColumnKey[] = [
+  'time',
+  'destination',
+  'airline',
+  'flight',
+  'codeshare',
+  'terminal',
+  'gate',
+  'information',
+]
+
+const ARRIVAL_COLUMNS: readonly BoardColumnKey[] = [
+  'scheduled',
+  'estimated',
+  'origin',
+  'airline',
+  'flight',
+  'codeshare',
+  'terminal',
+  'gate',
+  'remarks',
+  'status',
+]
+
+function routeLabel(
+  record: FlightRecord,
+  language: BoardLanguage,
+): string {
+  if (
+    record.domesticOrInternational === 'domestic' ||
+    record.domesticOrInternational === 'international'
+  ) {
+    return routeTagLabel(record.domesticOrInternational, language)
+  }
   return MISSING_VALUE
 }
 
@@ -56,7 +93,13 @@ function TerminalCell({ flight }: { flight: FlightRecord }) {
   )
 }
 
-function GateCell({ flight }: { flight: FlightRecord }) {
+function GateCell({
+  flight,
+  language,
+}: {
+  flight: FlightRecord
+  language: BoardLanguage
+}) {
   return (
     <td className="fb-cell-gate">
       {flight.gate ? (
@@ -65,8 +108,11 @@ function GateCell({ flight }: { flight: FlightRecord }) {
         <span className="fb-missing">{MISSING_VALUE}</span>
       )}
       {flight.gateChangedFrom ? (
-        <span className="fb-gate-changed">
-          変更（旧 {flight.gateChangedFrom}）
+        <span
+          key={language}
+          className="fb-gate-changed fb-lang-fade"
+        >
+          {gateChangedLabel(flight.gateChangedFrom, language)}
         </span>
       ) : null}
     </td>
@@ -90,128 +136,105 @@ function AirlineCell({ flight }: { flight: FlightRecord }) {
   )
 }
 
-function AirportCell({ flight, isDeparture }: { flight: FlightRecord; isDeparture: boolean }) {
+function AirportCell({
+  flight,
+  isDeparture,
+  language,
+}: {
+  flight: FlightRecord
+  isDeparture: boolean
+  language: BoardLanguage
+}) {
   const airportCode = isDeparture ? flight.destination : flight.origin
   const airportText = airportCode ?? MISSING_VALUE
-  const airportSub = airportName(airportCode)
+  // Unknown codes return null: keep the raw IATA code above and never invent a
+  // translation. Entries with an explicit null ja fall back to English.
+  const airportSub = airportDisplayName(airportCode, language)
   return (
     <td className="fb-cell-airport">
       <div className="fb-airport-code">{airportText}</div>
-      {airportSub ? <div className="fb-airport-en">{airportSub}</div> : null}
-      <span className="fb-route-tag">{routeLabel(flight)}</span>
+      {airportSub ? (
+        <div
+          key={language}
+          className="fb-airport-en fb-lang-fade"
+        >
+          {airportSub}
+        </div>
+      ) : null}
+      <span
+        key={`route-${language}`}
+        className="fb-route-tag fb-lang-fade"
+      >
+        {routeLabel(flight, language)}
+      </span>
     </td>
   )
 }
 
-function StatusBadge({ flight }: { flight: FlightRecord }) {
+function StatusBadge({
+  flight,
+  language,
+}: {
+  flight: FlightRecord
+  language: BoardLanguage
+}) {
   const tone = statusTone(flight.status)
+  const label =
+    language === 'ja'
+      ? statusLabelJa(flight.status)
+      : statusLabelEn(flight.status)
   return (
     <span className={`fb-status fb-status-${tone}`} data-tone={tone}>
-      <span className="fb-status-ja">{statusLabelJa(flight.status)}</span>
-      <span className="fb-status-en">{statusLabelEn(flight.status)}</span>
+      <span key={language} className="fb-status-label fb-lang-fade">
+        {label}
+      </span>
     </span>
   )
 }
 
 export function FlightBoardTable({
+  language,
   flights,
   direction,
   updatedIds,
   onSelectFlight,
 }: FlightBoardTableProps) {
   const isDeparture = direction === 'departure'
+  const labels = getBoardLabels(language).table
+  const columns = isDeparture ? DEPARTURE_COLUMNS : ARRIVAL_COLUMNS
 
   return (
     <div
       className="fb-table-scroll"
       role="region"
-      aria-label="便一覧"
+      aria-label={labels.regionAria}
       tabIndex={0}
     >
       <table className="fb-table">
         <caption className="fb-visually-hidden">
-          {isDeparture ? '羽田空港 出発便一覧' : '羽田空港 到着便一覧'}
+          {labels.captions[direction]}
         </caption>
+        <colgroup>
+          {columns.map((key) => (
+            <col
+              key={key}
+              className={`fb-col fb-col-${direction}-${key}`}
+            />
+          ))}
+        </colgroup>
         <thead>
-          {isDeparture ? (
-            <tr>
-              <th scope="col">
-                <span className="fb-th-en">TIME</span>
-                <span className="fb-th-ja">予定/変更後</span>
+          <tr>
+            {columns.map((key) => (
+              <th key={key} scope="col">
+                <span
+                  key={language}
+                  className={`fb-th-label fb-th-${language} fb-lang-fade`}
+                >
+                  {labels.columns[key]}
+                </span>
               </th>
-              <th scope="col">
-                <span className="fb-th-en">DESTINATION</span>
-                <span className="fb-th-ja">行先</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">AIRLINE</span>
-                <span className="fb-th-ja">航空会社</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">FLIGHT</span>
-                <span className="fb-th-ja">便名</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">CODESHARE</span>
-                <span className="fb-th-ja">コードシェア便</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">TERMINAL</span>
-                <span className="fb-th-ja">ターミナル</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">GATE</span>
-                <span className="fb-th-ja">ゲート</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">INFORMATION</span>
-                <span className="fb-th-ja">案内</span>
-              </th>
-            </tr>
-          ) : (
-            <tr>
-              <th scope="col">
-                <span className="fb-th-en">SCHEDULED</span>
-                <span className="fb-th-ja">定刻</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">ESTIMATED</span>
-                <span className="fb-th-ja">推定時刻</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">ORIGIN</span>
-                <span className="fb-th-ja">出発地</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">AIRLINE</span>
-                <span className="fb-th-ja">航空会社</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">FLIGHT</span>
-                <span className="fb-th-ja">便名</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">CODESHARE</span>
-                <span className="fb-th-ja">コードシェア便</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">TERMINAL</span>
-                <span className="fb-th-ja">ターミナル</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">GATE</span>
-                <span className="fb-th-ja">ゲート</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">REMARKS</span>
-                <span className="fb-th-ja">備考</span>
-              </th>
-              <th scope="col">
-                <span className="fb-th-en">STATUS</span>
-                <span className="fb-th-ja">到着状況</span>
-              </th>
-            </tr>
-          )}
+            ))}
+          </tr>
         </thead>
         <tbody>
           {flights.map((flight) => {
@@ -239,7 +262,7 @@ export function FlightBoardTable({
                 data-flight-id={flight.flightId}
                 data-updated={isUpdated ? 'true' : undefined}
                 tabIndex={0}
-                title="クリックで便の詳細を表示"
+                title={labels.rowTooltip}
                 onClick={() => onSelectFlight(flight)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
@@ -253,20 +276,34 @@ export function FlightBoardTable({
                     <td className="fb-cell-time">
                       <div className="fb-time-main">{scheduledText}</div>
                       {actualText && actualText !== scheduledText ? (
-                        <div className="fb-time-sub fb-time-actual">
-                          実績 {actualText}
+                        <div
+                          key={`actual-${language}`}
+                          className="fb-time-sub fb-time-actual fb-lang-fade"
+                        >
+                          {formatTimeSubLabel('actual', actualText, language)}
                         </div>
                       ) : null}
                       {estimatedText &&
                       estimatedText !== scheduledText &&
                       estimatedText !== actualText ? (
-                        <div className="fb-time-sub fb-time-estimated">
-                          予想 {estimatedText}
+                        <div
+                          key={`estimated-${language}`}
+                          className="fb-time-sub fb-time-estimated fb-lang-fade"
+                        >
+                          {formatTimeSubLabel(
+                            'estimated',
+                            estimatedText,
+                            language,
+                          )}
                         </div>
                       ) : null}
                     </td>
 
-                    <AirportCell flight={flight} isDeparture />
+                    <AirportCell
+                      flight={flight}
+                      isDeparture
+                      language={language}
+                    />
 
                     <AirlineCell flight={flight} />
 
@@ -280,10 +317,10 @@ export function FlightBoardTable({
 
                     <TerminalCell flight={flight} />
 
-                    <GateCell flight={flight} />
+                    <GateCell flight={flight} language={language} />
 
                     <td className="fb-cell-info">
-                      <StatusBadge flight={flight} />
+                      <StatusBadge flight={flight} language={language} />
                       {flight.remarks ? (
                         <span className="fb-remarks">{flight.remarks}</span>
                       ) : null}
@@ -307,7 +344,11 @@ export function FlightBoardTable({
                       )}
                     </td>
 
-                    <AirportCell flight={flight} isDeparture={false} />
+                    <AirportCell
+                      flight={flight}
+                      isDeparture={false}
+                      language={language}
+                    />
 
                     <AirlineCell flight={flight} />
 
@@ -321,7 +362,7 @@ export function FlightBoardTable({
 
                     <TerminalCell flight={flight} />
 
-                    <GateCell flight={flight} />
+                    <GateCell flight={flight} language={language} />
 
                     <td className="fb-cell-remarks">
                       {flight.remarks ? (
@@ -334,7 +375,7 @@ export function FlightBoardTable({
                     </td>
 
                     <td className="fb-cell-status">
-                      <StatusBadge flight={flight} />
+                      <StatusBadge flight={flight} language={language} />
                     </td>
                   </>
                 )}

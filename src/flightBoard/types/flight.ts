@@ -52,10 +52,12 @@ export interface FlightRecord {
 }
 
 /**
- * Server-authoritative rolling 32-day quota returned by the flight proxy
+ * Server-authoritative monthly quota returned by the flight proxy
  * (`/flights` nested under `quota`, or directly from `/quota`).
- * `resetAt` is the expiry of the oldest in-window request (or null when
- * unused/corrupt); `period` is always null in the rolling-window contract.
+ * Usage resets at the start of each calendar month in Asia/Tokyo (JST).
+ * `period` is the JST calendar month (`YYYY-MM`) the usage belongs to;
+ * `resetAt` is the ISO timestamp of the next JST month start (day 1 00:00
+ * Asia/Tokyo), or null when unavailable/corrupt.
  */
 export interface ServerQuota {
   limit: number

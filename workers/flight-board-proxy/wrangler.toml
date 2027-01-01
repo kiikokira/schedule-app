@@ -6,8 +6,9 @@ compatibility_date = "2026-01-01"
 [vars]
 ALLOWED_ORIGIN = "https://kiikokira.github.io"
 
-# Single Durable Object instance (`idFromName('global')`) holds the rolling 32-day
-# quota state (max 80 requests) and a 60s in-memory response cache per direction.
+# Single Durable Object instance (`idFromName('global')`) holds the monthly JST
+# quota state (max 80 requests per Asia/Tokyo calendar month) and a 60s in-memory
+# response cache per direction.
 [[durable_objects.bindings]]
 name = "QUOTA"
 class_name = "QuotaCounter"

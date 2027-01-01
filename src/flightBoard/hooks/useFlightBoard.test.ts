@@ -1324,8 +1324,8 @@ describe('dependency injection', () => {
 })
 
 describe('server quota integration', () => {
-  // Rolling resetAt is an arbitrary expiry timestamp, not a calendar month start.
-  const RESET_AT = '2027-02-16T12:00:00.000Z'
+  // Next JST month start for January 2027: 2027-02-01 00:00 JST.
+  const RESET_AT = '2027-01-31T15:00:00.000Z'
 
   function makeQuota(overrides: Partial<ServerQuota> = {}): ServerQuota {
     return {
@@ -1333,7 +1333,7 @@ describe('server quota integration', () => {
       used: 12,
       remaining: 68,
       resetAt: RESET_AT,
-      period: null,
+      period: '2027-01',
       ...overrides,
     }
   }
@@ -1708,7 +1708,7 @@ describe('server quota integration', () => {
     unmount()
   })
 
-  it('keeps quotaResetAt null when server resetAt is null (no monthly fallback)', async () => {
+  it('keeps quotaResetAt null when server resetAt is null (header renders —)', async () => {
     const quota = makeQuota({ used: 0, remaining: 80, resetAt: null })
     const { provider, fetchFlights } = mockProvider({
       isLive: true,
@@ -1761,6 +1761,52 @@ describe('server quota integration', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(1)
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
     expect(result.current.departures).toEqual(freshDep)
+    expect(result.current.serverQuota).toBeNull()
+    expect(result.current.quotaResetAt).toBeNull()
+    expect(result.current.quotaRemaining).toBe(79)
+    unmount()
+  })
+
+  it('rolls over to the new JST month when the server resetAt passes and uses the local fallback', async () => {
+    // 2027-01-31 23:59 JST; server snapshot expires at 2027-02-01 00:00 JST.
+    vi.setSystemTime(new Date('2027-01-31T14:59:00.000Z'))
+    const expired = makeQuota({
+      used: 80,
+      remaining: 0,
+      resetAt: '2027-01-31T15:00:00.000Z',
+      period: '2027-01',
+    })
+    const freshDep = [makeRecord('departure', { fetchedAt: T0 })]
+    const { provider, fetchFlights } = mockProvider({
+      isLive: true,
+      departures: freshDep,
+      arrivals: [makeRecord('arrival', { fetchedAt: T0 })],
+    })
+    const getQuota = vi.fn(
+      async (_signal?: AbortSignal): Promise<ServerQuota | null> => expired,
+    )
+    provider.getQuota = getQuota
+
+    const { result, unmount } = renderHook(() => useFlightBoard({ provider }))
+    await flushPromises()
+    expect(fetchFlights).not.toHaveBeenCalled()
+    expect(result.current.serverQuota).toEqual(expired)
+    expect(result.current.quotaRemaining).toBe(0)
+    expect(getQuota).toHaveBeenCalledTimes(1)
+
+    // Cross 2027-02-01 00:00 JST: the old snapshot is inactive and the local
+    // fallback starts the new JST month at 0 used / 80 remaining.
+    vi.advanceTimersByTime(60_000)
+    await act(async () => {
+      await result.current.refresh('departure')
+    })
+    await flushPromises()
+
+    const febMs = Date.parse('2027-01-31T15:00:00.000Z')
+    expect(fetchFlights).toHaveBeenCalledTimes(1)
+    expect(fetchFlights.mock.calls[0][0]).toBe('departure')
+    expect(getRateLimitState(febMs).month).toBe('2027-02')
+    expect(getRateLimitState(febMs).count).toBe(1)
     expect(result.current.serverQuota).toBeNull()
     expect(result.current.quotaResetAt).toBeNull()
     expect(result.current.quotaRemaining).toBe(79)

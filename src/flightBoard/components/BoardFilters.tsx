@@ -1,8 +1,11 @@
+import type { BoardLanguage } from '../hooks/useLanguageCycle'
 import type { FlightDirection } from '../types/flight'
+import { getBoardLabels } from '../utils/labels'
 
 export type RouteFilter = 'all' | 'domestic' | 'international'
 
 export interface BoardFiltersProps {
+  language: BoardLanguage
   direction: FlightDirection
   onDirectionChange: (direction: FlightDirection) => void
   routeFilter: RouteFilter
@@ -11,17 +14,14 @@ export interface BoardFiltersProps {
   onSearchTextChange: (text: string) => void
 }
 
-const ROUTE_OPTIONS: ReadonlyArray<{
-  value: RouteFilter
-  en: string
-  ja: string
-}> = [
-  { value: 'all', en: 'ALL', ja: 'すべて' },
-  { value: 'domestic', en: 'DOMESTIC', ja: '国内線' },
-  { value: 'international', en: 'INTERNATIONAL', ja: '国際線' },
+const ROUTE_OPTIONS: ReadonlyArray<RouteFilter> = [
+  'all',
+  'domestic',
+  'international',
 ]
 
 export function BoardFilters({
+  language,
   direction,
   onDirectionChange,
   routeFilter,
@@ -29,9 +29,15 @@ export function BoardFilters({
   searchText,
   onSearchTextChange,
 }: BoardFiltersProps) {
+  const labels = getBoardLabels(language).filters
+
   return (
-    <section className="fb-filters" aria-label="表示切替と検索">
-      <div className="fb-direction-toggle" role="group" aria-label="出発・到着の切替">
+    <section className="fb-filters" aria-label={labels.regionAria}>
+      <div
+        className="fb-direction-toggle"
+        role="group"
+        aria-label={labels.directionGroupAria}
+      >
         <button
           type="button"
           className={`fb-toggle-button${direction === 'departure' ? ' is-active' : ''}`}
@@ -39,8 +45,12 @@ export function BoardFilters({
           aria-pressed={direction === 'departure'}
           onClick={() => onDirectionChange('departure')}
         >
-          <span className="fb-toggle-en">DEPARTURES</span>
-          <span className="fb-toggle-ja">出発</span>
+          <span
+            key={language}
+            className={`fb-toggle-label fb-toggle-${language} fb-lang-fade`}
+          >
+            {labels.directions.departure}
+          </span>
         </button>
         <button
           type="button"
@@ -49,25 +59,37 @@ export function BoardFilters({
           aria-pressed={direction === 'arrival'}
           onClick={() => onDirectionChange('arrival')}
         >
-          <span className="fb-toggle-en">ARRIVALS</span>
-          <span className="fb-toggle-ja">到着</span>
+          <span
+            key={language}
+            className={`fb-toggle-label fb-toggle-${language} fb-lang-fade`}
+          >
+            {labels.directions.arrival}
+          </span>
         </button>
       </div>
 
-      <div className="fb-route-filter" role="group" aria-label="国内・国際の絞り込み">
+      <div
+        className="fb-route-filter"
+        role="group"
+        aria-label={labels.routeGroupAria}
+      >
         {ROUTE_OPTIONS.map((option) => {
-          const active = routeFilter === option.value
+          const active = routeFilter === option
           return (
             <button
-              key={option.value}
+              key={option}
               type="button"
               className={`fb-filter-button${active ? ' is-active' : ''}`}
-              data-testid={`filter-${option.value}`}
+              data-testid={`filter-${option}`}
               aria-pressed={active}
-              onClick={() => onRouteFilterChange(option.value)}
+              onClick={() => onRouteFilterChange(option)}
             >
-              <span className="fb-filter-en">{option.en}</span>
-              <span className="fb-filter-ja">{option.ja}</span>
+              <span
+                key={language}
+                className={`fb-filter-label fb-filter-${language} fb-lang-fade`}
+              >
+                {labels.routes[option]}
+              </span>
             </button>
           )
         })}
@@ -75,7 +97,9 @@ export function BoardFilters({
 
       <div className="fb-search">
         <label className="fb-search-label" htmlFor="fb-search-input">
-          検索
+          <span key={language} className="fb-lang-fade">
+            {labels.searchLabel}
+          </span>
         </label>
         <input
           id="fb-search-input"
@@ -83,7 +107,7 @@ export function BoardFilters({
           data-testid="search-input"
           type="search"
           value={searchText}
-          placeholder="便名・航空会社・行先・ステータス"
+          placeholder={labels.searchPlaceholder}
           autoComplete="off"
           onChange={(event) => onSearchTextChange(event.target.value)}
         />
@@ -92,7 +116,7 @@ export function BoardFilters({
             type="button"
             className="fb-search-clear"
             data-testid="search-clear"
-            aria-label="検索をクリア"
+            aria-label={labels.searchClearAria}
             onClick={() => onSearchTextChange('')}
           >
             ×

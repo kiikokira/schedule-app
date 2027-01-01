@@ -1,9 +1,12 @@
 export const RATE_LIMIT_STORAGE_KEY = 'flightBoard.rateLimit.v1'
 /**
- * Rolling 32-day server hard cap (80; free tier is 100/month). Kept under the
- * legacy `MONTHLY_LIMIT` name for compatibility with existing callers/tests.
+ * Monthly server hard cap (80; free tier is 100/month). Usage resets at the
+ * start of each calendar month in Asia/Tokyo (JST). Kept under the legacy
+ * `MONTHLY_LIMIT` name for compatibility with existing callers/tests.
  */
 export const MONTHLY_LIMIT = 80
+/** UTC offset for Asia/Tokyo (no DST): JST = UTC + 9 hours. */
+export const JST_OFFSET_MS = 9 * 60 * 60 * 1000
 export const MANUAL_COOLDOWN_MS = 60_000
 export const DEFAULT_AUTO_REFRESH = false
 export const AUTO_REFRESH_INTERVAL_MS = 10 * 60 * 1000
@@ -12,7 +15,7 @@ export const AUTO_REFRESH_ENV_KEY = 'VITE_FLIGHT_AUTO_REFRESH'
 export type TimeInput = number | Date | string
 
 export interface RateLimitState {
-  /** UTC year-month (`YYYY-MM`) of the local per-device convenience counter. */
+  /** JST (Asia/Tokyo) year-month (`YYYY-MM`) of the local fallback counter. */
   month: string
   /** Number of recorded local requests in that local counter month. */
   count: number
@@ -44,21 +47,28 @@ function safeNowMs(now: TimeInput): number {
   return Number.isFinite(ms) ? ms : Date.now()
 }
 
+/**
+ * JST calendar month key (`YYYY-MM`) for `now`. Shifts UTC by +9 hours and
+ * reads UTC getters, so `2027-01-31T15:00:00Z` (2027-02-01 00:00 JST) is
+ * `2027-02`.
+ */
 export function getMonthKey(now: TimeInput = Date.now()): string {
-  return new Date(safeNowMs(now)).toISOString().slice(0, 7)
+  const shifted = new Date(safeNowMs(now) + JST_OFFSET_MS)
+  const year = shifted.getUTCFullYear()
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0')
+  return `${year}-${month}`
 }
 
 /**
- * Legacy helper: ISO timestamp of the start of the next UTC calendar month.
- * The proxy now uses a rolling 32-day window, so server-backed reset display
- * uses `ServerQuota.resetAt` directly (and `—` when it is null). This helper is
- * kept only for backwards compatibility with older callers/tests.
+ * ISO timestamp of the start of the next JST calendar month (day 1 00:00
+ * Asia/Tokyo). E.g. any time in Jan 2027 JST -> `2027-01-31T15:00:00.000Z`.
  */
 export function nextResetAt(now: TimeInput = Date.now()): string {
-  const date = new Date(safeNowMs(now))
-  return new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1),
-  ).toISOString()
+  const shifted = new Date(safeNowMs(now) + JST_OFFSET_MS)
+  const nextMonthStartJstMs =
+    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, 1) -
+    JST_OFFSET_MS
+  return new Date(nextMonthStartJstMs).toISOString()
 }
 
 interface StoredRateLimitState {
@@ -111,10 +121,11 @@ function readStored(storage?: Storage | null): StoredRateLimitState | null {
 }
 
 /**
- * Returns the local convenience counter state for the month containing `now`.
- * This counter has no per-request timestamps (the server rolling 32-day window
- * is authoritative); a new local month starts from zero while keeping the last
- * fetch timestamp so the short cooldown still applies across a month boundary.
+ * Returns the local fallback counter state for the JST calendar month
+ * containing `now`. The server monthly quota is authoritative when active;
+ * this counter has no per-request timestamps. A new JST month starts from zero
+ * while keeping the last fetch timestamp so the short cooldown still applies
+ * across a month boundary.
  */
 export function getRateLimitState(
   now: TimeInput = Date.now(),

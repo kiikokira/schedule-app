@@ -3,6 +3,7 @@ import BoardFilters, { type RouteFilter } from './components/BoardFilters'
 import FlightBoardHeader from './components/FlightBoardHeader'
 import FlightBoardTable from './components/FlightBoardTable'
 import FlightDetailModal from './components/FlightDetailModal'
+import LanguageText from './components/LanguageText'
 import {
   REQUESTS_PER_DIRECTION,
   isServerQuotaActive,
@@ -10,6 +11,7 @@ import {
   useFlightBoard,
 } from './hooks/useFlightBoard'
 import { useClock } from './hooks/useClock'
+import { useLanguageCycle } from './hooks/useLanguageCycle'
 import { diffFlights } from './services/diff'
 import {
   MONTHLY_LIMIT,
@@ -17,6 +19,8 @@ import {
   remainingQuota,
 } from './services/rateLimit'
 import { filterFlights } from './services/search'
+import { sortFlightsByTime } from './services/sort'
+import { getBoardLabels } from './utils/labels'
 import type {
   FlightDataProvider,
   FlightDirection,
@@ -49,6 +53,8 @@ export function FlightBoardScreen({
   isVisible,
 }: FlightBoardScreenProps) {
   const clock = useClock()
+  const { language } = useLanguageCycle()
+  const labels = getBoardLabels(language).screen
   const board = useFlightBoard({
     provider,
     storage,
@@ -119,13 +125,17 @@ export function FlightBoardScreen({
   )
 
   const nowMs = clock.getTime()
+  const sortedFlights = useMemo(
+    () => sortFlightsByTime(filteredFlights, direction, nowMs),
+    [filteredFlights, direction, nowMs],
+  )
   const cooldownMs =
     board.mode === 'live' ? cooldownRemainingMs(nowMs, storage) : 0
 
-  // Server quota is authoritative only while its resetAt is in the future.
-  // Re-evaluate against the 1s clock so an expired snapshot (e.g. remaining 0
-  // with resetAt now passed) falls back to the local counter instead of
-  // trapping the UI at 0 / a past reset date until reload.
+  // Server quota is authoritative only while its resetAt (next JST month
+  // start) is in the future. Re-evaluate against the 1s clock so an expired
+  // snapshot (e.g. remaining 0 at the month boundary) falls back to the local
+  // JST monthly counter instead of trapping the UI at 0 / a past reset date.
   const activeServerQuota =
     board.mode === 'live' &&
     isServerQuotaActive(board.serverQuota, nowMs)
@@ -153,7 +163,6 @@ export function FlightBoardScreen({
   const closeModal = useCallback(() => setSelectedFlight(null), [])
 
   const hasAnyData = board.departures.length > 0 || board.arrivals.length > 0
-  const isDeparture = direction === 'departure'
 
   return (
     <div
@@ -163,6 +172,7 @@ export function FlightBoardScreen({
       data-status={board.mode === 'demo' ? 'demo' : effectiveStatus}
     >
       <FlightBoardHeader
+        language={language}
         clock={clock}
         mode={board.mode}
         status={effectiveStatus}
@@ -180,6 +190,7 @@ export function FlightBoardScreen({
       />
 
       <BoardFilters
+        language={language}
         direction={direction}
         onDirectionChange={setDirection}
         routeFilter={routeFilter}
@@ -195,8 +206,16 @@ export function FlightBoardScreen({
             role="alert"
             data-testid="board-error-banner"
           >
-            <strong>ERROR: 更新に失敗しました。</strong>
-            <span>前回取得したデータを表示しています。</span>
+            <strong>
+              <LanguageText language={language}>
+                {labels.errorBannerTitle}
+              </LanguageText>
+            </strong>
+            <span>
+              <LanguageText language={language}>
+                {labels.errorBannerBody}
+              </LanguageText>
+            </span>
             <span className="fb-error-detail">{board.error}</span>
           </div>
         ) : null}
@@ -207,8 +226,12 @@ export function FlightBoardScreen({
             data-testid="board-loading"
             aria-live="polite"
           >
-            <h2>読み込み中…</h2>
-            <p>運航情報を読み込んでいます。</p>
+            <h2>
+              <LanguageText language={language}>{labels.loadingTitle}</LanguageText>
+            </h2>
+            <p>
+              <LanguageText language={language}>{labels.loadingBody}</LanguageText>
+            </p>
           </section>
         ) : effectiveStatus === 'error' ? (
           <section
@@ -216,13 +239,17 @@ export function FlightBoardScreen({
             role="alert"
             data-testid="board-error"
           >
-            <h2>取得エラー</h2>
-            <p>運航情報を取得できませんでした。</p>
+            <h2>
+              <LanguageText language={language}>{labels.errorTitle}</LanguageText>
+            </h2>
+            <p>
+              <LanguageText language={language}>{labels.errorBody}</LanguageText>
+            </p>
             {board.error ? (
               <p className="fb-state-detail">{board.error}</p>
             ) : null}
             <p className="fb-state-hint">
-              「更新」ボタンで再取得を試してください。
+              <LanguageText language={language}>{labels.errorHint}</LanguageText>
             </p>
           </section>
         ) : !hasAnyData ? (
@@ -230,32 +257,54 @@ export function FlightBoardScreen({
             className="fb-state fb-state-empty"
             data-testid="board-empty"
           >
-            <h2>表示できる便がありません</h2>
-            <p>現在、表示できる運航情報はありません。</p>
+            <h2>
+              <LanguageText language={language}>{labels.emptyTitle}</LanguageText>
+            </h2>
+            <p>
+              <LanguageText language={language}>{labels.emptyBody}</LanguageText>
+            </p>
           </section>
         ) : activeFlights.length === 0 ? (
           <section
             className="fb-state fb-state-empty"
             data-testid="direction-empty"
           >
-            <h2>{isDeparture ? '出発便' : '到着便'}がありません</h2>
-            <p>この方向の運航情報はありません。</p>
+            <h2>
+              <LanguageText language={language}>
+                {labels.directionEmptyTitle[direction]}
+              </LanguageText>
+            </h2>
+            <p>
+              <LanguageText language={language}>
+                {labels.directionEmptyBody}
+              </LanguageText>
+            </p>
           </section>
-        ) : filteredFlights.length === 0 ? (
+        ) : sortedFlights.length === 0 ? (
           <section
             className="fb-state fb-state-empty"
             data-testid="filter-empty"
           >
-            <h2>条件に一致する便がありません</h2>
-            <p>検索条件やフィルターを変更してください。</p>
+            <h2>
+              <LanguageText language={language}>{labels.filterEmptyTitle}</LanguageText>
+            </h2>
+            <p>
+              <LanguageText language={language}>{labels.filterEmptyBody}</LanguageText>
+            </p>
           </section>
         ) : (
           <>
             <div className="fb-result-summary" data-testid="result-count">
-              表示中 {filteredFlights.length} 件 / 全 {activeFlights.length} 件
+              <LanguageText language={language}>
+                {labels.resultSummary(
+                  sortedFlights.length,
+                  activeFlights.length,
+                )}
+              </LanguageText>
             </div>
             <FlightBoardTable
-              flights={filteredFlights}
+              language={language}
+              flights={sortedFlights}
               direction={direction}
               updatedIds={updatedIds}
               onSelectFlight={setSelectedFlight}
@@ -265,11 +314,15 @@ export function FlightBoardScreen({
       </main>
 
       <footer className="fb-footer">
-        全時刻は日本時間 (Asia/Tokyo) 表示です。運航状況は変更される場合があります。
+        <LanguageText language={language}>{labels.footer}</LanguageText>
       </footer>
 
       {selectedFlight ? (
-        <FlightDetailModal flight={selectedFlight} onClose={closeModal} />
+        <FlightDetailModal
+          language={language}
+          flight={selectedFlight}
+          onClose={closeModal}
+        />
       ) : null}
     </div>
   )

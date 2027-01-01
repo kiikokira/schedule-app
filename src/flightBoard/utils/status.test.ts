@@ -99,12 +99,37 @@ describe('status labels and tones', () => {
     }
   })
 
-  it('returns expected labels', () => {
-    expect(statusLabelJa('Scheduled')).toBe('定刻')
-    expect(statusLabelEn('Scheduled')).toBe('On Time')
-    expect(statusLabelJa('Delayed')).toBe('遅延')
-    expect(statusLabelJa('Cancelled')).toBe('欠航')
-    expect(statusLabelJa('Unknown')).toBe('情報なし')
+  it('returns the spec label table in English and Japanese', () => {
+    const expectedJa: Record<FlightStatus, string> = {
+      Scheduled: '定刻',
+      Delayed: '遅延',
+      Cancelled: '欠航',
+      Boarding: '搭乗中',
+      FinalBoarding: '最終搭乗',
+      Departed: '出発済み',
+      Active: '飛行中',
+      Landed: '着陸済み',
+      Arrived: '到着済み',
+      Diverted: '目的地変更',
+      Unknown: '不明',
+    }
+    const expectedEn: Record<FlightStatus, string> = {
+      Scheduled: 'Scheduled',
+      Delayed: 'Delayed',
+      Cancelled: 'Cancelled',
+      Boarding: 'Boarding',
+      FinalBoarding: 'Final Boarding',
+      Departed: 'Departed',
+      Active: 'Active',
+      Landed: 'Landed',
+      Arrived: 'Arrived',
+      Diverted: 'Diverted',
+      Unknown: 'Unknown',
+    }
+    for (const status of allStatuses) {
+      expect(statusLabelJa(status)).toBe(expectedJa[status])
+      expect(statusLabelEn(status)).toBe(expectedEn[status])
+    }
   })
 
   it('assigns tones by category', () => {
