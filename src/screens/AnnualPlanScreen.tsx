@@ -339,6 +339,7 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
             )
             const segments: {
               plan: AnnualPlanBook
+              parallel: AnnualPlanBook | undefined
               startCol: number
               endCol: number
             }[] = []
@@ -357,7 +358,8 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                 endCol += 1
               }
               if (endCol - scanCol + 1 >= 2) {
-                segments.push({ plan, startCol: scanCol, endCol })
+                const parallel = planByTitle(weekCells[scanCol].parallelTitle)
+                segments.push({ plan, parallel, startCol: scanCol, endCol })
               }
               scanCol = endCol + 1
             }
@@ -526,7 +528,12 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                     </span>
                   ) : null}
 
-                  {parallelPlan && (
+                  {parallelPlan && segment ? (
+                    <>
+                      <span aria-hidden="true" style={{ height: 38, width: '100%', flexShrink: 0 }} />
+                      <span style={srOnlyStyle}>{parallelPlan.shortTitle}</span>
+                    </>
+                  ) : parallelPlan ? (
                     <span
                       data-testid={`annual-plan-cell-cover-${cell.date}-parallel`}
                       style={{
@@ -557,7 +564,7 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                         {parallelPlan.shortTitle}
                       </span>
                     </span>
-                  )}
+                  ) : null}
 
                   {pastPlan && (
                     <span
@@ -624,44 +631,11 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                             flexDirection: 'column',
                             alignItems: 'center',
                             gap: 2,
-                            padding: '20px 2px 0',
+                            padding: '24px 2px 0',
                             minWidth: 0,
                             boxSizing: 'border-box',
                           }}
                         >
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 3,
-                              maxWidth: '100%',
-                              minWidth: 0,
-                            }}
-                          >
-                            <span
-                              data-testid={`annual-plan-range-cover-${seg.plan.id}-${startDate}`}
-                              style={{ display: 'inline-flex', flexShrink: 0 }}
-                            >
-                              <CoverImage
-                                src={coverUrlForPlan(seg.plan, books)}
-                                alt={`${seg.plan.shortTitle}の表紙`}
-                                width={20}
-                                height={28}
-                              />
-                            </span>
-                            <span
-                              style={{
-                                fontSize: 9,
-                                fontWeight: 700,
-                                color: '#1e3a8a',
-                                lineHeight: 1.05,
-                                overflowWrap: 'anywhere',
-                                wordBreak: 'break-word',
-                              }}
-                            >
-                              {seg.plan.shortTitle}
-                            </span>
-                          </div>
                           <div
                             data-testid={`annual-plan-range-arrow-${seg.plan.id}-${startDate}`}
                             style={{
@@ -701,6 +675,86 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                                 flexShrink: 0,
                               }}
                             />
+                          </div>
+                          <div
+                            data-testid={`annual-plan-range-books-${seg.plan.id}-${startDate}`}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-end',
+                              justifyContent: 'center',
+                              gap: 8,
+                              maxWidth: '100%',
+                              minWidth: 0,
+                            }}
+                          >
+                            <span
+                              data-testid={`annual-plan-range-cover-${seg.plan.id}-${startDate}`}
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: 1,
+                                minWidth: 0,
+                                maxWidth: '50%',
+                              }}
+                            >
+                              <CoverImage
+                                src={coverUrlForPlan(seg.plan, books)}
+                                alt={`${seg.plan.shortTitle}の表紙`}
+                                width={20}
+                                height={28}
+                              />
+                              <span
+                                style={{
+                                  fontSize: 8,
+                                  lineHeight: 1.05,
+                                  fontWeight: 700,
+                                  color: '#1e3a8a',
+                                  overflowWrap: 'anywhere',
+                                  wordBreak: 'break-word',
+                                  textAlign: 'center',
+                                }}
+                              >
+                                {seg.plan.shortTitle}
+                              </span>
+                            </span>
+                            {seg.parallel && (
+                              <span
+                                data-testid={`annual-plan-range-parallel-${seg.plan.id}-${startDate}`}
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  gap: 1,
+                                  minWidth: 0,
+                                  maxWidth: '50%',
+                                }}
+                              >
+                                <span
+                                  data-testid={`annual-plan-range-parallel-cover-${seg.plan.id}-${startDate}`}
+                                  style={{ display: 'inline-flex', flexShrink: 0 }}
+                                >
+                                  <CoverImage
+                                    src={coverUrlForPlan(seg.parallel, books)}
+                                    alt={`${seg.parallel.shortTitle}の表紙`}
+                                    width={18}
+                                    height={26}
+                                  />
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: 8,
+                                    lineHeight: 1.05,
+                                    color: 'var(--text-dim)',
+                                    overflowWrap: 'anywhere',
+                                    wordBreak: 'break-word',
+                                    textAlign: 'center',
+                                  }}
+                                >
+                                  {seg.parallel.shortTitle}
+                                </span>
+                              </span>
+                            )}
                           </div>
                         </div>
                       )

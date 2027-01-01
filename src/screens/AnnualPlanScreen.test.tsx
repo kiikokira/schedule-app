@@ -58,11 +58,26 @@ describe('AnnualPlanScreen', () => {
     expect(jan4).toHaveAttribute('aria-pressed', 'true')
     expect(jan4.getAttribute('aria-label')).toContain('2027-01-04')
     expect(jan4.getAttribute('aria-label')).toContain('The Rules 1')
-    // 連続期間のメイン参考書は範囲スパン側に表紙と矢印が出る
+    // 連続期間のメイン・並行参考書は範囲スパン側に表紙と矢印が並んで出る
     const mainRangeCover = screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04')
     expectCoverOrPlaceholder(mainRangeCover)
-    const parallelCellCover = screen.getByTestId('annual-plan-cell-cover-2027-01-04-parallel')
-    expectCoverOrPlaceholder(parallelCellCover)
+    const rangeParallelCover = screen.getByTestId(
+      'annual-plan-range-parallel-cover-the-rules-1-2027-01-04',
+    )
+    expectCoverOrPlaceholder(rangeParallelCover)
+    expect(screen.getByTestId('annual-plan-range-books-the-rules-1-2027-01-04')).toHaveTextContent(
+      'The Rules 1',
+    )
+    expect(screen.getByTestId('annual-plan-range-books-the-rules-1-2027-01-04')).toHaveTextContent(
+      '速読英熟語',
+    )
+    expect(screen.queryByTestId('annual-plan-cell-cover-2027-01-04-parallel')).toBeNull()
+    // 矢印の下にメインと並行の参考書が並ぶ
+    const arrow = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-04')
+    const books = screen.getByTestId('annual-plan-range-books-the-rules-1-2027-01-04')
+    expect(
+      Boolean(arrow.compareDocumentPosition(books) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
 
     // 予備日セル
     const bufferCell = screen.getByTestId('annual-plan-cell-2027-01-03')
