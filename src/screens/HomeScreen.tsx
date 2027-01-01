@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type CompositionEvent } from 'react'
 import CoverImage from '../components/CoverImage'
 import HomeQueueCarousel, { type QueueItem } from '../components/HomeQueueCarousel'
+import TodayStudyGoals from '../components/TodayStudyGoals'
 import { useBooks } from '../hooks/useBooks'
 import { useRecords } from '../hooks/useRecords'
 import {
@@ -82,6 +83,7 @@ type Props = {
   onMyPage?: () => void
   onSchool?: () => void
   onPenalty?: () => void
+  onOpenAnnualPlan?: () => void
 }
 
 function findRegistered(
@@ -563,10 +565,10 @@ function PenaltyBanner({ onPenalty }: { onPenalty?: () => void }) {
   )
 }
 
-export default function HomeScreen({ onOpenBook, onRanking, onMyPage, onSchool, onPenalty }: Props) {
+export default function HomeScreen({ onOpenBook, onRanking, onMyPage, onSchool, onPenalty, onOpenAnnualPlan }: Props) {
   const { books, saveBook, loaded: booksLoaded } = useBooks()
   const { records, addProgress } = useRecords()
-  const { cycleRecords } = useCycleRecords()
+  const { cycleRecords, addCycle } = useCycleRecords()
   const today = todayStr()
   const todayQuote = quoteOf(today)
   const [schedule, setSchedule] = useState<ScheduleEntry[]>(loadSchedule)
@@ -813,6 +815,15 @@ export default function HomeScreen({ onOpenBook, onRanking, onMyPage, onSchool, 
       />
       <HeroHeader today={today} />
       <PenaltyBanner onPenalty={onPenalty} />
+      <TodayStudyGoals
+        books={books}
+        records={records}
+        cycleRecords={cycleRecords}
+        addProgress={addProgress}
+        addCycle={addCycle}
+        createBook={saveBook}
+        onOpenAnnualPlan={onOpenAnnualPlan}
+      />
       {todayQuote && (
         <div
           data-testid="today-quote-block"
