@@ -10,7 +10,7 @@ import {
 import { annualPlanBook } from '../data/annualPlan'
 import { CATALOG } from '../data/catalog'
 import { listAvailability, type AvailabilitySlot } from '../data/dayplanStore'
-import { loadSchedule } from '../data/scheduleStore'
+import { scheduleEntryOf } from '../data/schedule'
 import {
   formatJaFullDate,
   type BookData,
@@ -86,7 +86,6 @@ export default function TodayStudyGoals({
       if (!plan) return null
       const catalog = CATALOG.find((c) => c.id === plan.id)
       const nowIso = new Date().toISOString()
-      const scheduleDeadline = loadSchedule().find((e) => e.catalogId === plan.id)?.deadline
       const book: BookData = {
         id: crypto.randomUUID(),
         title: plan.title,
@@ -95,7 +94,7 @@ export default function TodayStudyGoals({
         coverUrl: catalog?.coverSrc,
         catalogId: plan.id,
         startDate: plan.plannedStartDate,
-        deadline: plan.effectiveDeadline ?? scheduleDeadline ?? plan.plannedEndDate,
+        deadline: plan.effectiveDeadline ?? scheduleEntryOf(plan.id)?.deadline ?? plan.plannedEndDate,
         createdAt: nowIso,
         updatedAt: nowIso,
         ...(plan.tracking === 'units' && plan.totalUnits !== undefined

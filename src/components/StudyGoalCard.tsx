@@ -99,7 +99,7 @@ export default function StudyGoalCard({
               data-testid={`${prefix}-status`}
               style={{
                 display: 'inline-block',
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 lineHeight: '18px',
                 padding: '0 8px',

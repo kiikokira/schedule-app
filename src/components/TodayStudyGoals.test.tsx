@@ -193,7 +193,7 @@ describe('TodayStudyGoals', () => {
       coverUrl: catalog.coverSrc,
       catalogId: 'the-rules-1',
       startDate: '2027-01-04',
-      deadline: '2027-01-23',
+      deadline: '2027-02-10',
       studyMode: 'cycles',
       totalUnits: 12,
       targetRounds: 1,
@@ -251,9 +251,9 @@ describe('TodayStudyGoals', () => {
     )
   })
 
-  it('effectiveDeadline がない未登録本は旧スケジュールの期限で作成される', async () => {
+  it('effectiveDeadline がない未登録本は保存済みスケジュールではなく静的 scheduleEntryOf の期限で作成される', async () => {
     saveSchedule([
-      { catalogId: 'the-rules-1', startDate: '2026-11-11', deadline: '2027-02-10' },
+      { catalogId: 'the-rules-1', startDate: '2026-11-11', deadline: '2027-03-01' },
     ])
     const createBook = vi.fn(async () => {})
     const addCycle = vi.fn(async () => {})
