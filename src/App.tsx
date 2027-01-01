@@ -15,6 +15,7 @@ import RankingScreen from './screens/RankingScreen'
 import MyPageScreen from './screens/MyPageScreen'
 import BreakdownScreen from './screens/BreakdownScreen'
 import PenaltyScreen from './screens/PenaltyScreen'
+import AnnualPlanScreen from './screens/AnnualPlanScreen'
 import { useBooks } from './hooks/useBooks'
 import { listAvailability, prunePastOverrides } from './data/dayplanStore'
 import { todayStr, formatDate } from './lib/progress'
@@ -48,6 +49,7 @@ type Route =
   | { name: 'mypage' }
   | { name: 'breakdown' }
   | { name: 'penalty' }
+  | { name: 'annual-plan' }
 
 export default function App() {
   const { books, refresh } = useBooks()
@@ -158,7 +160,7 @@ export default function App() {
       </header>
       <main>
         {route.name === 'home' && (
-          <HomeScreen onOpenBook={(id) => setRoute({ name: 'detail', bookId: id })} onRanking={() => setRoute({ name: 'ranking' })} onMyPage={() => setRoute({ name: 'mypage' })} onSchool={() => setRoute({ name: 'school' })} onPenalty={() => setRoute({ name: 'penalty' })} />
+          <HomeScreen onOpenBook={(id) => setRoute({ name: 'detail', bookId: id })} onRanking={() => setRoute({ name: 'ranking' })} onMyPage={() => setRoute({ name: 'mypage' })} onSchool={() => setRoute({ name: 'school' })} onPenalty={() => setRoute({ name: 'penalty' })} onOpenAnnualPlan={() => setRoute({ name: 'annual-plan' })} />
         )}
         {route.name === 'detail' && (
           <BookDetailScreen
@@ -217,6 +219,9 @@ export default function App() {
         )}
         {route.name === 'penalty' && (
           <PenaltyScreen onBack={() => setRoute({ name: 'today' })} />
+        )}
+        {route.name === 'annual-plan' && (
+          <AnnualPlanScreen onBack={() => setRoute({ name: 'home' })} />
         )}
       </main>
       <footer className="app-footer">

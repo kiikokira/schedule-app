@@ -141,6 +141,14 @@ it('renders home immediately without any opening animation', () => {
   setItem.mockRestore()
 })
 
+it('navigates home -> annual plan -> back', async () => {
+  render(<App />)
+  fireEvent.click(await screen.findByTestId('today-goals-open-annual-plan'))
+  expect(await screen.findByTestId('annual-plan-screen')).toBeInTheDocument()
+  fireEvent.click(screen.getByTestId('annual-plan-back'))
+  expect(await screen.findByTestId('today-goals-section')).toBeInTheDocument()
+})
+
 it('navigates today -> penalty -> today', async () => {
   render(<App />)
   fireEvent.click(screen.getByTestId('nav-today'))
