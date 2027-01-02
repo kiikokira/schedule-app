@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { BoardLanguage } from '../hooks/useLanguageCycle'
 import type { FlightRecord } from '../types/flight'
-import { airportDisplayName } from '../utils/airports'
+import { airportDisplayNameForRecord } from '../utils/airports'
 import { getBoardLabels, type BoardLabels } from '../utils/labels'
 import {
   statusLabelEn,
@@ -42,11 +42,14 @@ function dateTimeOrMissing(value: string | null): string {
 function airportOrMissing(
   code: string | null,
   language: BoardLanguage,
+  nameJa?: string | null,
+  nameEn?: string | null,
 ): string {
   if (!code) return MISSING_VALUE
-  // Unknown codes keep the raw code; known entries use the localized name
-  // (or English when an explicit Japanese name is unavailable).
-  const name = airportDisplayName(code, language)
+  // Prefer the source-provided localized name. Unknown codes keep the raw
+  // code; known entries use the localized name (or English when an explicit
+  // Japanese name is unavailable).
+  const name = airportDisplayNameForRecord(code, language, nameJa, nameEn)
   return name ? `${code} (${name})` : code
 }
 
@@ -212,7 +215,12 @@ export function FlightDetailModal({
             language={language}
           >
             <LanguageText language={language}>
-              {airportOrMissing(flight.origin, language)}
+              {airportOrMissing(
+                flight.origin,
+                language,
+                flight.originNameJa,
+                flight.originNameEn,
+              )}
             </LanguageText>
           </DetailItem>
           <DetailItem
@@ -221,7 +229,12 @@ export function FlightDetailModal({
             language={language}
           >
             <LanguageText language={language}>
-              {airportOrMissing(flight.destination, language)}
+              {airportOrMissing(
+                flight.destination,
+                language,
+                flight.destinationNameJa,
+                flight.destinationNameEn,
+              )}
             </LanguageText>
           </DetailItem>
           <DetailItem

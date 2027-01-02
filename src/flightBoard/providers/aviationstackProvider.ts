@@ -13,6 +13,7 @@ import {
 } from '../utils/normalize'
 import { nowIso } from '../utils/time'
 import { demoProvider } from './demoProvider'
+import { createHanedaOfficialProvider } from './hanedaOfficialProvider'
 
 export const DEFAULT_IATA = 'HND'
 export const FLIGHT_PROXY_URL_ENV = 'VITE_FLIGHT_PROXY_URL'
@@ -556,9 +557,18 @@ export function readConfiguredProxyUrl(): string {
   return typeof raw === 'string' ? raw.trim() : ''
 }
 
+export function readConfiguredFlightSource(): string {
+  const env = import.meta.env as Record<string, unknown>
+  const raw = env.VITE_FLIGHT_SOURCE
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+}
+
 /**
- * Returns the LIVE Aviationstack provider when VITE_FLIGHT_PROXY_URL is non-empty,
- * otherwise the DEMO provider. Never mixes the two.
+ * Returns the LIVE provider when VITE_FLIGHT_PROXY_URL is non-empty, otherwise
+ * the DEMO provider. Never mixes the two.
+ * - Default live provider: official Haneda Airport endpoint (`haneda-official`).
+ * - Rollback: `VITE_FLIGHT_SOURCE=aviationstack` selects the legacy
+ *   Aviationstack provider.
  */
 export function createProvider(
   proxyUrl?: string | null,
@@ -567,7 +577,10 @@ export function createProvider(
   const configured = proxyUrl === undefined ? readConfiguredProxyUrl() : proxyUrl
   const trimmed = (configured ?? '').trim()
   if (trimmed) {
-    return createAviationstackProvider({ proxyUrl: trimmed, fetchImpl })
+    if (readConfiguredFlightSource() === AVIATIONSTACK_PROVIDER_ID) {
+      return createAviationstackProvider({ proxyUrl: trimmed, fetchImpl })
+    }
+    return createHanedaOfficialProvider({ proxyUrl: trimmed, fetchImpl })
   }
   return demoProvider
 }

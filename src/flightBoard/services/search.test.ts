@@ -194,6 +194,37 @@ describe('buildSearchText / matchesFlightText', () => {
     expect(matchesFlightText(asj, 'kozushima')).toBe(false)
   })
 
+  it('searches optional official Japanese/English airport name fields', () => {
+    const official = makeRecord({
+      flightId: 'departure|20270101|NH001|1000|HND|WKJ',
+      flightNumber: 'NH001',
+      source: 'haneda-official',
+      origin: 'HND',
+      destination: 'WKJ',
+      destinationNameJa: '稚内',
+      destinationNameEn: 'Wakkanai',
+    })
+    expect(buildSearchText(official)).toContain('稚内')
+    expect(buildSearchText(official)).toContain('wakkanai')
+    expect(matchesFlightText(official, '稚内')).toBe(true)
+    expect(matchesFlightText(official, 'wakkanai')).toBe(true)
+    expect(matchesFlightText(official, '稚内 nh001')).toBe(true)
+    expect(filterFlights([official, domesticDeparture], { text: '稚内' })).toEqual([
+      official,
+    ])
+
+    const arrival = makeRecord({
+      direction: 'arrival',
+      source: 'haneda-official',
+      origin: 'WKJ',
+      destination: 'HND',
+      originNameJa: '稚内',
+      originNameEn: 'Wakkanai',
+    })
+    expect(matchesFlightText(arrival, '稚内')).toBe(true)
+    expect(matchesFlightText(arrival, 'wakkanai')).toBe(true)
+  })
+
   it('searches codeshareText when present', () => {
     const codeshared = makeRecord({ codeshareText: 'ANA NH123' })
     expect(buildSearchText(codeshared)).toContain('ana nh123')

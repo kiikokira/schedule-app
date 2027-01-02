@@ -1,6 +1,6 @@
 import type { BoardLanguage } from '../hooks/useLanguageCycle'
 import type { FlightDirection, FlightRecord } from '../types/flight'
-import { airportDisplayName } from '../utils/airports'
+import { airportDisplayNameForRecord } from '../utils/airports'
 import {
   formatTimeSubLabel,
   gateChangedLabel,
@@ -147,9 +147,16 @@ function AirportCell({
 }) {
   const airportCode = isDeparture ? flight.destination : flight.origin
   const airportText = airportCode ?? MISSING_VALUE
-  // Unknown codes return null: keep the raw IATA code above and never invent a
-  // translation. Entries with an explicit null ja fall back to English.
-  const airportSub = airportDisplayName(airportCode, language)
+  // Prefer the source-provided localized name; otherwise fall back to the
+  // built-in code lookup. Unknown codes return null: keep the raw code above
+  // and never invent a translation. Entries with an explicit null ja fall
+  // back to English.
+  const airportSub = airportDisplayNameForRecord(
+    airportCode,
+    language,
+    isDeparture ? flight.destinationNameJa : flight.originNameJa,
+    isDeparture ? flight.destinationNameEn : flight.originNameEn,
+  )
   return (
     <td className="fb-cell-airport">
       <div className="fb-airport-code">{airportText}</div>

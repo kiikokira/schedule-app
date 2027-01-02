@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AIRPORT_DISPLAY_NAMES,
   airportDisplayName,
+  airportDisplayNameForRecord,
 } from './airports'
 
 describe('AIRPORT_DISPLAY_NAMES', () => {
@@ -108,5 +109,29 @@ describe('airportDisplayName', () => {
     expect(AIRPORT_DISPLAY_NAMES.BZN.ja).toBeNull()
     expect(airportDisplayName('BZN', 'en')).toBe('Bozeman')
     expect(airportDisplayName('BZN', 'ja')).toBe('Bozeman')
+  })
+})
+
+describe('airportDisplayNameForRecord', () => {
+  it('prefers the record localized name field for the active language', () => {
+    expect(
+      airportDisplayNameForRecord('WKJ', 'ja', '稚内', 'Wakkanai'),
+    ).toBe('稚内')
+    expect(
+      airportDisplayNameForRecord('WKJ', 'en', '稚内', 'Wakkanai'),
+    ).toBe('Wakkanai')
+    // Known code overrides the static table when the record provides a name.
+    expect(
+      airportDisplayNameForRecord('ITM', 'ja', '大阪（伊丹）', 'Osaka (Itami)'),
+    ).toBe('大阪（伊丹）')
+  })
+
+  it('falls back to the static lookup for missing or blank fields', () => {
+    expect(airportDisplayNameForRecord('ITM', 'en', null, null)).toBe('Osaka')
+    expect(airportDisplayNameForRecord('ITM', 'ja', '   ', undefined)).toBe(
+      '大阪',
+    )
+    expect(airportDisplayNameForRecord('WKJ', 'ja', null, 'Wakkanai')).toBeNull()
+    expect(airportDisplayNameForRecord(null, 'en', null, null)).toBeNull()
   })
 })

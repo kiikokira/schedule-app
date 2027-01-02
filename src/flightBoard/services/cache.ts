@@ -1,9 +1,18 @@
 import type { FlightDirection, FlightRecord } from '../types/flight'
 
-export const CACHE_KEY = 'flightBoard.cache.v2'
+export const CACHE_KEY = 'flightBoard.cache.v3'
 export const CACHE_TTL_MS = 30 * 60 * 1000
 
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
+
+const LIVE_SOURCES: ReadonlySet<string> = new Set([
+  'aviationstack',
+  'haneda-official',
+])
+
+function isLiveSource(source: unknown): boolean {
+  return typeof source === 'string' && LIVE_SOURCES.has(source)
+}
 
 export interface CachedFlights {
   records: FlightRecord[]
@@ -60,12 +69,19 @@ const NULLABLE_NUMBER_FIELDS = [
   'speed',
 ] as const
 
+const OPTIONAL_STRING_FIELDS = [
+  'originNameJa',
+  'originNameEn',
+  'destinationNameJa',
+  'destinationNameEn',
+] as const
+
 function isLiveRecordShape(
   value: unknown,
   direction: FlightDirection,
 ): value is FlightRecord {
   if (!isRecord(value)) return false
-  if (value.source !== 'aviationstack') return false
+  if (!isLiveSource(value.source)) return false
   if (value.direction !== direction) return false
   if (typeof value.flightId !== 'string' || value.flightId.trim() === '') {
     return false
@@ -86,6 +102,16 @@ function isLiveRecordShape(
   for (const field of NULLABLE_NUMBER_FIELDS) {
     const fieldValue = value[field]
     if (fieldValue !== null && typeof fieldValue !== 'number') return false
+  }
+  for (const field of OPTIONAL_STRING_FIELDS) {
+    const fieldValue = value[field]
+    if (
+      fieldValue !== undefined &&
+      fieldValue !== null &&
+      typeof fieldValue !== 'string'
+    ) {
+      return false
+    }
   }
   if (
     value.gateChangedFrom !== undefined &&
@@ -169,7 +195,7 @@ export function saveCache(
 
   const liveRecords = records.filter(
     (record) =>
-      record.source === 'aviationstack' && record.direction === direction,
+      isLiveSource(record.source) && record.direction === direction,
   )
   if (records.length > 0 && liveRecords.length === 0) return
 

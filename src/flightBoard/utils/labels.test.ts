@@ -256,6 +256,11 @@ describe('BOARD_LABELS dictionaries', () => {
     expect(BOARD_LABELS.ja.header.demoNotice).toContain('DEMO')
     expect(BOARD_LABELS.en.header.liveNotice).toContain('Aviationstack')
     expect(BOARD_LABELS.ja.header.liveNotice).toContain('Aviationstack')
+    expect(BOARD_LABELS.ja.header.officialNotice).toBe(
+      '羽田空港公式サイトの運行情報を表示しています',
+    )
+    expect(BOARD_LABELS.ja.header.officialNotice).not.toContain('Aviationstack')
+    expect(BOARD_LABELS.en.header.officialNotice).toContain('official Haneda')
   })
 
   it('preserves numeric values in formatted quota and cooldown messages', () => {
@@ -313,5 +318,10 @@ describe('BOARD_LABELS dictionaries', () => {
     expect(BOARD_LABELS.ja.modal.sources.demo).toContain('DEMO')
     expect(BOARD_LABELS.en.modal.sources.aviationstack).toContain('LIVE')
     expect(BOARD_LABELS.ja.modal.sources.aviationstack).toContain('LIVE')
+    expect(BOARD_LABELS.en.modal.sources['haneda-official']).toContain('LIVE')
+    expect(BOARD_LABELS.en.modal.sources['haneda-official']).toContain('official Haneda')
+    expect(BOARD_LABELS.ja.modal.sources['haneda-official']).toBe(
+      'LIVE（羽田空港公式サイト）',
+    )
   })
 })

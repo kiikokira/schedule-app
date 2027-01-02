@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createProvider } from '../providers/aviationstackProvider'
+import { HANEDA_OFFICIAL_PROVIDER_ID } from '../providers/hanedaOfficialProvider'
 import {
   CACHE_TTL_MS,
   isCacheFresh,
@@ -48,6 +49,10 @@ export interface FlightBoardState {
   departures: FlightRecord[]
   arrivals: FlightRecord[]
   mode: FlightBoardMode
+  /** Active provider id (e.g. `haneda-official`, `aviationstack`, `demo`). */
+  providerId: string
+  /** True when the active live provider is the official Haneda source. */
+  isOfficialSource: boolean
   /**
    * Status computed at the last state update (clock-independent).
    * For live mode, use `resolveFlightBoardStatus(state, nowMs)` to get the
@@ -395,6 +400,8 @@ export function useFlightBoard(
     providerRef.current = options.provider ?? createProvider()
   }
   const provider = providerRef.current
+  const isUnmetered = provider.unmetered === true
+  const isOfficialSource = provider.id === HANEDA_OFFICIAL_PROVIDER_ID
 
   const nowMs = useCallback((): number => {
     const injected = optionsRef.current.now
@@ -419,6 +426,8 @@ export function useFlightBoard(
       departures: [],
       arrivals: [],
       mode,
+      providerId: provider.id,
+      isOfficialSource,
       status: 'loading',
       lastFetchedAt: null,
       sourceUpdatedAt: null,
@@ -467,7 +476,11 @@ export function useFlightBoard(
    */
   const requestServerQuota = useCallback(
     async (signal?: AbortSignal): Promise<ServerQuota | null> => {
-      if (!provider.isLive || typeof provider.getQuota !== 'function') {
+      if (
+        !provider.isLive ||
+        provider.unmetered === true ||
+        typeof provider.getQuota !== 'function'
+      ) {
         return null
       }
       try {
@@ -613,7 +626,9 @@ export function useFlightBoard(
       // Server quota is authoritative for the gate when active; the local
       // counter remains the per-device fallback and the cooldown clock.
       // A per-direction refresh needs 1 request; a full pair needs 2.
+      // Unmetered providers (official Haneda source) skip quota/cooldown gating.
       if (
+        !isUnmetered &&
         !canFetchRequests(
           timestampMs,
           requestsNeeded,
@@ -638,7 +653,7 @@ export function useFlightBoard(
       const requestDirection = (
         direction: FlightDirection,
       ): Promise<FlightRecord[]> => {
-        recordFetch(timestampMs, store)
+        if (!isUnmetered) recordFetch(timestampMs, store)
         try {
           return Promise.resolve(
             provider.fetchFlights(direction, controller.signal),
@@ -656,9 +671,9 @@ export function useFlightBoard(
 
         // Adopt the quota included in /flights responses (provider.lastQuota),
         // then read the authoritative /quota endpoint (non-consuming, no retry).
-        const providerQuota = provider.lastQuota ?? null
+        const providerQuota = isUnmetered ? null : provider.lastQuota ?? null
         if (providerQuota) applyServerQuota(providerQuota)
-        if (typeof provider.getQuota === 'function') {
+        if (!isUnmetered && typeof provider.getQuota === 'function') {
           await requestServerQuota(controller.signal)
           if (controller.signal.aborted || abortRef.current !== controller)
             return
@@ -677,7 +692,7 @@ export function useFlightBoard(
             // always matches what services/cache persists for that direction.
             const fetchedRecords = result.value.filter(
               (record) =>
-                record.source === 'aviationstack' &&
+                record.source !== 'demo' &&
                 record.direction === direction,
             )
             const previousRecords =
@@ -754,7 +769,14 @@ export function useFlightBoard(
         }
       }
     },
-    [provider, nowMs, getStorage, applyServerQuota, requestServerQuota],
+    [
+      provider,
+      isUnmetered,
+      nowMs,
+      getStorage,
+      applyServerQuota,
+      requestServerQuota,
+    ],
   )
 
   const refresh = useCallback(
@@ -791,6 +813,7 @@ export function useFlightBoard(
             status: prev.status === 'loading' ? 'empty' : prev.status,
           }))
         } else if (
+          provider.unmetered === true ||
           canFetchRefreshPair(
             ms,
             store,
@@ -808,7 +831,10 @@ export function useFlightBoard(
         }
       }
 
-      if (typeof provider.getQuota === 'function') {
+      if (
+        provider.unmetered !== true &&
+        typeof provider.getQuota === 'function'
+      ) {
         const quotaController = new AbortController()
         quotaAbortRef.current = quotaController
         void requestServerQuota(quotaController.signal).then((quota) => {

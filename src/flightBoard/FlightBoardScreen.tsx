@@ -131,31 +131,29 @@ export function FlightBoardScreen({
     () => sortFlightsByTime(filteredFlights, direction, nowMs),
     [filteredFlights, direction, nowMs],
   )
-  const cooldownMs =
-    board.mode === 'live' ? cooldownRemainingMs(nowMs, storage) : 0
+  const meteredLive = board.mode === 'live' && !board.isOfficialSource
+  const cooldownMs = meteredLive ? cooldownRemainingMs(nowMs, storage) : 0
 
   // Server quota is authoritative only while its resetAt (next JST month
   // start) is in the future. Re-evaluate against the 1s clock so an expired
   // snapshot (e.g. remaining 0 at the month boundary) falls back to the local
   // JST monthly counter instead of trapping the UI at 0 / a past reset date.
   const activeServerQuota =
-    board.mode === 'live' &&
-    isServerQuotaActive(board.serverQuota, nowMs)
+    meteredLive && isServerQuotaActive(board.serverQuota, nowMs)
       ? board.serverQuota
       : null
-  const effectiveQuotaRemaining =
-    board.mode === 'live'
-      ? activeServerQuota
-        ? activeServerQuota.remaining
-        : remainingQuota(nowMs, MONTHLY_LIMIT, storage)
-      : board.quotaRemaining
+  const effectiveQuotaRemaining = meteredLive
+    ? activeServerQuota
+      ? activeServerQuota.remaining
+      : remainingQuota(nowMs, MONTHLY_LIMIT, storage)
+    : board.quotaRemaining
   const effectiveQuotaResetAt = activeServerQuota
     ? activeServerQuota.resetAt
     : null
 
   const handleRefresh = () => {
     if (board.isRefreshing) return
-    if (board.mode === 'live') {
+    if (meteredLive) {
       if (effectiveQuotaRemaining < REQUESTS_PER_DIRECTION) return
       if (cooldownRemainingMs(nowMs, storage) > 0) return
     }
@@ -171,6 +169,7 @@ export function FlightBoardScreen({
       className="fb-screen"
       data-testid="flight-board-screen"
       data-mode={board.mode}
+      data-provider={board.providerId}
       data-status={board.mode === 'demo' ? 'demo' : effectiveStatus}
     >
       <FlightBoardHeader
@@ -187,6 +186,7 @@ export function FlightBoardScreen({
         cooldownRemainingMs={cooldownMs}
         refreshDirection={direction}
         refreshRequests={REQUESTS_PER_DIRECTION}
+        isOfficialSource={board.isOfficialSource}
         onRefresh={handleRefresh}
         onBack={onBack}
       />

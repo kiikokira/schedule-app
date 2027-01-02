@@ -4,6 +4,20 @@ import {
   normalizeState,
   quotaFromState,
 } from './quotaCore.js'
+import {
+  HANEDA_API_URL,
+  HANEDA_UPSTREAM_ERROR_BODY,
+  fetchHanedaOfficialFlights,
+  resetHanedaCaches,
+  resetHanedaOfficialCaches,
+} from './hanedaOfficial.js'
+
+export {
+  HANEDA_API_URL,
+  HANEDA_UPSTREAM_ERROR_BODY,
+  resetHanedaCaches,
+  resetHanedaOfficialCaches,
+}
 
 const HND = 'HND'
 const DIRECTIONS = new Set(['departure', 'arrival'])
@@ -611,6 +625,51 @@ async function handleFlights(url, env, origin) {
   return json({ data: payload.data, quota }, 200, origin)
 }
 
+async function handleHanedaFlights(url, origin) {
+  const direction = (url.searchParams.get('direction') || '').trim().toLowerCase()
+  if (!DIRECTIONS.has(direction)) {
+    return json({ error: 'invalid direction' }, 400, origin)
+  }
+
+  const startedAt = Date.now()
+  try {
+    const result = await fetchHanedaOfficialFlights(direction)
+    if (!result.cached) {
+      console.warn(
+        JSON.stringify({
+          event: 'haneda_official_upstream',
+          direction,
+          status: result.upstreamStatus,
+          durationMs: Math.max(0, Date.now() - startedAt),
+          jsonOk: true,
+          errorClass: null,
+        }),
+      )
+    }
+    const body = { data: result.data, sourceUpdatedAt: result.sourceUpdatedAt }
+    if (result.cached) body.cached = true
+    return json(body, 200, origin)
+  } catch (error) {
+    const errorClass =
+      error && typeof error.errorClass === 'string' ? error.errorClass : 'UPSTREAM_SERVER_ERROR'
+    const status =
+      error && typeof error.status === 'number' && Number.isFinite(error.status)
+        ? error.status
+        : null
+    console.warn(
+      JSON.stringify({
+        event: 'haneda_official_upstream',
+        direction,
+        status,
+        durationMs: Math.max(0, Date.now() - startedAt),
+        jsonOk: Boolean(error && error.jsonOk),
+        errorClass,
+      }),
+    )
+    return json({ ...HANEDA_UPSTREAM_ERROR_BODY }, 502, origin)
+  }
+}
+
 export default {
   async fetch(request, env = {}) {
     const origin = resolveOrigin(env)
@@ -635,6 +694,9 @@ export default {
     const url = new URL(request.url)
     if (url.pathname.endsWith('/quota')) {
       return handleQuota(env, origin)
+    }
+    if (url.pathname.endsWith('/haneda/flights')) {
+      return handleHanedaFlights(url, origin)
     }
     if (url.pathname.endsWith('/flights')) {
       return handleFlights(url, env, origin)

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import FlightBoardScreen, { ROW_HIGHLIGHT_MS } from './FlightBoardScreen'
 import { createAviationstackProvider } from './providers/aviationstackProvider'
-import { CACHE_TTL_MS } from './services/cache'
+import { CACHE_KEY, CACHE_TTL_MS } from './services/cache'
 import {
   MANUAL_COOLDOWN_MS,
   RATE_LIMIT_STORAGE_KEY,
@@ -146,6 +146,17 @@ function createStaticProvider(
   return createMockProvider(isLive, (direction) =>
     direction === 'departure' ? departures : arrivals,
   )
+}
+
+function createOfficialProvider(handler: FetchHandler) {
+  const { provider, fetchFlights } = createMockProvider(true, handler)
+  const official: FlightDataProvider = {
+    ...provider,
+    id: 'haneda-official',
+    name: 'HANEDA OFFICIAL',
+    unmetered: true,
+  }
+  return { provider: official, fetchFlights }
 }
 
 function deferred<T>() {
@@ -1790,6 +1801,267 @@ describe('FlightBoardScreen', () => {
     await advanceTimersAsync(2000)
     expect(visibleRowIds()).toEqual(['dep-later', 'dep-leaving-soon'])
     expect(fetchFlights).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('FlightBoardScreen official Haneda source', () => {
+  it('shows the official notice, hides Aviationstack quota UI, and refreshes without quota/cooldown blocking', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(T0))
+    const storage = new MemoryStorage()
+    // Exhausted quota + active cooldown must not matter for the official source.
+    storage.setItem(
+      RATE_LIMIT_STORAGE_KEY,
+      JSON.stringify({
+        month: getMonthKey(T0_MS),
+        count: 80,
+        lastManualFetchAt: T0_MS,
+      }),
+    )
+
+    const departure = makeRecord('departure', {
+      flightId: 'official-dep-1',
+      source: 'haneda-official',
+      fetchedAt: T0,
+      sourceUpdatedAt: T0,
+      destination: 'WKJ',
+      destinationNameJa: '稚内',
+      destinationNameEn: 'Wakkanai',
+      scheduledTime: '2027-01-01T01:30:00.000Z',
+      codeshareText: 'ANA NH900',
+      remarks: '機材点検',
+    })
+    const arrival = makeRecord('arrival', {
+      flightId: 'official-arr-1',
+      source: 'haneda-official',
+      fetchedAt: T0,
+      sourceUpdatedAt: T0,
+      origin: 'WKJ',
+      originNameJa: '稚内',
+      originNameEn: 'Wakkanai',
+    })
+    const { provider, fetchFlights } = createOfficialProvider((direction) =>
+      direction === 'departure' ? [departure] : [arrival],
+    )
+
+    render(<FlightBoardScreen provider={provider} storage={storage} />)
+    await flushPromises()
+
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+    const root = screen.getByTestId('flight-board-screen')
+    expect(root).toHaveAttribute('data-mode', 'live')
+    expect(root).toHaveAttribute('data-provider', 'haneda-official')
+    expect(screen.getByTestId('board-status-badge')).toHaveTextContent('LIVE')
+
+    const notice = screen.getByTestId('live-notice')
+    expect(notice).toHaveTextContent(
+      '羽田空港公式サイトの運行情報を表示しています',
+    )
+    expect(notice).toHaveAttribute('data-source', 'haneda-official')
+    expect(screen.queryByText(/Aviationstack/)).not.toBeInTheDocument()
+
+    expect(screen.queryByTestId('quota-display')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quota-used')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quota-remaining')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quota-reset')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quota-reset-basis')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quota-reset-caveat')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('refresh-blocked-reason'),
+    ).not.toBeInTheDocument()
+
+    expect(screen.getByTestId('last-fetched')).toHaveTextContent(
+      '最終取得: 2027-01-01 09:00',
+    )
+    expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
+      'データ提供元更新: 2027-01-01 09:00',
+    )
+
+    const refreshButton = screen.getByTestId('refresh-button')
+    expect(refreshButton).toHaveTextContent('出発を更新')
+    expect(refreshButton).not.toBeDisabled()
+    fireEvent.click(refreshButton)
+    await flushPromises()
+    expect(fetchFlights).toHaveBeenCalledTimes(3)
+    expect(fetchFlights.mock.calls[2][0]).toBe('departure')
+
+    // Local quota / cooldown storage is untouched.
+    expect(JSON.parse(storage.getItem(RATE_LIMIT_STORAGE_KEY) ?? '{}')).toEqual({
+      month: getMonthKey(T0_MS),
+      count: 80,
+      lastManualFetchAt: T0_MS,
+    })
+    // Official records are cached under v3 with optional label fields.
+    const cache = JSON.parse(storage.getItem(CACHE_KEY) ?? '{}')
+    expect(cache.version).toBe(3)
+    expect(cache.departure.records[0].source).toBe('haneda-official')
+    expect(cache.departure.records[0].destinationNameJa).toBe('稚内')
+  })
+
+  it('prefers official localized airport names in the table/modal and labels the official source in both languages', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(T0))
+
+    const departure = makeRecord('departure', {
+      flightId: 'official-names-dep',
+      flightNumber: 'NH4911',
+      source: 'haneda-official',
+      fetchedAt: T0,
+      sourceUpdatedAt: T0,
+      origin: 'HND',
+      destination: 'WKJ',
+      originNameJa: '東京・羽田',
+      originNameEn: 'Tokyo Haneda',
+      destinationNameJa: '稚内',
+      destinationNameEn: 'Wakkanai',
+    })
+    const arrival = makeRecord('arrival', {
+      flightId: 'official-names-arr',
+      flightNumber: 'NH4912',
+      source: 'haneda-official',
+      fetchedAt: T0,
+      sourceUpdatedAt: T0,
+      origin: 'WKJ',
+      destination: 'HND',
+      originNameJa: '稚内',
+      originNameEn: 'Wakkanai',
+      destinationNameJa: '東京・羽田',
+      destinationNameEn: 'Tokyo Haneda',
+    })
+    const { provider } = createOfficialProvider((direction) =>
+      direction === 'departure' ? [departure] : [arrival],
+    )
+
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    // English table uses the official English name field.
+    const rowEn = screen.getByTestId('flight-row-official-names-dep')
+    expect(rowEn.querySelector('.fb-airport-code')).toHaveTextContent('WKJ')
+    expect(rowEn.querySelector('.fb-airport-en')).toHaveTextContent('Wakkanai')
+
+    fireEvent.click(rowEn)
+    expect(screen.getByTestId('detail-origin')).toHaveTextContent(
+      'HND (Tokyo Haneda)',
+    )
+    expect(screen.getByTestId('detail-destination')).toHaveTextContent(
+      'WKJ (Wakkanai)',
+    )
+    expect(screen.getByTestId('detail-source')).toHaveTextContent(
+      'LIVE (official Haneda Airport website)',
+    )
+
+    // 6s: language switches to Japanese for the table/modal, header stays fixed Japanese.
+    await advanceTimersAsync(6000)
+    expect(screen.getByTestId('live-notice')).toHaveTextContent(
+      '羽田空港公式サイトの運行情報を表示しています',
+    )
+    expect(screen.getByTestId('detail-origin')).toHaveTextContent(
+      'HND (東京・羽田)',
+    )
+    expect(screen.getByTestId('detail-destination')).toHaveTextContent(
+      'WKJ (稚内)',
+    )
+    expect(screen.getByTestId('detail-source')).toHaveTextContent(
+      'LIVE（羽田空港公式サイト）',
+    )
+
+    fireEvent.click(screen.getByTestId('flight-detail-close'))
+    const rowJa = screen.getByTestId('flight-row-official-names-dep')
+    expect(rowJa.querySelector('.fb-airport-code')).toHaveTextContent('WKJ')
+    expect(rowJa.querySelector('.fb-airport-en')).toHaveTextContent('稚内')
+    expect(rowJa.querySelector('.fb-airport-en')).not.toHaveTextContent(
+      'Wakkanai',
+    )
+
+    // Arrival row prefers the origin name fields in Japanese.
+    fireEvent.click(screen.getByRole('button', { name: /^到着$/ }))
+    const arrivalRowJa = screen.getByTestId('flight-row-official-names-arr')
+    expect(arrivalRowJa.querySelector('.fb-airport-code')).toHaveTextContent(
+      'WKJ',
+    )
+    expect(arrivalRowJa.querySelector('.fb-airport-en')).toHaveTextContent(
+      '稚内',
+    )
+  })
+
+  it('sorts and formats official ISO times in JST', async () => {
+    vi.useFakeTimers()
+    // 2027-01-02 09:00 JST
+    vi.setSystemTime(new Date('2027-01-02T00:00:00.000Z'))
+    const fetchedAt = '2027-01-02T00:00:00.000Z'
+
+    const past = makeRecord('departure', {
+      flightId: 'official-past',
+      flightNumber: 'NH0500',
+      source: 'haneda-official',
+      fetchedAt,
+      sourceUpdatedAt: fetchedAt,
+      scheduledTime: '2027-01-01T23:05:00.000Z', // 08:05 JST
+      status: 'Departed',
+    })
+    const soon = makeRecord('departure', {
+      flightId: 'official-soon',
+      flightNumber: 'NH0501',
+      source: 'haneda-official',
+      fetchedAt,
+      sourceUpdatedAt: fetchedAt,
+      scheduledTime: '2027-01-02T00:30:00.000Z', // 09:30 JST
+      status: 'Scheduled',
+    })
+    const delayed = makeRecord('departure', {
+      flightId: 'official-delayed',
+      flightNumber: 'NH0502',
+      source: 'haneda-official',
+      fetchedAt,
+      sourceUpdatedAt: fetchedAt,
+      scheduledTime: '2027-01-02T00:40:00.000Z', // 09:40 JST
+      estimatedTime: '2027-01-02T00:55:00.000Z', // 09:55 JST
+      status: 'Delayed',
+    })
+    const later = makeRecord('departure', {
+      flightId: 'official-later',
+      flightNumber: 'NH0503',
+      source: 'haneda-official',
+      fetchedAt,
+      sourceUpdatedAt: fetchedAt,
+      scheduledTime: '2027-01-02T01:15:00.000Z', // 10:15 JST
+      status: 'Scheduled',
+    })
+    const arrival = makeRecord('arrival', {
+      flightId: 'official-arr-iso',
+      source: 'haneda-official',
+      fetchedAt,
+      sourceUpdatedAt: fetchedAt,
+      scheduledTime: '2027-01-02T01:00:00.000Z',
+      status: 'Scheduled',
+    })
+    const { provider } = createOfficialProvider((direction) =>
+      direction === 'departure'
+        ? [past, later, delayed, soon]
+        : [arrival],
+    )
+
+    render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
+    await flushPromises()
+
+    expect(visibleRowIds()).toEqual([
+      'official-soon',
+      'official-delayed',
+      'official-later',
+      'official-past',
+    ])
+    const timeText = (id: string) =>
+      screen.getByTestId(`flight-row-${id}`).querySelector('.fb-time-main')
+        ?.textContent
+    expect(timeText('official-soon')).toBe('09:30')
+    expect(timeText('official-delayed')).toBe('09:40')
+    expect(timeText('official-later')).toBe('10:15')
+    expect(timeText('official-past')).toBe('08:05')
+    expect(screen.getByTestId('flight-row-official-delayed')).toHaveTextContent(
+      'Estimated 09:55',
+    )
   })
 })
 

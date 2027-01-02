@@ -59,6 +59,8 @@ export interface BoardLabels {
     back: string
     demoNotice: string
     liveNotice: string
+    /** Official Haneda Airport source notice shown instead of liveNotice. */
+    officialNotice: string
     lastFetched: (value: string) => string
     sourceUpdated: (value: string) => string
     refresh: string
@@ -133,6 +135,8 @@ const EN: BoardLabels = {
     demoNotice: 'DEMO DISPLAY: Not real flight information',
     liveNotice:
       'Live flights (Aviationstack coverage only — not all flights)',
+    officialNotice:
+      'Showing flight information from the official Haneda Airport website',
     lastFetched: (value) => `Last fetched: ${value}`,
     sourceUpdated: (value) => `Source updated: ${value}`,
     refresh: 'Refresh',
@@ -265,6 +269,7 @@ const EN: BoardLabels = {
     sources: {
       demo: 'DEMO (fictional sample data)',
       aviationstack: 'LIVE (via Aviationstack / proxy)',
+      'haneda-official': 'LIVE (official Haneda Airport website)',
     },
     gateChange: (from) => `(was: ${from})`,
   },
@@ -281,6 +286,7 @@ const JA: BoardLabels = {
     demoNotice: 'DEMO表示：実在の運航情報ではありません',
     liveNotice:
       'リアルタイム取得便（Aviationstackの取得範囲のみ・全便を網羅しません）',
+    officialNotice: '羽田空港公式サイトの運行情報を表示しています',
     lastFetched: (value) => `最終取得: ${value}`,
     sourceUpdated: (value) => `データ提供元更新: ${value}`,
     refresh: '更新',
@@ -412,6 +418,7 @@ const JA: BoardLabels = {
     sources: {
       demo: 'DEMO（架空のサンプルデータ）',
       aviationstack: 'LIVE（Aviationstack / プロキシ経由）',
+      'haneda-official': 'LIVE（羽田空港公式サイト）',
     },
     gateChange: (from) => `（旧: ${from}）`,
   },

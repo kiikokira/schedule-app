@@ -1055,21 +1055,48 @@ describe('createProvider', () => {
     expect(explicitEmpty.isLive).toBe(false)
   })
 
-  it('returns the Aviationstack provider when VITE_FLIGHT_PROXY_URL is non-empty', () => {
+  it('returns the official Haneda provider by default when VITE_FLIGHT_PROXY_URL is non-empty', () => {
     vi.stubEnv('VITE_FLIGHT_PROXY_URL', 'https://proxy.example.com/api')
+    vi.stubEnv('VITE_FLIGHT_SOURCE', '')
+    const provider = createProvider()
+    expect(provider.id).toBe('haneda-official')
+    expect(provider.isLive).toBe(true)
+    expect(provider.name).toBe('HANEDA OFFICIAL')
+    expect(provider.unmetered).toBe(true)
+    expect(provider.getQuota).toBeUndefined()
+  })
+
+  it('returns the legacy Aviationstack provider when VITE_FLIGHT_SOURCE=aviationstack', () => {
+    vi.stubEnv('VITE_FLIGHT_PROXY_URL', 'https://proxy.example.com/api')
+    vi.stubEnv('VITE_FLIGHT_SOURCE', 'aviationstack')
     const provider = createProvider()
     expect(provider.id).toBe('aviationstack')
     expect(provider.isLive).toBe(true)
     expect(provider.name).toBe('AVIATIONSTACK')
+    expect(provider.unmetered).toBeUndefined()
+    expect(typeof provider.getQuota).toBe('function')
+  })
+
+  it('keeps the official provider for other VITE_FLIGHT_SOURCE values', () => {
+    vi.stubEnv('VITE_FLIGHT_PROXY_URL', 'https://proxy.example.com/api')
+    vi.stubEnv('VITE_FLIGHT_SOURCE', 'haneda-official')
+    expect(createProvider().id).toBe('haneda-official')
+    vi.stubEnv('VITE_FLIGHT_SOURCE', 'something-else')
+    expect(createProvider().id).toBe('haneda-official')
   })
 
   it('reads the environment at call time and never mixes demo/live metadata', () => {
     vi.stubEnv('VITE_FLIGHT_PROXY_URL', '')
+    vi.stubEnv('VITE_FLIGHT_SOURCE', '')
     const first = createProvider()
     vi.stubEnv('VITE_FLIGHT_PROXY_URL', 'https://proxy.example.com/flights')
     const second = createProvider()
+    vi.stubEnv('VITE_FLIGHT_SOURCE', 'aviationstack')
+    const third = createProvider()
     expect(first.isLive).toBe(false)
     expect(second.isLive).toBe(true)
+    expect(second.id).toBe('haneda-official')
+    expect(third.id).toBe('aviationstack')
     expect(first.id).not.toBe(second.id)
   })
 })

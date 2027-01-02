@@ -1814,6 +1814,152 @@ describe('server quota integration', () => {
   })
 })
 
+describe('official Haneda source (unmetered)', () => {
+  it('mounts and refreshes official records without local quota consumption or cooldown gating', async () => {
+    // Exhausted local quota and active cooldown must not block the official source.
+    seedRateLimit(80, T0_MS - 1_000)
+    const before = getRateLimitState(T0_MS)
+
+    const departures = [
+      makeRecord('departure', {
+        flightId: 'official-dep-1',
+        source: 'haneda-official',
+        fetchedAt: T0,
+        sourceUpdatedAt: '2027-01-15T08:59:00.000Z',
+        destinationNameJa: '大阪（伊丹）',
+        destinationNameEn: 'Osaka (Itami)',
+      }),
+    ]
+    const arrivals = [
+      makeRecord('arrival', {
+        flightId: 'official-arr-1',
+        source: 'haneda-official',
+        fetchedAt: T0,
+        originNameJa: '大阪（伊丹）',
+        originNameEn: 'Osaka (Itami)',
+      }),
+    ]
+    const fetchFlights = vi.fn((direction: FlightDirection) =>
+      Promise.resolve(direction === 'departure' ? departures : arrivals),
+    )
+    const getQuota = vi.fn()
+    const provider: FlightDataProvider = {
+      id: 'haneda-official',
+      name: 'HANEDA OFFICIAL',
+      isLive: true,
+      unmetered: true,
+      fetchFlights,
+      getQuota,
+    }
+
+    const { result } = renderHook(() => useFlightBoard({ provider }))
+    await flushPromises()
+
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+    expect(getQuota).not.toHaveBeenCalled()
+    expect(result.current.mode).toBe('live')
+    expect(result.current.providerId).toBe('haneda-official')
+    expect(result.current.isOfficialSource).toBe(true)
+    expect(result.current.status).toBe('live')
+    expect(result.current.departures).toEqual(departures)
+    expect(result.current.arrivals).toEqual(arrivals)
+    expect(result.current.error).toBeNull()
+
+    // Official records are cached and label fields are preserved.
+    const cache = loadCache()
+    expect(cache.departure?.records).toEqual(departures)
+    expect(cache.departure?.records[0].destinationNameJa).toBe('大阪（伊丹）')
+    expect(cache.arrival?.records).toEqual(arrivals)
+
+    // Local quota counter/cooldown stamp were not touched by the mount fetch.
+    const afterMount = getRateLimitState(T0_MS)
+    expect(afterMount.count).toBe(before.count)
+    expect(afterMount.count).toBe(80)
+    expect(afterMount.lastManualFetchAt).toBe(before.lastManualFetchAt)
+
+    // Manual per-direction refresh is not blocked by cooldown or zero quota.
+    await act(async () => {
+      await result.current.refresh('departure')
+    })
+    expect(fetchFlights).toHaveBeenCalledTimes(3)
+    expect(fetchFlights.mock.calls[2][0]).toBe('departure')
+    const afterRefresh = getRateLimitState(T0_MS)
+    expect(afterRefresh.count).toBe(80)
+    expect(afterRefresh.lastManualFetchAt).toBe(before.lastManualFetchAt)
+    expect(result.current.departures).toEqual(departures)
+    expect(result.current.status).toBe('live')
+  })
+
+  it('keeps cached official records on refresh error and does not touch local quota', async () => {
+    const cachedDep = [
+      makeRecord('departure', {
+        flightId: 'official-cached-dep',
+        source: 'haneda-official',
+        fetchedAt: '2027-01-15T08:00:00.000Z',
+      }),
+    ]
+    const cachedArr = [
+      makeRecord('arrival', {
+        flightId: 'official-cached-arr',
+        source: 'haneda-official',
+        fetchedAt: '2027-01-15T08:01:00.000Z',
+      }),
+    ]
+    seedLiveCache('departure', cachedDep, '2027-01-15T08:00:00.000Z')
+    seedLiveCache('arrival', cachedArr, '2027-01-15T08:01:00.000Z')
+    seedRateLimit(80, T0_MS)
+
+    const fetchFlights = vi.fn(() =>
+      Promise.reject(
+        new Error(
+          '羽田空港公式サイトのデータを取得できませんでした。暫くしてから再度お試しください。',
+        ),
+      ),
+    )
+    const provider: FlightDataProvider = {
+      id: 'haneda-official',
+      name: 'HANEDA OFFICIAL',
+      isLive: true,
+      unmetered: true,
+      fetchFlights,
+    }
+
+    const { result } = renderHook(() => useFlightBoard({ provider }))
+    expect(result.current.departures).toEqual(cachedDep)
+    expect(result.current.arrivals).toEqual(cachedArr)
+    expect(result.current.isOfficialSource).toBe(true)
+
+    await flushPromises()
+
+    // Unmetered source still attempted the refresh despite exhausted quota/cooldown.
+    expect(fetchFlights).toHaveBeenCalledTimes(2)
+    expect(result.current.status).toBe('stale')
+    expect(result.current.error).toContain('羽田空港公式サイト')
+    expect(result.current.departures).toEqual(cachedDep)
+    expect(result.current.arrivals).toEqual(cachedArr)
+    expect(result.current.isRefreshing).toBe(false)
+
+    const cache = loadCache()
+    expect(cache.departure?.records).toEqual(cachedDep)
+    expect(cache.arrival?.records).toEqual(cachedArr)
+    expect(cache.departure?.fetchedAt).toBe('2027-01-15T08:00:00.000Z')
+    expect(getRateLimitState(T0_MS).count).toBe(80)
+    expect(getRateLimitState(T0_MS).lastManualFetchAt).toBe(T0_MS)
+  })
+
+  it('exposes non-official provider metadata for metered providers', async () => {
+    const { provider } = mockProvider({
+      isLive: true,
+      departures: [makeRecord('departure', { fetchedAt: T0 })],
+      arrivals: [makeRecord('arrival', { fetchedAt: T0 })],
+    })
+    const { result } = renderHook(() => useFlightBoard({ provider }))
+    await flushPromises()
+    expect(result.current.providerId).toBe('mock-live')
+    expect(result.current.isOfficialSource).toBe(false)
+  })
+})
+
 describe('clock separation', () => {
   it('1s clock ticks never trigger provider fetches', async () => {
     const { provider, fetchFlights } = mockProvider({

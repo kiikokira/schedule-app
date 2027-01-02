@@ -90,3 +90,22 @@ export function airportDisplayName(
   if (language === 'ja' && entry.ja !== null) return entry.ja
   return entry.en
 }
+
+/**
+ * Returns the localized airport display name for a record, preferring the
+ * source-provided localized name fields for the active language and falling
+ * back to the built-in code lookup (or null for unknown codes).
+ */
+export function airportDisplayNameForRecord(
+  code: string | null | undefined,
+  language: BoardLanguage,
+  nameJa?: string | null,
+  nameEn?: string | null,
+): string | null {
+  const preferred = language === 'ja' ? nameJa : nameEn
+  if (typeof preferred === 'string') {
+    const trimmed = preferred.trim()
+    if (trimmed !== '') return trimmed
+  }
+  return airportDisplayName(code, language)
+}

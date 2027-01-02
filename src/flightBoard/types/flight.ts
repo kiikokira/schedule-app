@@ -15,7 +15,7 @@ export type FlightStatus =
 
 export type DomesticOrInternational = 'domestic' | 'international' | 'unknown'
 
-export type FlightSource = 'demo' | 'aviationstack'
+export type FlightSource = 'demo' | 'aviationstack' | 'haneda-official'
 
 export interface FlightRecord {
   flightId: string
@@ -32,6 +32,11 @@ export interface FlightRecord {
   codeshareText: string | null
   origin: string | null
   destination: string | null
+  /** Optional localized airport names supplied by the official Haneda source. */
+  originNameJa?: string | null
+  originNameEn?: string | null
+  destinationNameJa?: string | null
+  destinationNameEn?: string | null
   domesticOrInternational: DomesticOrInternational
   scheduledTime: string | null
   estimatedTime: string | null
@@ -73,6 +78,11 @@ export interface FlightDataProvider {
   id: string
   name: string
   isLive: boolean
+  /**
+   * True when the provider is not subject to the local monthly quota or
+   * refresh cooldown (e.g. the official Haneda Airport source).
+   */
+  unmetered?: boolean
   fetchFlights(direction: FlightDirection, signal?: AbortSignal): Promise<FlightRecord[]>
   /**
    * Reads the server-held quota without consuming a request (`GET /quota`).

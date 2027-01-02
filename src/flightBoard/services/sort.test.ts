@@ -663,3 +663,32 @@ describe('sortFlightsByTime — filter, search, updates and stability', () => {
     expect(emptyResult).not.toBe(empty)
   })
 })
+
+describe('sortFlightsByTime — official Haneda ISO records', () => {
+  it('orders official haneda-official records by true JST instants', () => {
+    const now = ms('2027-01-02T09:00:00+09:00')
+    const records = [
+      flight('official-past', {
+        source: 'haneda-official',
+        scheduledTime: '2027-01-01T23:05:00.000Z', // 08:05 JST
+        status: 'Departed',
+      }),
+      flight('official-later', {
+        source: 'haneda-official',
+        scheduledTime: '2027-01-02T01:15:00.000Z', // 10:15 JST
+      }),
+      flight('official-soon', {
+        source: 'haneda-official',
+        scheduledTime: '2027-01-02T00:30:00.000Z', // 09:30 JST
+      }),
+    ]
+    expect(ids(sortFlightsByTime(records, 'departure', now))).toEqual([
+      'official-soon',
+      'official-later',
+      'official-past',
+    ])
+    expect(parseFlightTime(records[0].scheduledTime, null)).toBe(
+      ms('2027-01-02T08:05:00+09:00'),
+    )
+  })
+})

@@ -4,11 +4,14 @@ The 羽田 LIVE BOARD (`src/flightBoard/`) supports two mutually exclusive modes
 
 - **DEMO** (default): `VITE_FLIGHT_PROXY_URL` is empty. Deterministic sample HND data
   (`source: 'demo'`), zero network requests. Never labeled LIVE.
-- **LIVE**: `VITE_FLIGHT_PROXY_URL` is set to a **public** proxy URL. The proxy holds
-  the Aviationstack API key server-side, enforces a hard limit of 80 requests per JST
-  calendar month (resets on day 1 at 00:00 Asia/Tokyo), and returns Aviationstack
-  flight data plus the current server-side quota. Successful `/flights` responses are
-  briefly cached in the Durable Object (60 s per direction) without consuming quota.
+- **LIVE**: `VITE_FLIGHT_PROXY_URL` is set to a **public** proxy URL. The worker also
+  exposes a separate official Haneda Airport endpoint (`/haneda/flights`, described
+  below) that returns normalized official-site flight records without Aviationstack
+  quota. The legacy `/flights` path holds the Aviationstack API key server-side,
+  enforces a hard limit of 80 requests per JST calendar month (resets on day 1 at
+  00:00 Asia/Tokyo), and returns Aviationstack flight data plus the current
+  server-side quota. Successful `/flights` responses are briefly cached in the
+  Durable Object (60 s per direction) without consuming quota.
 
 The browser never talks to Aviationstack directly (CORS + API key exposure), and the
 API key never appears in the frontend bundle.
@@ -33,11 +36,15 @@ vars, and never in git.
 ```
 GET <VITE_FLIGHT_PROXY_URL>/flights?direction=departure&iata=HND
 GET <VITE_FLIGHT_PROXY_URL>/flights?direction=arrival&iata=HND
+GET <VITE_FLIGHT_PROXY_URL>/haneda/flights?direction=departure
+GET <VITE_FLIGHT_PROXY_URL>/haneda/flights?direction=arrival
 GET <VITE_FLIGHT_PROXY_URL>/quota
 ```
 
-- Path matching uses pathname suffixes: any path ending in `/flights` or `/quota` is
-  accepted, so `https://<worker>.<subdomain>.workers.dev` and `.../api` both work.
+- Path matching uses pathname suffixes: any path ending in `/quota`,
+  `/haneda/flights`, or `/flights` is accepted, so
+  `https://<worker>.<subdomain>.workers.dev` and `.../api` both work. `/haneda/flights`
+  is matched before `/flights`.
   If `VITE_FLIGHT_PROXY_URL` already ends with `/flights`, the client appends the query
   directly for flights and maps the URL to `/quota` for quota reads.
 - `/flights` query parameters:
@@ -54,7 +61,7 @@ HTTP status contract:
 | Status | Meaning | Body |
 | --- | --- | --- |
 | `400` | Invalid/missing `direction`, or `iata` other than `HND` | `{ "error": "invalid direction" }` / `{ "error": "only HND is supported" }` |
-| `404` | Path does not end in `/flights` or `/quota` | `{ "error": "not found" }` |
+| `404` | Path does not end in `/flights`, `/haneda/flights`, or `/quota` | `{ "error": "not found" }` |
 | `405` | Method other than `GET`/`OPTIONS` | `{ "error": "method not allowed" }` |
 | `429` | Monthly (JST calendar month) 80-request hard limit reached, or corrupt stored state (fail closed); upstream is **not** called | `{ "error": "monthly_quota_exceeded", "quota": { ... } }` |
 | `500` | `AVIATIONSTACK_API_KEY` missing (checked **before** consuming); quota binding missing | `{ "error": "MISSING_API_KEY", "message": "APIキーが設定されていません。" }` / `{ "error": "server is not configured" }` |
@@ -69,6 +76,107 @@ The quota is a calendar-month limit in Asia/Tokyo (JST): requests reset on day 1
 00:00 JST. It is neither daily nor a rolling window. Aviationstack's own FAQ/pricing does
 not document the reset day of its account quota, so this app reset may differ from the
 Aviationstack account reset (see "Aviationstack free plan facts").
+
+## Official Haneda Airport endpoint (`GET /haneda/flights`)
+
+`workers/flight-board-proxy/src/hanedaOfficial.js` adds a separate official-data path
+that is independent of Aviationstack, the `AVIATIONSTACK_API_KEY`, the `QUOTA` Durable
+Object, and the `/quota` counter. It never calls Aviationstack and never reads/modifies
+quota state.
+
+```
+GET <VITE_FLIGHT_PROXY_URL>/haneda/flights?direction=departure
+GET <VITE_FLIGHT_PROXY_URL>/haneda/flights?direction=arrival
+```
+
+- Path matching: any path ending in `/haneda/flights` (checked before `/flights`).
+- `direction`: required, `departure` or `arrival` (case-insensitive). Missing or
+  invalid values return `400 { "error": "invalid direction" }`.
+- Non-`GET` methods return the shared `405 { "error": "method not allowed" }`;
+  `OPTIONS` returns the shared CORS `204` preflight. Responses use the same
+  `application/json; charset=utf-8`, `Cache-Control: no-store`, and CORS headers
+  (`ALLOWED_ORIGIN` / `Vary: Origin`).
+- Success `200` body: `{ "data": FlightRecord[], "sourceUpdatedAt": string|null }`,
+  plus `"cached": true` when served from the 60 s per-direction flight cache. Cache
+  misses omit `cached`. An empty `data` array is valid.
+- Failure `502` body (always this safe shape, no upstream body/status echoed):
+  ```json
+  {
+    "error": "UPSTREAM_SERVER_ERROR",
+    "message": "羽田空港公式サイトのデータを取得できませんでした。暫くしてから再度お試しください。"
+  }
+  ```
+
+### Upstream source and polite usage
+
+- Data source: the public flight-search and static lookup JSON endpoints on the
+  official Tokyo Haneda Airport website (`https://www.tokyo-haneda.com`):
+  - `POST https://www.tokyo-haneda.com/app/api/v2/flight/search` (once for domestic
+    `flightType: 1` and once for international `flightType: 2`; body
+    `{ flightType, arrivalType, searchDt, airportCodes: [], airlineCodes: [],
+    flightNumber: '', status: [] }`, where `arrivalType` is `1` for departure and `2`
+    for arrival and `searchDt` is today's JST `YYYYMMDD`). Headers:
+    `Content-Type: application/json`, `Accept: application/json`.
+  - `GET /site_resource/flight/data/{dms,int}/city_list_search.json` and
+    `GET /site_resource/flight/data/{dms,int}/company_list_search.json` for bilingual
+    airport/airline name lookup.
+- **Private-use / attribution note**: this is an unofficial, personal-use integration
+  of publicly reachable official-site endpoints, not affiliated with or endorsed by
+  Tokyo Haneda Airport / Japan Airport Terminal. Data remains attributed to the
+  official site. The worker makes one pair of search POSTs per direction per 60 s
+  cache window, caches static lookup lists for 24 h, and does no retries/pagination to
+  keep request volume low. Review the official site's terms before any broader or
+  public use; the client does not scrape or embed official pages.
+- **Timeout**: all upstream calls in a batch share a 10 second `AbortController`
+  timeout that also covers response body parsing. No automatic retries. Any failure
+  (network, non-2xx, timeout, invalid JSON, unexpected shape, or lookup-list failure)
+  returns the safe `502` above and is **not** cached.
+- **Caches** (module-level, in-memory in the Worker isolate; lost on isolate restart):
+  - Static city/company lookup maps: 24 hours (`HANEDA_STATIC_CACHE_TTL_MS`). Built
+    from the four dms/int JSON lists; a static failure is not cached.
+  - Flight results: 60 seconds per direction (`HANEDA_FLIGHT_CACHE_TTL_MS`). A cache
+    hit returns the same `data`/`sourceUpdatedAt` with `cached: true` and makes **no**
+    upstream call. Only successful responses are cached.
+  - `resetHanedaOfficialCaches()` (alias `resetHanedaCaches()`) is exported for tests.
+- **Safe diagnostics**: `console.warn(JSON.stringify({ event:
+  'haneda_official_upstream', direction, status, durationMs, jsonOk, errorClass }))`.
+  `status` is the upstream HTTP status or `null`; `errorClass` is one of `HTTP_ERROR`,
+  `TIMEOUT`, `NETWORK_ERROR`, `INVALID_RESPONSE`, or `null` on success. Logs never
+  include request/response bodies, URLs, headers, city/airline data, or keys. Cached
+  hits do not log an upstream diagnostic.
+- **Normalization (`officialFlightToRecord`)**:
+  - Primary airline `airlines[0]`: `airlineName` from company list English text
+    (fallback raw code), `airlineCode` from company `value02`/IATA (fallback
+    flight-number prefix); `codeshareText` = other `airlines[].flightNumber` joined
+    with `, ` (or `null`). `flightNumber` from the primary entry.
+  - `origin`/`destination`: `HND` + airport code from the city list keyed by Japanese
+    area text (prefers `airportCode`, falls back to `value`), matched English name by
+    code. Unknown areas fall back to the raw `area_name` string; translated names stay
+    `null`. Optional `originNameJa/En` and `destinationNameJa/En` are populated for
+    the non-HND side; the HND side is `null` (client has known HND labels).
+  - `flightType` → `domesticOrInternational` (`domestic` / `international` /
+    `unknown`). `flightDate` = `date.key` normalized to `YYYY-MM-DD`.
+  - `scheduledTime` = `date.key` + `on_time` converted from JST to true ISO UTC
+    instant; `estimatedTime` = (`date.change_date` treating `"-"` as absent, else
+    `date.key`) + `change_time` when present (also JST→ISO); `actualTime` is always
+    `null`.
+  - `terminal` = `terminal.terminal`; `gate` = first option whose `type` is `gate` or
+    `gateDep`, or whose `title` contains `ゲート`/`搭乗口`, taking `items[0].name`
+    (arrivals without a gate option are `null`).
+  - Status from `status.category`/`status.text`: category `canceled` → `Cancelled`,
+    `arrived` → `Arrived`, `departed` → `Departed` (departure) / `Active` (arrival),
+    `delayed` → `Delayed`; text `搭乗中` → `Boarding`, `搭乗終了` / `最終搭乗案内` /
+    `最終搭乗` → `FinalBoarding`, `目的地変更` → `Diverted`; otherwise `Scheduled`.
+    Boarding is never inferred from the scheduled time.
+  - `remarks` = `[status.reason, unrecognized status.text, via_area_name]` (present
+    values only) joined with ` / ` or `null`.
+  - `source: 'haneda-official'`; `sourceUpdatedAt` from the response `date.date`
+    (`YYYY/MM/DD HH:mm:ss` JST → ISO, latest valid of the two responses) or `null`;
+    `fetchedAt` is the request time ISO. Position/speed/altitude/aircraft fields are
+    `null`.
+  - `flightId` = `direction|dateKey|flightNumber|on_time|origin|destination`.
+    Duplicate `flightId`s across the domestic+international results are removed
+    keeping the first (domestic first).
 
 ## Response contract (proxy → browser)
 
@@ -174,10 +282,14 @@ Files:
 - `wrangler.toml` — Worker + Durable Object binding `QUOTA` → class `QuotaCounter`,
   migration `v1` with `new_sqlite_classes`, `ALLOWED_ORIGIN` var.
 - `src/quotaCore.js` — pure monthly JST quota logic shared by the Worker/DO and tests.
+- `src/hanedaOfficial.js` — official Haneda endpoint constants, normalization helpers,
+  caches/timeout and upstream fetch logic (`resetHanedaOfficialCaches`).
 - `src/index.js` — default export Worker `{ fetch(request, env) }` and exported
   `QuotaCounter` Durable Object class.
 - `src/quotaCore.test.ts` / `src/worker.test.ts` — vitest tests (in-memory DO storage
   fake with serialized transactions).
+- `src/hanedaOfficial.test.ts` / `src/hanedaEndpoint.test.ts` — mocked tests for
+  normalization (no real network) and the `/haneda/flights` endpoint contract.
 
 ### Where the 80 hard limit lives
 
@@ -479,9 +591,12 @@ environment setup.
   quota, no retries). Upstream failures are classified (`401`/`403`/`429`/`500`, etc.)
   and always returned as `502` with a safe Japanese message; see "Upstream error
   classification and safe diagnostics".
-- **Official Haneda Airport site**: the board does not scrape, embed, or redistribute
-  the official site. Its terms of use should be reviewed before any such integration;
-  they are not used here.
+- **Official Haneda Airport site**: the separate `/haneda/flights` endpoint is an
+  unofficial, personal (private-use) integration of the official site's public JSON
+  endpoints with polite 60 s/24 h caching, 10 s timeout, no retries, and no quota
+  consumption. It does not scrape or embed official pages; data remains attributed to
+  the official site. Review the official terms before any broader/public use. Only
+  today's JST service date is fetched, and position/actual-time fields are `null`.
 - **Proxy URL is public** (it is shipped in the JS bundle). It is not a secret; rely on
   origin restriction, HND-only filtering, and the server-side monthly (JST) 80-request
   quota.

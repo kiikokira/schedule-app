@@ -98,6 +98,8 @@ export interface FlightBoardHeaderProps {
   refreshDirection?: FlightDirection
   /** Number of proxy requests one manual refresh consumes (default 1). */
   refreshRequests?: number
+  /** True for the official Haneda Airport source (unmetered, no quota UI). */
+  isOfficialSource?: boolean
   onRefresh: () => void
   onBack?: () => void
 }
@@ -116,12 +118,15 @@ export function FlightBoardHeader({
   cooldownRemainingMs,
   refreshDirection,
   refreshRequests = REQUESTS_PER_DIRECTION,
+  isOfficialSource = false,
   onRefresh,
   onBack,
 }: FlightBoardHeaderProps) {
   const badge = getBoardBadge(mode, status)
   const labels = getBoardLabels(language).header
   const clockText = formatJstClock(clock)
+  const officialLive = mode === 'live' && isOfficialSource
+  const meteredLive = mode === 'live' && !isOfficialSource
 
   // Actual quota values from the server while active, else the local JST
   // monthly fallback. Limit comes from the server quota when present.
@@ -145,8 +150,8 @@ export function FlightBoardHeader({
   const resetText = formatJstJapaneseDateTime(resetIso)
 
   const requestsNeeded = Math.max(1, refreshRequests)
-  const quotaBlocked = mode === 'live' && quotaRemaining < requestsNeeded
-  const cooldownBlocked = mode === 'live' && cooldownRemainingMs > 0
+  const quotaBlocked = meteredLive && quotaRemaining < requestsNeeded
+  const cooldownBlocked = meteredLive && cooldownRemainingMs > 0
   const refreshDisabled = isRefreshing || quotaBlocked || cooldownBlocked
 
   const idleRefreshLabel =
@@ -226,8 +231,14 @@ export function FlightBoardHeader({
         ) : null}
 
         {mode === 'live' ? (
-          <span className="fb-live-notice" data-testid="live-notice">
-            <LanguageText language={language}>{labels.liveNotice}</LanguageText>
+          <span
+            className="fb-live-notice"
+            data-testid="live-notice"
+            data-source={officialLive ? 'haneda-official' : 'aviationstack'}
+          >
+            <LanguageText language={language}>
+              {officialLive ? labels.officialNotice : labels.liveNotice}
+            </LanguageText>
           </span>
         ) : null}
 
@@ -256,7 +267,13 @@ export function FlightBoardHeader({
             </LanguageText>
           </button>
 
-          {mode === 'live' ? (
+          {mode === 'demo' ? (
+            <span className="fb-quota" data-testid="quota-display">
+              <LanguageText language={language}>
+                {labels.demoNoNetwork}
+              </LanguageText>
+            </span>
+          ) : meteredLive ? (
             <>
               <span
                 className="fb-quota fb-quota-group"
@@ -303,13 +320,7 @@ export function FlightBoardHeader({
                 </LanguageText>
               </span>
             </>
-          ) : (
-            <span className="fb-quota" data-testid="quota-display">
-              <LanguageText language={language}>
-                {labels.demoNoNetwork}
-              </LanguageText>
-            </span>
-          )}
+          ) : null}
 
           {blockedReason ? (
             <span
