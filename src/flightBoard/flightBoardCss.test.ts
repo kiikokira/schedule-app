@@ -88,7 +88,8 @@ describe('flightBoard.css airline logo rules', () => {
     const wrap = ruleFor('.fb-airline-logo')
     expect(wrap).toMatch(/background:\s*#fff/)
     expect(wrap).toMatch(/border-radius:/)
-    expect(wrap).toMatch(/height:\s*30px/)
+    expect(wrap).toMatch(/height:\s*44px/)
+    expect(wrap).toMatch(/max-width:\s*180px/)
     expect(wrap).toMatch(/padding:/)
     expect(wrap).toMatch(/max-width:/)
 
@@ -97,7 +98,7 @@ describe('flightBoard.css airline logo rules', () => {
     expect(img).toMatch(/height:\s*100%/)
 
     // The fallback slot has the same fixed height as the logo wrap.
-    expect(ruleFor('.fb-airline-logo-box')).toMatch(/height:\s*30px/)
+    expect(ruleFor('.fb-airline-logo-box')).toMatch(/height:\s*44px/)
   })
 })
 
@@ -156,7 +157,7 @@ describe('flightBoard.css responsive and stable layout rules', () => {
     expect(iphone).toMatch(/\.fb-filter-button\s+\.fb-filter-label\s*\{/)
 
     // Airline logo keeps a fixed height on mobile too.
-    expect(mobile).toMatch(/\.fb-airline-logo\s*\{[^}]*height:\s*30px/)
+    expect(mobile).toMatch(/\.fb-airline-logo\s*\{[^}]*height:\s*44px/)
 
     // Readable single-language label sizes (no tiny fallback text).
     expect(ruleFor('.fb-filter-button .fb-filter-label')).toMatch(

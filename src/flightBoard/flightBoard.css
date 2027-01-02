@@ -855,11 +855,13 @@
 }
 
 /* Fixed-height logo area keeps row height stable across load/error/fallback
-   and language states; the wrap itself is a fixed 30px white rounded box. */
+   and language states. Official logos are 180px wide; display them at a
+   larger fixed height so they render near native resolution (less blur)
+   instead of being upscaled from a small box. */
 .fb-airline-logo-box {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: 44px;
   margin-top: 4px;
 }
 
@@ -867,9 +869,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  max-width: 140px;
-  padding: 3px 8px;
+  height: 44px;
+  max-width: 180px;
+  padding: 4px 10px;
   border-radius: 6px;
   background: #fff;
   overflow: hidden;
@@ -1297,13 +1299,13 @@
   }
 
   .fb-airline-logo {
-    height: 30px;
-    max-width: 110px;
-    padding: 3px 6px;
+    height: 44px;
+    max-width: 156px;
+    padding: 4px 8px;
   }
 
   .fb-airline-logo-box {
-    height: 30px;
+    height: 44px;
   }
 
   .fb-remarks {
