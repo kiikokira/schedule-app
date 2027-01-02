@@ -535,6 +535,11 @@ const ROOF_TEXTURE_LAYERS: readonly TextureLayer[] = [
 ]
 const BAND_OVERLAY_ALPHA = 0.35
 const ROOF_PARAPET_WIDTH = 3
+// 建物基部の接触影（AO相当）: 壁パスを南東へずらして壁の前に1パスで描く。
+// 既存 shadows（#26332b・opacity 0.22）より薄くし、重なっても黒つぶれしない濃度にする。
+const CONTACT_SHADOW_FILL = '#26332b'
+const CONTACT_SHADOW_ALPHA = 0.18
+const CONTACT_SHADOW_OFFSET = 3
 
 function parapetStrokeFor(roofColor: string): string {
   const hex = fillColorToHex(roofColor)
@@ -546,7 +551,9 @@ function parapetStrokeFor(roofColor: string): string {
 }
 
 /**
- * 建物1棟を壁→バンド→屋根の順で論理座標に描く。
+ * 建物1棟を接触影→壁→バンド→屋根の順で論理座標に描く。
+ * 接触影は全壁パスを南東へ CONTACT_SHADOW_OFFSET だけずらした薄い暗色fillで、
+ * 壁の直前に1パスだけ描く（既存 shadows レイヤーとは別に建物基部を接地させる）。
  * 色調ゆらぎは bid ハッシュ由来で wall/band/roof それぞれ ±5%以内
  * （壁は最明部が現行JSON色を超えないよう 0.95〜1.0 に収める）。
  * 壁は上部明→下部暗の垂直グラデーション、屋根は控えめなspeckle＋半透明パラペット、
@@ -560,6 +567,19 @@ export function drawFinal25DBuilding(ctx: CanvasRenderingContext2D, b: Final25DB
   const wallTop = shadeFinal25DColor(b.colors.wall, wallFactor)
   const wallBaseHex = fillColorToHex(b.colors.wall)
   const wallBottom = shadeFinal25DColor(b.colors.wall, wallFactor * 0.86)
+  // 接触影: save/restore で囲み、translate は feature-detect（無い環境では無ずらしで描く）。
+  ctx.save()
+  ctx.globalAlpha = CONTACT_SHADOW_ALPHA
+  if (typeof ctx.translate === 'function') {
+    try {
+      ctx.translate(CONTACT_SHADOW_OFFSET, CONTACT_SHADOW_OFFSET)
+    } catch {
+      // ずれなくても壁に覆われるだけで、描画自体は継続する
+    }
+  }
+  for (const d of b.walls) drawPath(ctx, d, { fill: CONTACT_SHADOW_FILL })
+  ctx.restore()
+  ctx.globalAlpha = 1
   for (const d of b.walls) {
     let fill: string | CanvasGradient = wallTop
     const rings = parsePathRings(d)

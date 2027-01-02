@@ -71,7 +71,8 @@ type PathOp =
 // clip先が Path2D の場合はそのパス文字列（FakePath2D の d）を記録し、
 // 引数なしclip（背景rect用）は pathD=undefined になる。
 type ClipOp = { type: 'clip'; pathD?: string }
-type Op = FillOp | StrokeOp | RectOp | TextOp | PathOp | ClipOp
+type TranslateOp = { type: 'translate'; x: number; y: number }
+type Op = FillOp | StrokeOp | RectOp | TextOp | PathOp | ClipOp | TranslateOp
 
 type FakeCtxState = {
   fillStyle: string
@@ -90,6 +91,7 @@ type FakeCtxState = {
   lineTo: (x: number, y: number) => void
   arc: (x: number, y: number, radius: number, start: number, end: number) => void
   closePath: () => void
+  translate: (x: number, y: number) => void
   clip: (path?: unknown) => void
   createLinearGradient: (
     x0: number,
@@ -130,6 +132,9 @@ function createFakeCtx(): { ctx: CanvasRenderingContext2D; ops: Op[] } {
       ops.push({ type: 'arc', x, y, radius })
     },
     closePath: () => {},
+    translate(x, y) {
+      ops.push({ type: 'translate', x, y })
+    },
     clip(path?: unknown) {
       const d = (path as { d?: unknown } | undefined)?.d
       ops.push({ type: 'clip', pathD: typeof d === 'string' ? d : undefined })
@@ -200,7 +205,7 @@ afterEach(() => {
 })
 
 describe('drawFinal25DBase production JSON rendering', () => {
-  it('draws the production layer counts with equipment OFF (4596 fills, 475 strokes = 81 roof + 81 parapet + 7 green/sports borders + 292 road borders + 2 water borders + 12 ripples)', () => {
+  it('draws the production layer counts with equipment OFF (5030 fills, 475 strokes = 81 roof + 81 parapet + 7 green/sports borders + 292 road borders + 2 water borders + 12 ripples)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
@@ -223,11 +228,11 @@ describe('drawFinal25DBase production JSON rendering', () => {
     // + green speckle 365 + road speckle 1448 + sports speckle 134 = 2249
     // ground 301 (green 3 + roads 292 + paths 0 + water 2 + sports 4)
     // + shuttle connector 9 (ribbon 1 + stop markers 4×2, junction none)
-    // + shadows 81 + walls 434 + bands 868 (base 434 + overlay 434)
-    // + roofs 81 + roof speckle 573 = 4596
+    // + shadows 81 + contact shadows 434 (wallごと1 fill) + walls 434
+    // + bands 868 (base 434 + overlay 434) + roofs 81 + roof speckle 573 = 5030
     // strokes: green borders 3 + road borders 292 + water borders 2 + ripples 12
     // + sports borders 4 + roofs 81 + parapets 81 = 475
-    expect(fills).toHaveLength(4596)
+    expect(fills).toHaveLength(5030)
     expect(strokes).toHaveLength(475)
 
     // Ground layer order: background texture -> green -> roads (+speckle)
@@ -262,15 +267,31 @@ describe('drawFinal25DBase production JSON rendering', () => {
       expect(f.alpha).toBeCloseTo(data.shadows.opacity, 6)
     }
 
-    // Buildings drawn from JSON with walls -> bands -> roofs per building.
-    // First building slice is exact: walls (1 fill each, gradient)
-    // -> bands (base + overlay = 2 fills each) -> roof base fill.
+    // Buildings drawn from JSON with contact shadow -> walls -> bands -> roofs per building.
+    // First building slice is exact: contact shadows (1 fill per wall, SE offset)
+    // -> walls (1 fill each, gradient) -> bands (base + overlay = 2 fills each) -> roof base fill.
     const firstBuilding = data.buildings[0]
     const buildingFills = fills.slice(2640)
-    expect(buildingFills).toHaveLength(1956)
-    const wallIndex = 0
-    const bandIndex = firstBuilding.walls.length
+    expect(buildingFills).toHaveLength(2390)
+    const contactIndex = 0
+    const wallIndex = firstBuilding.walls.length
+    const bandIndex = wallIndex + firstBuilding.walls.length
     const roofIndex = bandIndex + firstBuilding.bands.length * 2
+    const contactShadows = buildingFills.slice(contactIndex, wallIndex)
+    expect(contactShadows).toHaveLength(firstBuilding.walls.length)
+    for (const f of contactShadows) {
+      expect(f.fillStyle).toBe('#26332b')
+      expect(f.alpha).toBeCloseTo(0.18, 9)
+      expect(f.alpha).toBeLessThan(data.shadows.opacity)
+    }
+    // 接触影は建物ごとに translate(3,3) を1回だけ行い（80棟）、全壁分が壁グラデーションより前にある
+    const translates = ops.filter((o): o is TranslateOp => o.type === 'translate')
+    expect(translates).toHaveLength(data.buildings.length)
+    for (const t of translates) {
+      expect(t.x).toBeGreaterThanOrEqual(2)
+      expect(t.x).toBeLessThanOrEqual(4)
+      expect(t.y).toBe(t.x)
+    }
     expect(buildingFills[wallIndex].fillStyle.startsWith('linear-gradient(')).toBe(true)
     expect(buildingFills[bandIndex].alpha).toBe(1)
     expect(buildingFills[bandIndex + 1].alpha).toBeCloseTo(0.35, 9)
@@ -294,13 +315,13 @@ describe('drawFinal25DBase production JSON rendering', () => {
     })
   })
 
-  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 5758 fills)', () => {
+  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 6192 fills)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: true })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(5758)
-    expect(fills.slice(0, 4596)).toHaveLength(4596)
+    expect(fills).toHaveLength(6192)
+    expect(fills.slice(0, 5030)).toHaveLength(5030)
 
     const accessibility = data.equipmentLayers.accessibility.paths
     const direction = data.equipmentLayers.direction_markers.paths
@@ -309,18 +330,18 @@ describe('drawFinal25DBase production JSON rendering', () => {
     expect(direction).toHaveLength(46)
     expect(facilities).toHaveLength(29)
 
-    expect(fills.slice(4596, 4596 + 1087).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(5030, 5030 + 1087).map((f) => f.fillStyle)).toEqual(
       accessibility.map((s) => s.fill),
     )
-    expect(fills.slice(5683, 5683 + 46).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(6117, 6117 + 46).map((f) => f.fillStyle)).toEqual(
       direction.map((s) => s.fill),
     )
-    expect(fills.slice(5729, 5758).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(6163, 6192).map((f) => f.fillStyle)).toEqual(
       facilities.map((item) => item.fill),
     )
-    expect(fills[4596].fillStyle).toBe(accessibility[0].fill)
-    expect(fills[5683].fillStyle).toBe(direction[0].fill)
-    expect(fills[5729].fillStyle).toBe(facilities[0].fill)
+    expect(fills[5030].fillStyle).toBe(accessibility[0].fill)
+    expect(fills[6117].fillStyle).toBe(direction[0].fill)
+    expect(fills[6163].fillStyle).toBe(facilities[0].fill)
   })
 
   it('drawFinal25DBase は停留所マーカー円（＋水面波紋arc）を描き、ラベルは描かない', () => {
@@ -495,7 +516,7 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     expect(typeof (ctx as unknown as { clip?: unknown }).clip).toBe('undefined')
     drawFinal25DBase(ctx, data, { showEquipment: false })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(4596)
+    expect(fills).toHaveLength(5030)
     expect(fills.slice(305, 670)).toHaveLength(365)
     expect(fills.slice(962, 2410)).toHaveLength(1448)
     expect(ops.filter((o) => o.type === 'clip')).toHaveLength(0)
@@ -523,7 +544,7 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     drawFinal25DBase(ctx, data, { showEquipment: false })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
     const strokes = ops.filter((o): o is StrokeOp => o.type === 'stroke')
-    expect(fills).toHaveLength(4596)
+    expect(fills).toHaveLength(5030)
     expect(strokes).toHaveLength(475)
     const clips = ops.filter((o): o is ClipOp => o.type === 'clip')
     // background rect 1 + green 3 + roads 292 + water ripples 2 + sports 4 + roofs 81
@@ -693,7 +714,7 @@ describe('roads and water texture: paved speckle, curb borders, water gradient a
     ).toBe('undefined')
     drawFinal25DBase(ctx, data, { showEquipment: false })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(4596)
+    expect(fills).toHaveLength(5030)
     expect(fills.slice(WATER_FILL_START, WATER_FILL_START + 2).map((f) => f.fillStyle)).toEqual(
       data.ground.water.map((s) => s.fill),
     )
@@ -753,12 +774,47 @@ describe('shadeFinal25DColor and building material (wall gradient, roof speckle/
     expect(shadeFinal25DColor('#808080', Number.NaN)).toBe('#808080')
   })
 
+  it('draws a thin SE-offset contact shadow once per building before the walls (also without translate)', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBuilding(ctx, syntheticBuilding('B001'))
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    // 先頭fillが接触影（壁1件分のみ）、次が壁グラデーション
+    expect(fills[0].fillStyle).toBe('#26332b')
+    expect(fills[0].alpha).toBeGreaterThanOrEqual(0.15)
+    expect(fills[0].alpha).toBeLessThanOrEqual(0.2)
+    expect(fills[1].fillStyle.startsWith('linear-gradient(')).toBe(true)
+    const translates = ops.filter((o): o is TranslateOp => o.type === 'translate')
+    expect(translates).toHaveLength(1)
+    expect(translates[0].x).toBeGreaterThanOrEqual(2)
+    expect(translates[0].x).toBeLessThanOrEqual(4)
+    expect(translates[0].y).toBe(translates[0].x)
+    const firstFillIndex = ops.findIndex((o) => o.type === 'fill')
+    const translateIndex = ops.findIndex((o) => o.type === 'translate')
+    expect(translateIndex).toBeGreaterThanOrEqual(0)
+    expect(translateIndex).toBeLessThan(firstFillIndex)
+    // globalAlpha が接触影の後に戻っている（壁は alpha 1）
+    expect(fills[1].alpha).toBe(1)
+
+    // translate が無い環境でも同じfill件数で接触影が出る（feature-detectフォールバック）
+    const noTranslate = createFakeCtx()
+    delete (noTranslate.ctx as unknown as { translate?: unknown }).translate
+    expect(typeof (noTranslate.ctx as unknown as { translate?: unknown }).translate).toBe('undefined')
+    drawFinal25DBuilding(noTranslate.ctx, syntheticBuilding('B001'))
+    const fallbackFills = noTranslate.ops.filter((o): o is FillOp => o.type === 'fill')
+    expect(fallbackFills).toHaveLength(fills.length)
+    expect(fallbackFills[0].fillStyle).toBe('#26332b')
+    expect(fallbackFills[0].alpha).toBeCloseTo(0.18, 9)
+    expect(fallbackFills[1].alpha).toBe(1)
+  })
+
   it('draws a top-light/bottom-dark wall gradient whose brightest stop never exceeds the JSON wall color', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBuilding(ctx, syntheticBuilding('B001'))
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    const stops = gradientStops(fills[0].fillStyle)
+    // fills[0] は接触影、fills[1] が壁グラデーション
+    const stops = gradientStops(fills[1].fillStyle)
     expect(stops).not.toBeNull()
     expect(stops!.map((s) => s.offset)).toEqual([0, 1])
     const top = hexChannels(stops![0].color)
@@ -769,7 +825,7 @@ describe('shadeFinal25DColor and building material (wall gradient, roof speckle/
     }
     expect(channelSum(stops![1].color)).toBeLessThan(channelSum(stops![0].color))
     // 縦グラデーション（yが下向き）
-    const grad = /^linear-gradient\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+);/.exec(fills[0].fillStyle)!
+    const grad = /^linear-gradient\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+);/.exec(fills[1].fillStyle)!
     expect(Number(grad[4])).toBeGreaterThan(Number(grad[2]))
   })
 
@@ -779,13 +835,13 @@ describe('shadeFinal25DColor and building material (wall gradient, roof speckle/
     const building = syntheticBuilding('B001')
     drawFinal25DBuilding(ctx, building)
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    // wall 1 + band base/overlay 2 + roof base 1 + roof speckle
-    expect(channelsWithin(fills[1].fillStyle, BAND, 0.05)).toBe(true)
-    expect(fills[1].alpha).toBe(1)
-    expect(fills[2].alpha).toBeCloseTo(0.35, 9)
-    expect(channelSum(fills[2].fillStyle)).toBeLessThan(channelSum(fills[1].fillStyle))
-    expect(channelsWithin(fills[3].fillStyle, ROOF, 0.05)).toBe(true)
-    const speckle = fills.slice(4)
+    // contact shadow 1 + wall 1 + band base/overlay 2 + roof base 1 + roof speckle
+    expect(channelsWithin(fills[2].fillStyle, BAND, 0.05)).toBe(true)
+    expect(fills[2].alpha).toBe(1)
+    expect(fills[3].alpha).toBeCloseTo(0.35, 9)
+    expect(channelSum(fills[3].fillStyle)).toBeLessThan(channelSum(fills[2].fillStyle))
+    expect(channelsWithin(fills[4].fillStyle, ROOF, 0.05)).toBe(true)
+    const speckle = fills.slice(5)
     expect(speckle.length).toBeGreaterThan(0)
     expect(speckle.length).toBeLessThanOrEqual(20)
     for (const f of speckle) {
@@ -801,7 +857,7 @@ describe('shadeFinal25DColor and building material (wall gradient, roof speckle/
       if (op.type === 'moveTo') lastMoveTo = { x: op.x, y: op.y }
       else if (op.type === 'fill') {
         fillIndex += 1
-        if (fillIndex >= 4) expect(pointInRings(lastMoveTo, roofRings)).toBe(true)
+        if (fillIndex >= 5) expect(pointInRings(lastMoveTo, roofRings)).toBe(true)
       }
     }
     const strokes = ops.filter((o): o is StrokeOp => o.type === 'stroke')
@@ -818,9 +874,9 @@ describe('shadeFinal25DColor and building material (wall gradient, roof speckle/
       const { ctx, ops } = createFakeCtx()
       drawFinal25DBuilding(ctx, syntheticBuilding(bid))
       const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-      expect(channelsWithin(fills[3].fillStyle, ROOF, 0.05), bid).toBe(true)
-      expect(channelsWithin(fills[1].fillStyle, BAND, 0.05), bid).toBe(true)
-      roofColors.add(fills[3].fillStyle)
+      expect(channelsWithin(fills[4].fillStyle, ROOF, 0.05), bid).toBe(true)
+      expect(channelsWithin(fills[2].fillStyle, BAND, 0.05), bid).toBe(true)
+      roofColors.add(fills[4].fillStyle)
     }
     expect(roofColors.size).toBeGreaterThanOrEqual(3)
     const first = createFakeCtx()
@@ -835,15 +891,15 @@ describe('shadeFinal25DColor and building material (wall gradient, roof speckle/
     const withGradient = createFakeCtx()
     drawFinal25DBuilding(withGradient.ctx, syntheticBuilding('B001'))
     const gradientFills = withGradient.ops.filter((o): o is FillOp => o.type === 'fill')
-    const gradientTop = gradientStops(gradientFills[0].fillStyle)![0].color
+    const gradientTop = gradientStops(gradientFills[1].fillStyle)![0].color
 
     const { ctx, ops } = createFakeCtx()
     delete (ctx as unknown as { createLinearGradient?: unknown }).createLinearGradient
     drawFinal25DBuilding(ctx, syntheticBuilding('B001'))
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
     expect(fills).toHaveLength(gradientFills.length)
-    expect(fills[0].fillStyle).toBe(gradientTop)
-    expect(gradientStops(fills[0].fillStyle)).toBeNull()
+    expect(fills[1].fillStyle).toBe(gradientTop)
+    expect(gradientStops(fills[1].fillStyle)).toBeNull()
   })
 
   it('production wall gradients (2-stop) never brighten any wall beyond its JSON color', () => {
