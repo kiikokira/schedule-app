@@ -1,17 +1,26 @@
 import { db } from '../db/database'
-import { ANNUAL_PLAN_BOOKS, type AnnualPlanBook } from '../data/annualPlan'
+import { ANNUAL_PLAN_BOOKS } from '../data/annualPlan'
+import { CATALOG } from '../data/catalog'
 import { loadSchedule, saveSchedule } from '../data/scheduleStore'
-import type { ScheduleEntry } from '../data/schedule'
+import { SCHEDULE, type ScheduleEntry } from '../data/schedule'
 import type { BookData } from './progress'
 
 export const ANNUAL_PLAN_SYNC_KEY = 'schedule-app-annual-plan-sync-v1'
+export const REMAINING_SCHEDULE_SYNC_KEY = 'schedule-app-schedule-sync-v2'
 
 const SCHEDULE_STORAGE_KEY = 'schedule-app-schedule'
 
-const planForBook = (book: BookData): AnnualPlanBook | undefined =>
+type SyncTarget = {
+  catalogId: string
+  title?: string
+  startDate: string
+  deadline: string
+}
+
+const targetForBook = (book: BookData, targets: SyncTarget[]): SyncTarget | undefined =>
   book.catalogId !== undefined
-    ? ANNUAL_PLAN_BOOKS.find((plan) => plan.id === book.catalogId)
-    : ANNUAL_PLAN_BOOKS.find((plan) => plan.title === book.title)
+    ? targets.find((target) => target.catalogId === book.catalogId)
+    : targets.find((target) => target.title !== undefined && target.title === book.title)
 
 function isScheduleEntry(value: unknown): value is ScheduleEntry {
   if (typeof value !== 'object' || value === null) return false
@@ -38,9 +47,13 @@ const hasValidStoredSchedule = (): boolean => {
   }
 }
 
-export async function syncAnnualPlanScheduleOnce(nowIso?: string): Promise<boolean> {
+async function syncScheduleOnce(
+  flagKey: string,
+  targets: SyncTarget[],
+  nowIso?: string,
+): Promise<boolean> {
   try {
-    if (localStorage.getItem(ANNUAL_PLAN_SYNC_KEY) !== null) return false
+    if (localStorage.getItem(flagKey) !== null) return false
   } catch {
     // localStorage が読めない環境では同期しない（多重更新防止）
     return false
@@ -48,17 +61,17 @@ export async function syncAnnualPlanScheduleOnce(nowIso?: string): Promise<boole
 
   const updatedAt = nowIso ?? new Date().toISOString()
   const books = await db.books.toArray()
-  const planByBookId = new Map<string, AnnualPlanBook>()
+  const targetByBookId = new Map<string, SyncTarget>()
   let changed = false
 
   for (const book of books) {
-    const plan = planForBook(book)
-    if (!plan) continue
-    planByBookId.set(book.id, plan)
-    if (book.startDate !== plan.plannedStartDate || book.deadline !== plan.plannedEndDate) {
+    const target = targetForBook(book, targets)
+    if (!target) continue
+    targetByBookId.set(book.id, target)
+    if (book.startDate !== target.startDate || book.deadline !== target.deadline) {
       await db.books.update(book.id, {
-        startDate: plan.plannedStartDate,
-        deadline: plan.plannedEndDate,
+        startDate: target.startDate,
+        deadline: target.deadline,
         updatedAt,
       })
       changed = true
@@ -68,15 +81,15 @@ export async function syncAnnualPlanScheduleOnce(nowIso?: string): Promise<boole
   if (hasValidStoredSchedule()) {
     let entriesChanged = false
     const next = loadSchedule().map((entry) => {
-      const plan =
-        ANNUAL_PLAN_BOOKS.find((p) => entry.catalogId !== undefined && p.id === entry.catalogId) ??
-        (entry.bookId !== undefined ? planByBookId.get(entry.bookId) : undefined)
-      if (!plan) return entry
-      if (entry.startDate === plan.plannedStartDate && entry.deadline === plan.plannedEndDate) {
+      const target =
+        targets.find((t) => entry.catalogId !== undefined && t.catalogId === entry.catalogId) ??
+        (entry.bookId !== undefined ? targetByBookId.get(entry.bookId) : undefined)
+      if (!target) return entry
+      if (entry.startDate === target.startDate && entry.deadline === target.deadline) {
         return entry
       }
       entriesChanged = true
-      return { ...entry, startDate: plan.plannedStartDate, deadline: plan.plannedEndDate }
+      return { ...entry, startDate: target.startDate, deadline: target.deadline }
     })
     if (entriesChanged) {
       saveSchedule(next)
@@ -85,10 +98,37 @@ export async function syncAnnualPlanScheduleOnce(nowIso?: string): Promise<boole
   }
 
   try {
-    localStorage.setItem(ANNUAL_PLAN_SYNC_KEY, '1')
+    localStorage.setItem(flagKey, '1')
   } catch {
     // 保存失敗は起動を壊さない
   }
 
   return changed
+}
+
+export async function syncAnnualPlanScheduleOnce(nowIso?: string): Promise<boolean> {
+  const targets: SyncTarget[] = ANNUAL_PLAN_BOOKS.map((plan) => ({
+    catalogId: plan.id,
+    title: plan.title,
+    startDate: plan.plannedStartDate,
+    deadline: plan.plannedEndDate,
+  }))
+  return syncScheduleOnce(ANNUAL_PLAN_SYNC_KEY, targets, nowIso)
+}
+
+export async function syncRemainingScheduleOnce(nowIso?: string): Promise<boolean> {
+  const annualPlanCatalogIds = new Set(ANNUAL_PLAN_BOOKS.map((plan) => plan.id))
+  const targets: SyncTarget[] = SCHEDULE.flatMap((entry) => {
+    if (entry.catalogId === undefined || annualPlanCatalogIds.has(entry.catalogId)) return []
+    const catalog = CATALOG.find((c) => c.id === entry.catalogId)
+    return [
+      {
+        catalogId: entry.catalogId,
+        title: catalog?.title,
+        startDate: entry.startDate,
+        deadline: entry.deadline,
+      },
+    ]
+  })
+  return syncScheduleOnce(REMAINING_SCHEDULE_SYNC_KEY, targets, nowIso)
 }

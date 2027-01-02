@@ -2,7 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { db } from '../db/database'
 import type { BookData } from './progress'
 import type { ScheduleEntry } from '../data/schedule'
-import { ANNUAL_PLAN_SYNC_KEY, syncAnnualPlanScheduleOnce } from './annualPlanSync'
+import {
+  ANNUAL_PLAN_SYNC_KEY,
+  REMAINING_SCHEDULE_SYNC_KEY,
+  syncAnnualPlanScheduleOnce,
+  syncRemainingScheduleOnce,
+} from './annualPlanSync'
 
 const SCHEDULE_STORAGE_KEY = 'schedule-app-schedule'
 const NOW = '2027-01-01T00:00:00.000Z'
@@ -206,5 +211,214 @@ describe('syncAnnualPlanScheduleOnce', () => {
 
     expect((await db.books.get('book-polaris-2'))?.deadline).toBe('2026-02-01')
     expect(localStorage.getItem(ANNUAL_PLAN_SYNC_KEY)).toBeNull()
+  })
+})
+
+describe('syncRemainingScheduleOnce', () => {
+  beforeEach(async () => {
+    await db.books.clear()
+    localStorage.clear()
+  })
+
+  it('overwrites the three remaining books with SCHEDULE dates and leaves annual plan books unchanged', async () => {
+    const leap = makeBook({
+      id: 'book-leap',
+      title: '改訂版 必携 英単語 LEAP',
+      catalogId: 'leap',
+    })
+    const nyumon = makeBook({
+      id: 'book-nyumon',
+      title: '入門 英文解釈の技術70',
+      catalogId: 'nyumon-kaishaku-70',
+    })
+    const finalEnsyu = makeBook({
+      id: 'book-final-enshu',
+      title: '大学入試問題集 関正生の英文法ファイナル演習ポラリス［2 応用レベル］',
+      catalogId: 'final-enshu-polaris-2',
+    })
+    const polaris = makeBook()
+    await db.books.bulkAdd([leap, nyumon, finalEnsyu, polaris])
+
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(true)
+    expect(localStorage.getItem(REMAINING_SCHEDULE_SYNC_KEY)).toBe('1')
+    expect(await db.books.get('book-leap')).toEqual({
+      ...leap,
+      startDate: '2026-10-06',
+      deadline: '2026-10-25',
+      updatedAt: NOW,
+    })
+    expect(await db.books.get('book-nyumon')).toEqual({
+      ...nyumon,
+      startDate: '2026-10-01',
+      deadline: '2026-11-30',
+      updatedAt: NOW,
+    })
+    expect(await db.books.get('book-final-enshu')).toEqual({
+      ...finalEnsyu,
+      startDate: '2026-10-11',
+      deadline: '2027-01-10',
+      updatedAt: NOW,
+    })
+    expect(await db.books.get('book-polaris-2')).toEqual(polaris)
+    // 保存スケジュールが無い場合はデフォルト SCHEDULE を固定しない
+    expect(localStorage.getItem(SCHEDULE_STORAGE_KEY)).toBeNull()
+  })
+
+  it('matches a book without catalogId by exact catalog title and leaves custom books unchanged', async () => {
+    const titled = makeBook({
+      id: 'book-leap-title-only',
+      title: '改訂版 必携 英単語 LEAP',
+      catalogId: undefined,
+    })
+    const custom = makeBook({
+      id: 'book-custom',
+      title: 'カスタム本',
+      catalogId: undefined,
+    })
+    const wrongTitle = makeBook({
+      id: 'book-wrong-title',
+      title: 'LEAP英文',
+      catalogId: undefined,
+    })
+    await db.books.bulkAdd([titled, custom, wrongTitle])
+
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(true)
+    const updated = await db.books.get('book-leap-title-only')
+    expect(updated?.startDate).toBe('2026-10-06')
+    expect(updated?.deadline).toBe('2026-10-25')
+    expect(updated?.updatedAt).toBe(NOW)
+    expect(updated?.catalogId).toBeUndefined()
+    expect(await db.books.get('book-custom')).toEqual(custom)
+    expect(await db.books.get('book-wrong-title')).toEqual(wrongTitle)
+  })
+
+  it('overwrites catalogId schedule entries for the remaining books, preserving note/completed and annual plan entries', async () => {
+    const polaris = makeBook()
+    const leapTitleOnly = makeBook({
+      id: 'book-leap-title-only',
+      title: '改訂版 必携 英単語 LEAP',
+      catalogId: undefined,
+    })
+    await db.books.bulkAdd([polaris, leapTitleOnly])
+    localStorage.setItem(
+      SCHEDULE_STORAGE_KEY,
+      JSON.stringify([
+        {
+          catalogId: 'leap',
+          startDate: '2026-01-01',
+          deadline: '2026-02-01',
+          note: 'メモ',
+          completed: true,
+        },
+        { catalogId: 'nyumon-kaishaku-70', startDate: '2026-03-01', deadline: '2026-04-01' },
+        {
+          catalogId: 'final-enshu-polaris-2',
+          startDate: '2026-05-01',
+          deadline: '2026-06-01',
+          completed: false,
+        },
+        { catalogId: 'eibunpo-polaris-2', startDate: '2026-12-30', deadline: '2027-01-02', note: 'そのまま' },
+        { bookId: 'book-leap-title-only', startDate: '2026-07-01', deadline: '2026-08-01', note: 'B' },
+        { bookId: 'book-polaris-2', startDate: '2026-09-01', deadline: '2026-10-01' },
+      ]),
+    )
+
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(true)
+    expect(storedSchedule()).toEqual([
+      {
+        catalogId: 'leap',
+        startDate: '2026-10-06',
+        deadline: '2026-10-25',
+        note: 'メモ',
+        completed: true,
+      },
+      { catalogId: 'nyumon-kaishaku-70', startDate: '2026-10-01', deadline: '2026-11-30' },
+      {
+        catalogId: 'final-enshu-polaris-2',
+        startDate: '2026-10-11',
+        deadline: '2027-01-10',
+        completed: false,
+      },
+      { catalogId: 'eibunpo-polaris-2', startDate: '2026-12-30', deadline: '2027-01-02', note: 'そのまま' },
+      { bookId: 'book-leap-title-only', startDate: '2026-10-06', deadline: '2026-10-25', note: 'B' },
+      { bookId: 'book-polaris-2', startDate: '2026-09-01', deadline: '2026-10-01' },
+    ])
+    // 年間計画の本そのものも v2 では変更しない
+    expect(await db.books.get('book-polaris-2')).toEqual(polaris)
+  })
+
+  it('does not overwrite dates changed after the v2 flag is set', async () => {
+    await db.books.add(
+      makeBook({ id: 'book-leap', title: '改訂版 必携 英単語 LEAP', catalogId: 'leap' }),
+    )
+    localStorage.setItem(
+      SCHEDULE_STORAGE_KEY,
+      JSON.stringify([{ catalogId: 'leap', startDate: '2026-01-01', deadline: '2026-02-01' }]),
+    )
+    expect(await syncRemainingScheduleOnce(NOW)).toBe(true)
+
+    await db.books.update('book-leap', { startDate: '2027-02-01', deadline: '2027-03-01' })
+    localStorage.setItem(
+      SCHEDULE_STORAGE_KEY,
+      JSON.stringify([{ catalogId: 'leap', startDate: '2027-02-01', deadline: '2027-03-01' }]),
+    )
+
+    const changed = await syncRemainingScheduleOnce('2027-01-02T00:00:00.000Z')
+    expect(changed).toBe(false)
+    expect((await db.books.get('book-leap'))?.deadline).toBe('2027-03-01')
+    expect(storedSchedule()[0].deadline).toBe('2027-03-01')
+  })
+
+  it('sets the v2 flag and returns false when there is nothing to sync', async () => {
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(false)
+    expect(localStorage.getItem(REMAINING_SCHEDULE_SYNC_KEY)).toBe('1')
+    expect(localStorage.getItem(SCHEDULE_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(ANNUAL_PLAN_SYNC_KEY)).toBeNull()
+
+    await db.books.add(
+      makeBook({ id: 'book-leap', title: '改訂版 必携 英単語 LEAP', catalogId: 'leap' }),
+    )
+    expect(await syncRemainingScheduleOnce('2027-01-02T00:00:00.000Z')).toBe(false)
+    expect((await db.books.get('book-leap'))?.deadline).toBe('2026-02-01')
+  })
+
+  it('still syncs books when the stored schedule is broken and does not create the schedule key', async () => {
+    await db.books.add(
+      makeBook({ id: 'book-leap', title: '改訂版 必携 英単語 LEAP', catalogId: 'leap' }),
+    )
+    localStorage.setItem(SCHEDULE_STORAGE_KEY, '{broken')
+
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(true)
+    expect((await db.books.get('book-leap'))?.deadline).toBe('2026-10-25')
+    expect(localStorage.getItem(REMAINING_SCHEDULE_SYNC_KEY)).toBe('1')
+    expect(localStorage.getItem(SCHEDULE_STORAGE_KEY)).toBe('{broken')
+  })
+
+  it('does not sync or set the v2 flag when localStorage.getItem throws', async () => {
+    await db.books.add(
+      makeBook({ id: 'book-leap', title: '改訂版 必携 英単語 LEAP', catalogId: 'leap' }),
+    )
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    try {
+      const changed = await syncRemainingScheduleOnce(NOW)
+      expect(changed).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect((await db.books.get('book-leap'))?.deadline).toBe('2026-02-01')
+    expect(localStorage.getItem(REMAINING_SCHEDULE_SYNC_KEY)).toBeNull()
   })
 })
