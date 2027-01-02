@@ -189,9 +189,38 @@ it('syncs annual plan dates into the stored book and schedule before rendering h
 
   render(<App />)
 
-  expect(await screen.findByText(/期限 2027-01-02（/)).toBeInTheDocument()
+  await waitFor(() => {
+    expect(screen.getByText(/期限 2027-01-02（/)).toBeInTheDocument()
+  })
   expect(screen.queryByText(/期限 2026-02-01（/)).toBeNull()
   const book = await db.books.get('book-polaris-2')
   expect(book?.startDate).toBe('2026-12-30')
   expect(book?.deadline).toBe('2027-01-02')
+})
+
+it('takes the automatic snapshot only after the annual plan sync', async () => {
+  await db.books.clear()
+  await db.records.clear()
+  await db.cycleRecords.clear()
+  await db.snapshots.clear()
+  localStorage.clear()
+  const now = '2026-12-01T00:00:00.000Z'
+  await db.books.add({
+    id: 'book-polaris-2',
+    title: '英文法ポラリス2（応用レベル）',
+    subject: '文法',
+    totalPages: 320,
+    catalogId: 'eibunpo-polaris-2',
+    startDate: '2026-01-01',
+    deadline: '2026-02-01',
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  render(<App />)
+
+  await waitFor(async () => {
+    const snap = await db.snapshots.get('auto-latest')
+    expect(snap?.books.find((b) => b.id === 'book-polaris-2')?.deadline).toBe('2027-01-02')
+  })
 })

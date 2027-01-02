@@ -90,9 +90,11 @@ export default function App() {
   }, [books])
 
   // 起動時に1日1回だけ自動バックアップを取る（ボタン操作なし）
+  // 年間計画同期の完了後（ready）に取る。同期前の状態をその日の自動保存にしないため。
   useEffect(() => {
+    if (!ready) return
     void takeAutoSnapshotIfNeeded().catch(() => {})
-  }, [])
+  }, [ready])
 
   // 起動時に年間計画の日付を保存済み本・スケジュールへ一度だけ同期し、完了後に本体を描画する。
   // 失敗しても描画を継続する（同期の失敗で起動を壊さない）。
@@ -130,7 +132,9 @@ export default function App() {
 
   // 起動時に直近7日を走査して罰を評価し、前日サボりを通知する（罰ルートは維持）。
   // 評価は idempotent put、通知は1日1回dedup。失敗しても起動を壊さない。
+  // 年間計画同期の完了後（ready）に評価する。同期前の日付で評価して誤った罰・通知を出さないため。
   useEffect(() => {
+    if (!ready) return
     void (async () => {
       try {
         const today = todayStr()
@@ -152,7 +156,7 @@ export default function App() {
         // 評価・通知の失敗で起動を壊さない
       }
     })()
-  }, [])
+  }, [ready])
 
   useEffect(() => {
     if (route.name === 'edit') {
