@@ -183,6 +183,19 @@ function createFakeViewCtx(textOps?: ViewTextOp[]): CanvasRenderingContext2D {
     translate() {},
     rotate() {},
     arc() {},
+    createLinearGradient(x0: number, y0: number, x1: number, y1: number) {
+      const stops: { offset: number; color: string }[] = []
+      return {
+        addColorStop(offset: number, color: string) {
+          stops.push({ offset, color })
+        },
+        toString() {
+          return `linear-gradient(${x0},${y0},${x1},${y1};${stops
+            .map((s) => `${s.offset}:${s.color}`)
+            .join(',')})`
+        },
+      }
+    },
     scale() {},
     fillRect() {},
     drawImage() {},
@@ -3320,8 +3333,8 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     expect(roadColoredFills).toBe(expectedRoadFills + 1)
     // 4停留所マーカー円（外側リング7px・内側4.5px）は静的レイヤーに残る
     const allFills = ops.filter((o) => o.type === 'fill')
-    // 旧1340件 + 地面質感801件（背景パッチ/speckle302＋緑speckle365＋運動speckle134）
-    expect(allFills).toHaveLength(2141)
+    // 旧1340件 + 地面質感2249件（背景302＋緑365＋道路1448＋運動134、水面はグラデーションで置換し件数不変）
+    expect(allFills).toHaveLength(3589)
     const markerInnerFills = allFills.filter((o) => o.fillStyle === '#2f6f5e')
     expect(markerInnerFills).toHaveLength(SHUTTLE_STOPS.length)
     // 停留所ラベルは静的レイヤーに描かれない（画面空間の最終ラベル層へ移動）

@@ -30,7 +30,7 @@ const FONT_STACK = '"Yu Gothic", "Yu Gothic UI", Meiryo, "MS Gothic", sans-serif
 const LABEL_FILL_COLOR = '#ffffff'
 const LABEL_STROKE_COLOR = '#000000'
 
-type PathStyle = { fill?: string; stroke?: string; strokeWidth?: number }
+type PathStyle = { fill?: string | CanvasGradient; stroke?: string; strokeWidth?: number }
 
 function drawPath(ctx: CanvasRenderingContext2D, d: string, style: PathStyle): void {
   const hasPath2D = typeof Path2D !== 'undefined'
@@ -113,6 +113,19 @@ function scaleHexColor(
       .toString(16)
       .padStart(2, '0')
   return `#${ch(parseInt(digits.slice(0, 2), 16), fr)}${ch(parseInt(digits.slice(2, 4), 16), fg)}${ch(parseInt(digits.slice(4, 6), 16), fb)}`
+}
+
+/** #hex / rgb(r,g,b) を #rrggbb へ正規化する（質感色の導出用）。非対応形式は null。 */
+function fillColorToHex(fill: string): string | null {
+  const hex = scaleHexColor(fill, 1, 1, 1)
+  if (hex) return hex
+  const m = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(fill.trim())
+  if (!m) return null
+  const ch = (v: string): string =>
+    Math.max(0, Math.min(255, Math.round(Number(v))))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${ch(m[1])}${ch(m[2])}${ch(m[3])}`
 }
 
 /** clip が使える環境でのみ形状内にクリップする（無ければ pointInRings 側で担保）。 */
@@ -286,6 +299,76 @@ const SPORTS_TEXTURE_LAYERS: readonly TextureLayer[] = [
 const GREEN_BORDER_STROKE = 'rgba(46,74,52,0.35)'
 const SPORTS_BORDER_STROKE = 'rgba(88,78,44,0.35)'
 
+// 道路・通路: 既存 fill family ごとに舗装/アスファルト質感speckle＋縁石相当の薄い縁影。
+// 色相は fill family のまま（channel ±10%以内・暗くしすぎない）。白線類は引かない（質感と縁のみ）。
+const ROAD_TEXTURE_LAYERS_BY_FILL: Readonly<Record<string, readonly TextureLayer[]>> = {
+  // 明るい舗装 #fbfaf5: 暖色寄りの薄い汚れ・粒を重ねて「白い線」感を解消する
+  '#fbfaf5': [
+    { factors: [0.92, 0.92, 0.9], weight: 0.3, sizeMin: 2, sizeMax: 3.4, alpha: 0.55 },
+    { factors: [0.96, 0.95, 0.92], weight: 0.3, sizeMin: 1.8, sizeMax: 3.2, alpha: 0.5 },
+    { factors: [1.0, 0.98, 0.94], weight: 0.2, sizeMin: 1.8, sizeMax: 3, alpha: 0.5 },
+    { factors: [0.9, 0.9, 0.88], weight: 0.2, sizeMin: 2.2, sizeMax: 3.6, alpha: 0.45 },
+  ],
+  // 灰色舗装 rgb(222,224,225): 明暗＋暖/寒の粒でアスファルト感を出す
+  'rgb(222,224,225)': [
+    { factors: [0.9, 0.9, 0.9], weight: 0.3, sizeMin: 2, sizeMax: 3.4, alpha: 0.55 },
+    { factors: [1.07, 1.07, 1.06], weight: 0.25, sizeMin: 1.8, sizeMax: 3.2, alpha: 0.5 },
+    { factors: [0.94, 0.92, 0.9], weight: 0.25, sizeMin: 2, sizeMax: 3.4, alpha: 0.5 },
+    { factors: [1.02, 1.04, 1.07], weight: 0.2, sizeMin: 1.8, sizeMax: 3, alpha: 0.45 },
+  ],
+  // 青み舗装 rgb(186,226,248): 青の色相を保ったまま明暗の粒を散らす
+  'rgb(186,226,248)': [
+    { factors: [0.92, 0.95, 0.98], weight: 0.3, sizeMin: 2, sizeMax: 3.4, alpha: 0.55 },
+    { factors: [1.06, 1.04, 1.02], weight: 0.25, sizeMin: 1.8, sizeMax: 3.2, alpha: 0.5 },
+    { factors: [0.9, 0.93, 0.95], weight: 0.25, sizeMin: 2, sizeMax: 3.4, alpha: 0.5 },
+    { factors: [0.98, 1.0, 1.04], weight: 0.2, sizeMin: 1.8, sizeMax: 3, alpha: 0.45 },
+  ],
+}
+const ROAD_DEFAULT_TEXTURE_LAYERS: readonly TextureLayer[] =
+  ROAD_TEXTURE_LAYERS_BY_FILL['rgb(222,224,225)']
+const ROAD_BORDER_BY_FILL: Readonly<Record<string, string>> = {
+  '#fbfaf5': 'rgba(150,145,132,0.45)',
+  'rgb(222,224,225)': 'rgba(128,130,130,0.45)',
+  'rgb(186,226,248)': 'rgba(96,128,150,0.45)',
+}
+const ROAD_DEFAULT_BORDER_STROKE = 'rgba(130,128,120,0.45)'
+const ROAD_BORDER_WIDTH = 2
+
+function normalizeFillKey(fill: string): string {
+  return fill.replace(/\s+/g, '').toLowerCase()
+}
+function roadTextureLayersFor(fill: string): readonly TextureLayer[] {
+  return ROAD_TEXTURE_LAYERS_BY_FILL[normalizeFillKey(fill)] ?? ROAD_DEFAULT_TEXTURE_LAYERS
+}
+function roadBorderFor(fill: string): string {
+  return ROAD_BORDER_BY_FILL[normalizeFillKey(fill)] ?? ROAD_DEFAULT_BORDER_STROKE
+}
+
+// 水面（鴨池）: ベタ青ではなく縦グラデーション（浅い水色→深い青緑）＋水際＋波紋。
+const WATER_BORDER_STROKE = 'rgba(28,92,120,0.55)'
+const WATER_BORDER_WIDTH = 2.5
+const WATER_RIPPLE_STROKE = 'rgba(220,245,255,0.65)'
+const WATER_RIPPLE_WIDTH = 1.8
+
+type RingsBBox = { minX: number; minY: number; maxX: number; maxY: number }
+
+function ringsBBox(rings: readonly (readonly { x: number; y: number }[])[]): RingsBBox | null {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const ring of rings) {
+    for (const p of ring) {
+      if (p.x < minX) minX = p.x
+      if (p.y < minY) minY = p.y
+      if (p.x > maxX) maxX = p.x
+      if (p.y > maxY) maxY = p.y
+    }
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null
+  return { minX, minY, maxX, maxY }
+}
+
 /**
  * 1形状の内部に決定論的speckleを散らす。
  * 点は形状bbox内で棄却サンプリングし pointInRings で内側のみ採用する。
@@ -299,20 +382,11 @@ function drawShapeTexture(
 ): void {
   const rings = parsePathRings(shape.d)
   if (rings.length === 0) return
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const ring of rings) {
-    for (const p of ring) {
-      if (p.x < minX) minX = p.x
-      if (p.y < minY) minY = p.y
-      if (p.x > maxX) maxX = p.x
-      if (p.y > maxY) maxY = p.y
-    }
-  }
-  const bw = maxX - minX
-  const bh = maxY - minY
+  const bbox = ringsBBox(rings)
+  if (!bbox) return
+  const { minX, minY } = bbox
+  const bw = bbox.maxX - bbox.minX
+  const bh = bbox.maxY - bbox.minY
   if (!(bw > 0) || !(bh > 0)) return
   const area = bw * bh
   const target = Math.max(
@@ -366,6 +440,79 @@ function drawGroundBorder(
   strokeWidth: number,
 ): void {
   drawPath(ctx, d, { stroke, strokeWidth })
+}
+
+/**
+ * 水面1形状を描く: 形状でクリップされた縦グラデーションfill（浅い水色→深い青緑）
+ * ＋水際ストローク＋少量の波紋arc。アニメーションはしない（静的キャッシュと整合）。
+ * createLinearGradient が無い環境では従来のベタfillへフォールバックし、fill件数は同じにする。
+ */
+function drawWaterShape(
+  ctx: CanvasRenderingContext2D,
+  shape: { d: string; fill: string },
+): void {
+  const rings = parsePathRings(shape.d)
+  const bbox = rings.length > 0 ? ringsBBox(rings) : null
+  const baseHex = fillColorToHex(shape.fill)
+
+  let gradient: CanvasGradient | null = null
+  if (bbox && baseHex && typeof ctx.createLinearGradient === 'function') {
+    try {
+      const g = ctx.createLinearGradient(0, bbox.minY, 0, bbox.maxY)
+      if (g && typeof g.addColorStop === 'function') {
+        const light = scaleHexColor(baseHex, 1.22, 1.14, 1.06) ?? baseHex
+        const mid = scaleHexColor(baseHex, 0.78, 0.96, 1.0) ?? baseHex
+        const deep = scaleHexColor(baseHex, 0.38, 0.84, 0.82) ?? baseHex
+        g.addColorStop(0, light)
+        g.addColorStop(0.45, baseHex)
+        g.addColorStop(0.75, mid)
+        g.addColorStop(1, deep)
+        gradient = g
+      }
+    } catch {
+      gradient = null
+    }
+  }
+
+  drawPath(ctx, shape.d, { fill: gradient ?? shape.fill })
+  drawGroundBorder(ctx, shape.d, WATER_BORDER_STROKE, WATER_BORDER_WIDTH)
+
+  if (!bbox || rings.length === 0) return
+  if (typeof ctx.arc !== 'function') return
+  const bw = bbox.maxX - bbox.minX
+  const bh = bbox.maxY - bbox.minY
+  if (!(bw > 0) || !(bh > 0)) return
+  const count = Math.max(2, Math.min(10, Math.round((bw * bh) / 1200)))
+  const rng = mulberry32((hashSeed(shape.d) ^ 0x57415452) >>> 0)
+  ctx.save()
+  clipToPath(ctx, shape.d)
+  for (let i = 0; i < count; i += 1) {
+    let px = 0
+    let py = 0
+    let accepted = false
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const cx = bbox.minX + rng() * bw
+      const cy = bbox.minY + rng() * bh
+      if (pointInRings({ x: cx, y: cy }, rings)) {
+        px = cx
+        py = cy
+        accepted = true
+        break
+      }
+    }
+    if (!accepted) continue
+    const radius = 5 + rng() * 13
+    const start = rng() * Math.PI * 2
+    const sweep = 0.9 + rng() * 1.2
+    ctx.beginPath()
+    ctx.arc(px, py, radius, start, start + sweep)
+    ctx.strokeStyle = WATER_RIPPLE_STROKE
+    ctx.lineWidth = WATER_RIPPLE_WIDTH
+    ctx.lineCap = 'round'
+    ctx.stroke()
+  }
+  ctx.restore()
+  ctx.globalAlpha = 1
 }
 
 /** 建物1棟を壁→バンド→屋根の順で論理座標に描く。 */
@@ -520,9 +667,24 @@ export function drawFinal25DBase(
     })
     drawGroundBorder(ctx, s.d, GREEN_BORDER_STROKE, 2.5)
   }
-  drawShapes(data.ground.roads)
-  drawShapes(data.ground.paths)
-  drawShapes(data.ground.water)
+  // 道路・通路: 既存fillの上に fill family 別の舗装speckle＋縁石相当の薄い縁影。
+  // 色相は既存fillのまま（暗くしすぎない）。白線・中央線様のものは引かない。
+  const drawPavedShapes = (shapes: readonly { d: string; fill: string }[]): void => {
+    drawShapes(shapes)
+    for (const s of shapes) {
+      drawShapeTexture(
+        ctx,
+        { d: s.d, fill: fillColorToHex(s.fill) ?? s.fill },
+        roadTextureLayersFor(s.fill),
+        { seedSalt: 0x524f4144, minCount: 2, maxCount: 40, perArea: 500 },
+      )
+      drawGroundBorder(ctx, s.d, roadBorderFor(s.fill), ROAD_BORDER_WIDTH)
+    }
+  }
+  drawPavedShapes(data.ground.roads)
+  drawPavedShapes(data.ground.paths)
+  // 水面: 縦グラデーション＋水際＋波紋（ベタ青をやめる。アニメーションなし）。
+  for (const s of data.ground.water) drawWaterShape(ctx, s)
   // 運動施設: 薄い質感speckleのみ＋半透明の暗い縁stroke。
   drawShapes(data.ground.sports_facilities)
   for (const s of data.ground.sports_facilities) {

@@ -88,6 +88,12 @@ type FakeCtxState = {
   arc: (x: number, y: number, radius: number, start: number, end: number) => void
   closePath: () => void
   clip: (path?: unknown) => void
+  createLinearGradient: (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ) => { addColorStop: (offset: number, color: string) => void }
   fillRect: (x: number, y: number, w: number, h: number) => void
   fill: (path?: unknown) => void
   stroke: (path?: unknown) => void
@@ -125,11 +131,25 @@ function createFakeCtx(): { ctx: CanvasRenderingContext2D; ops: Op[] } {
       const d = (path as { d?: unknown } | undefined)?.d
       ops.push({ type: 'clip', pathD: typeof d === 'string' ? d : undefined })
     },
+    // グラデーションは fillStyle へ String 化した文字列として記録される（停止色まで検証可能）。
+    createLinearGradient(x0: number, y0: number, x1: number, y1: number) {
+      const stops: { offset: number; color: string }[] = []
+      return {
+        addColorStop(offset: number, color: string) {
+          stops.push({ offset, color })
+        },
+        toString() {
+          return `linear-gradient(${x0},${y0},${x1},${y1};${stops
+            .map((s) => `${s.offset}:${s.color}`)
+            .join(',')})`
+        },
+      }
+    },
     fillRect(x, y, w, h) {
       ops.push({ type: 'rect', fillStyle: this.fillStyle, x, y, w, h })
     },
     fill(_path?: unknown) {
-      ops.push({ type: 'fill', fillStyle: this.fillStyle, alpha: this.globalAlpha })
+      ops.push({ type: 'fill', fillStyle: String(this.fillStyle), alpha: this.globalAlpha })
     },
     stroke(_path?: unknown) {
       ops.push({
@@ -177,7 +197,7 @@ afterEach(() => {
 })
 
 describe('drawFinal25DBase production JSON rendering', () => {
-  it('draws the production layer counts with equipment OFF (2141 fills, 88 strokes = 81 roof + 7 ground borders)', () => {
+  it('draws the production layer counts with equipment OFF (3589 fills, 394 strokes = 81 roof + 7 green/sports borders + 292 road borders + 2 water borders + 12 ripples)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
@@ -197,35 +217,41 @@ describe('drawFinal25DBase production JSON rendering', () => {
     })
 
     // ground texture fills: background patches+speckle 302 (22+280)
-    // + green speckle 365 + sports speckle 134 = 801
+    // + green speckle 365 + road speckle 1448 + sports speckle 134 = 2249
     // ground 301 (green 3 + roads 292 + paths 0 + water 2 + sports 4)
     // + shuttle connector 9 (ribbon 1 + stop markers 4×2, junction none)
-    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 2141
-    // strokes: green borders 3 + sports borders 4 + roofs 81 = 88
-    expect(fills).toHaveLength(2141)
-    expect(strokes).toHaveLength(88)
+    // + shadows 81 + walls 434 + bands 434 + roofs 81 = 3589
+    // strokes: green borders 3 + road borders 292 + water borders 2 + ripples 12
+    // + sports borders 4 + roofs 81 = 394
+    expect(fills).toHaveLength(3589)
+    expect(strokes).toHaveLength(394)
 
-    // Ground layer order: background texture -> green -> roads -> water -> sports (paths is empty)
+    // Ground layer order: background texture -> green -> roads (+speckle)
+    // -> water (gradient) -> sports (paths is empty)
     expect(fills.slice(302, 305).map((f) => f.fillStyle)).toEqual(
       data.ground.green_areas.map((s) => s.fill),
     )
     expect(fills.slice(670, 962).map((f) => f.fillStyle)).toEqual(
       data.ground.roads.map((s) => s.fill),
     )
-    expect(fills.slice(962, 964).map((f) => f.fillStyle)).toEqual(
-      data.ground.water.map((s) => s.fill),
-    )
-    expect(fills.slice(964, 968).map((f) => f.fillStyle)).toEqual(
+    // road speckle fills sit immediately after the 292 road base fills
+    expect(fills.slice(962, 2410)).toHaveLength(1448)
+    expect(fills.slice(2410, 2412)).toHaveLength(2)
+    for (const f of fills.slice(2410, 2412)) {
+      expect(f.fillStyle.startsWith('linear-gradient(')).toBe(true)
+      expect(f.fillStyle).toContain(`,0.45:${data.ground.water[0].fill}`)
+    }
+    expect(fills.slice(2412, 2416).map((f) => f.fillStyle)).toEqual(
       data.ground.sports_facilities.map((s) => s.fill),
     )
     // Shuttle connector layer: single ribbon + 4 stop markers × 2 circles
-    expect(fills.slice(1102, 1111)).toHaveLength(9)
-    // Real JSON road / water fills are present in the draw stream
+    expect(fills.slice(2550, 2559)).toHaveLength(9)
+    // Real JSON road fill is present in the draw stream (water is a gradient fill)
     expect(fills[670].fillStyle).toBe(data.ground.roads[0].fill)
-    expect(fills[962].fillStyle).toBe(data.ground.water[0].fill)
+    expect(fills[2410].fillStyle.startsWith('linear-gradient(')).toBe(true)
 
     // Shadows drawn after ground (+ shuttle connector 9), before buildings, with uniform alpha/color
-    const shadowFills = fills.slice(1111, 1192)
+    const shadowFills = fills.slice(2559, 2640)
     expect(shadowFills).toHaveLength(81)
     for (const f of shadowFills) {
       expect(f.fillStyle).toBe(data.shadows.color)
@@ -234,7 +260,7 @@ describe('drawFinal25DBase production JSON rendering', () => {
 
     // Buildings drawn from JSON with walls -> bands -> roofs per building
     const firstBuilding = data.buildings[0]
-    const buildingFills = fills.slice(1192)
+    const buildingFills = fills.slice(2640)
     expect(buildingFills).toHaveLength(949)
     const wallIndex = buildingFills.findIndex((f) => f.fillStyle === firstBuilding.colors.wall)
     const bandIndex = buildingFills.findIndex(
@@ -249,7 +275,7 @@ describe('drawFinal25DBase production JSON rendering', () => {
 
     // Roofs carry the JSON stroke color/width; the first roof stroke is immediately
     // preceded by its roof fill (walls/bands/roofs order per building).
-    // Ground border strokes (7) precede the buildings and use rgba dark strokes.
+    // Ground border strokes (green/sports 7 + roads 292 + water 2) precede buildings.
     const firstStrokeIndex = ops.findIndex(
       (o) => o.type === 'stroke' && o.strokeStyle === firstBuilding.colors.stroke,
     )
@@ -265,13 +291,13 @@ describe('drawFinal25DBase production JSON rendering', () => {
     })
   })
 
-  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 3303 fills)', () => {
+  it('adds equipment layers when ON (accessibility 1087 + direction 46 + facilities 29 = 4751 fills)', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: true })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(3303)
-    expect(fills.slice(0, 2141)).toHaveLength(2141)
+    expect(fills).toHaveLength(4751)
+    expect(fills.slice(0, 3589)).toHaveLength(3589)
 
     const accessibility = data.equipmentLayers.accessibility.paths
     const direction = data.equipmentLayers.direction_markers.paths
@@ -280,21 +306,21 @@ describe('drawFinal25DBase production JSON rendering', () => {
     expect(direction).toHaveLength(46)
     expect(facilities).toHaveLength(29)
 
-    expect(fills.slice(2141, 2141 + 1087).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(3589, 3589 + 1087).map((f) => f.fillStyle)).toEqual(
       accessibility.map((s) => s.fill),
     )
-    expect(fills.slice(3228, 3228 + 46).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(4676, 4676 + 46).map((f) => f.fillStyle)).toEqual(
       direction.map((s) => s.fill),
     )
-    expect(fills.slice(3274, 3303).map((f) => f.fillStyle)).toEqual(
+    expect(fills.slice(4722, 4751).map((f) => f.fillStyle)).toEqual(
       facilities.map((item) => item.fill),
     )
-    expect(fills[2141].fillStyle).toBe(accessibility[0].fill)
-    expect(fills[3228].fillStyle).toBe(direction[0].fill)
-    expect(fills[3274].fillStyle).toBe(facilities[0].fill)
+    expect(fills[3589].fillStyle).toBe(accessibility[0].fill)
+    expect(fills[4676].fillStyle).toBe(direction[0].fill)
+    expect(fills[4722].fillStyle).toBe(facilities[0].fill)
   })
 
-  it('drawFinal25DBase は停留所マーカー円のみを描き、ラベルは描かない', () => {
+  it('drawFinal25DBase は停留所マーカー円（＋水面波紋arc）を描き、ラベルは描かない', () => {
     vi.stubGlobal('Path2D', undefined)
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
@@ -319,7 +345,8 @@ describe('drawFinal25DBase production JSON rendering', () => {
         `stop label ${stop.id} must not be baked into the static layer`,
       ).toBe(false)
     }
-    expect(arcs).toHaveLength(SHUTTLE_STOPS.length * 2)
+    // 停留所マーカー円 4×2 ＋ 水面波紋arc 12（大池10＋小池2）
+    expect(arcs).toHaveLength(SHUTTLE_STOPS.length * 2 + 12)
   })
 })
 
@@ -413,8 +440,8 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
       expect(f.alpha).toBeGreaterThan(0)
       expect(f.alpha).toBeLessThanOrEqual(0.8)
     }
-    // background rect clip 1 + green shapes 3 + sports shapes 4
-    expect(ops.filter((o) => o.type === 'clip')).toHaveLength(8)
+    // background rect clip 1 + green 3 + roads 292 + water ripples 2 + sports 4
+    expect(ops.filter((o) => o.type === 'clip')).toHaveLength(302)
   })
 
   it('sports facilities get only thin speckle near their own fill', () => {
@@ -422,7 +449,7 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    const sportsSpeckle = fills.slice(968, 1102)
+    const sportsSpeckle = fills.slice(2416, 2550)
     expect(sportsSpeckle).toHaveLength(134)
     expect(new Set(sportsSpeckle.map((f) => f.fillStyle)).size).toBeGreaterThanOrEqual(4)
     for (const f of sportsSpeckle) {
@@ -443,8 +470,10 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     for (const s of [...greenBorders, ...sportsBorders]) {
       expect(s.lineWidth).toBe(2.5)
     }
-    // 残りの stroke は屋根81件のみ
-    expect(strokes).toHaveLength(81 + greenBorders.length + sportsBorders.length)
+    // 残りの stroke は道路縁292＋水際2＋波紋12＋屋根81件
+    expect(strokes).toHaveLength(
+      81 + greenBorders.length + sportsBorders.length + 292 + 2 + 12,
+    )
   })
 
   it('is deterministic: drawing twice produces identical ops', () => {
@@ -463,8 +492,9 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     expect(typeof (ctx as unknown as { clip?: unknown }).clip).toBe('undefined')
     drawFinal25DBase(ctx, data, { showEquipment: false })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
-    expect(fills).toHaveLength(2141)
+    expect(fills).toHaveLength(3589)
     expect(fills.slice(305, 670)).toHaveLength(365)
+    expect(fills.slice(962, 2410)).toHaveLength(1448)
     expect(ops.filter((o) => o.type === 'clip')).toHaveLength(0)
     // clipが無くても、描画座標は全て対象緑地形状の内側でなければならない
     expectSpeckleInsideShapes(ops, 305, data.ground.green_areas, GREEN_SPECKLE_COUNTS)
@@ -475,7 +505,7 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     const { ctx, ops } = createFakeCtx()
     drawFinal25DBase(ctx, data, { showEquipment: false })
     expectSpeckleInsideShapes(ops, 305, data.ground.green_areas, GREEN_SPECKLE_COUNTS)
-    expectSpeckleInsideShapes(ops, 968, data.ground.sports_facilities, SPORTS_SPECKLE_COUNTS)
+    expectSpeckleInsideShapes(ops, 2416, data.ground.sports_facilities, SPORTS_SPECKLE_COUNTS)
   })
 
   it('Path2D-present path clips each shape texture with that shape path', () => {
@@ -490,21 +520,182 @@ describe('ground texture: background mottling, green/sports speckle, borders', (
     drawFinal25DBase(ctx, data, { showEquipment: false })
     const fills = ops.filter((o): o is FillOp => o.type === 'fill')
     const strokes = ops.filter((o): o is StrokeOp => o.type === 'stroke')
-    expect(fills).toHaveLength(2141)
-    expect(strokes).toHaveLength(88)
+    expect(fills).toHaveLength(3589)
+    expect(strokes).toHaveLength(394)
     const clips = ops.filter((o): o is ClipOp => o.type === 'clip')
-    expect(clips).toHaveLength(8)
+    // background rect 1 + green 3 + roads 292 + water ripples 2 + sports 4
+    expect(clips).toHaveLength(302)
     // 背景rect用の引数なしclipを除き、clipに渡されたPath2Dは各形状のパスそのものであること
     const clipPathDs = clips
       .map((o) => o.pathD)
       .filter((d): d is string => typeof d === 'string')
     expect(clipPathDs).toEqual([
       ...data.ground.green_areas.map((s) => s.d),
+      ...data.ground.roads.map((s) => s.d),
+      ...data.ground.water.map((s) => s.d),
       ...data.ground.sports_facilities.map((s) => s.d),
     ])
     // Path2D経路でもspeckle座標は形状内であること
     expectSpeckleInsideShapes(ops, 305, data.ground.green_areas, GREEN_SPECKLE_COUNTS)
-    expectSpeckleInsideShapes(ops, 968, data.ground.sports_facilities, SPORTS_SPECKLE_COUNTS)
+    expectSpeckleInsideShapes(ops, 2416, data.ground.sports_facilities, SPORTS_SPECKLE_COUNTS)
+  })
+})
+
+describe('roads and water texture: paved speckle, curb borders, water gradient and ripples', () => {
+  const ROAD_BASE_HEX = ['#fbfaf5', '#dee0e1', '#bae2f8'] as const
+  const ROAD_SPECKLE_START = 962
+  const ROAD_SPECKLE_COUNT = 1448
+  const WATER_FILL_START = 2410
+
+  function hexChannels(hex: string): [number, number, number] {
+    return [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16),
+    ]
+  }
+  function channelsWithin(hex: string, baseHex: string, ratio: number): boolean {
+    const channels = hexChannels(hex)
+    const base = hexChannels(baseHex)
+    return channels.every(
+      (v, i) => v >= base[i] * (1 - ratio) - 1 && v <= base[i] * (1 + ratio) + 1,
+    )
+  }
+  function specklePointsByFill(ops: Op[]): { x: number; y: number }[] {
+    const points: { x: number; y: number }[] = []
+    let lastMoveTo = { x: Number.NaN, y: Number.NaN }
+    for (const op of ops) {
+      if (op.type === 'moveTo') lastMoveTo = { x: op.x, y: op.y }
+      else if (op.type === 'fill') points.push(lastMoveTo)
+    }
+    return points
+  }
+
+  it('roads get translucent curb border strokes per fill family (hue family unchanged)', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBase(ctx, data, { showEquipment: false })
+    const strokes = ops.filter((o): o is StrokeOp => o.type === 'stroke')
+    const byColor = (color: string) => strokes.filter((s) => s.strokeStyle === color)
+    const countByFill = (fill: string) =>
+      data.ground.roads.filter((r) => r.fill.replace(/\s+/g, '') === fill).length
+    const paving = byColor('rgba(150,145,132,0.45)')
+    const gray = byColor('rgba(128,130,130,0.45)')
+    const blue = byColor('rgba(96,128,150,0.45)')
+    expect(paving).toHaveLength(countByFill('#fbfaf5'))
+    expect(gray).toHaveLength(countByFill('rgb(222,224,225)'))
+    expect(blue).toHaveLength(countByFill('rgb(186,226,248)'))
+    expect(paving.length + gray.length + blue.length).toBe(data.ground.roads.length)
+    for (const s of [...paving, ...gray, ...blue]) expect(s.lineWidth).toBe(2)
+    // 既存道路の base fill はそのまま（色相を変えない・暗くしすぎない）
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    expect(fills.slice(670, 962).map((f) => f.fillStyle)).toEqual(
+      data.ground.roads.map((s) => s.fill),
+    )
+  })
+
+  it('road speckle has multiple tones within ±10% of a road fill family and lies inside roads', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBase(ctx, data, { showEquipment: false })
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    const speckle = fills.slice(ROAD_SPECKLE_START, ROAD_SPECKLE_START + ROAD_SPECKLE_COUNT)
+    expect(speckle).toHaveLength(ROAD_SPECKLE_COUNT)
+    expect(new Set(speckle.map((f) => f.fillStyle)).size).toBeGreaterThanOrEqual(10)
+    for (const f of speckle) {
+      expect(
+        ROAD_BASE_HEX.some((base) => channelsWithin(f.fillStyle, base, 0.1)),
+        f.fillStyle,
+      ).toBe(true)
+      expect(f.alpha).toBeGreaterThan(0)
+      expect(f.alpha).toBeLessThanOrEqual(0.55)
+      expect(ROAD_BASE_HEX).not.toContain(f.fillStyle)
+    }
+    const points = specklePointsByFill(ops).slice(
+      ROAD_SPECKLE_START,
+      ROAD_SPECKLE_START + ROAD_SPECKLE_COUNT,
+    )
+    const roadRings = data.ground.roads.map((r) => parsePathRings(r.d))
+    for (const point of points) {
+      expect(
+        roadRings.some((rings) => pointInRings(point, rings)),
+        `road speckle (${point.x}, ${point.y}) must lie inside a road`,
+      ).toBe(true)
+    }
+  })
+
+  it('water is a vertical light-to-deep gradient with border stroke and ripples inside the pond', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    drawFinal25DBase(ctx, data, { showEquipment: false })
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    const waterFills = fills.slice(WATER_FILL_START, WATER_FILL_START + 2)
+    expect(waterFills).toHaveLength(2)
+    const base = hexChannels(data.ground.water[0].fill)
+    for (const f of waterFills) {
+      const grad = /^linear-gradient\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+);(.+)\)$/.exec(
+        f.fillStyle,
+      )
+      expect(grad, f.fillStyle).not.toBeNull()
+      // 縦グラデーション（xは同じ・yが下向きに伸びる）
+      expect(Number(grad![1])).toBe(Number(grad![3]))
+      expect(Number(grad![4])).toBeGreaterThan(Number(grad![2]))
+      const stops = [...grad![5].matchAll(/([\d.]+):(#[0-9a-f]{6})/g)].map((m) => ({
+        offset: Number(m[1]),
+        color: m[2],
+      }))
+      expect(stops.map((s) => s.offset)).toEqual([0, 0.45, 0.75, 1])
+      expect(new Set(stops.map((s) => s.color)).size).toBeGreaterThanOrEqual(3)
+      expect(stops[1].color).toBe(data.ground.water[0].fill)
+      const first = hexChannels(stops[0].color)
+      const last = hexChannels(stops[stops.length - 1].color)
+      // 浅い水色（明るい）→ 深い青緑（暗く赤が抜ける）へ
+      expect(first[0] + first[1] + first[2]).toBeGreaterThan(base[0] + base[1] + base[2])
+      expect(last[0] + last[1] + last[2]).toBeLessThan(base[0] + base[1] + base[2])
+      expect(last[0]).toBeLessThan(first[0])
+      expect(stops[0].color).not.toBe(stops[stops.length - 1].color)
+    }
+    const strokes = ops.filter((o): o is StrokeOp => o.type === 'stroke')
+    const waterBorders = strokes.filter((s) => s.strokeStyle === 'rgba(28,92,120,0.55)')
+    expect(waterBorders).toHaveLength(data.ground.water.length)
+    for (const s of waterBorders) expect(s.lineWidth).toBe(2.5)
+    const rippleStrokes = strokes.filter((s) => s.strokeStyle === 'rgba(220,245,255,0.65)')
+    expect(rippleStrokes).toHaveLength(12)
+    for (const s of rippleStrokes) expect(s.lineWidth).toBe(1.8)
+
+    const arcs = ops.filter((o): o is Extract<PathOp, { type: 'arc' }> => o.type === 'arc')
+    const stopArcs = arcs.filter((a) =>
+      SHUTTLE_STOPS.some((stop) => Math.abs(a.x - stop.point.x) < 1e-9 && Math.abs(a.y - stop.point.y) < 1e-9),
+    )
+    const rippleArcs = arcs.filter((a) => !stopArcs.includes(a))
+    expect(rippleArcs).toHaveLength(12)
+    const waterRings = data.ground.water.map((w) => parsePathRings(w.d))
+    for (const a of rippleArcs) {
+      expect(a.radius).toBeGreaterThanOrEqual(5)
+      expect(a.radius).toBeLessThan(18)
+      expect(
+        waterRings.some((rings) => pointInRings({ x: a.x, y: a.y }, rings)),
+        `ripple centre (${a.x}, ${a.y}) must lie inside the pond`,
+      ).toBe(true)
+    }
+  })
+
+  it('water falls back to the solid fill (same fill count) when createLinearGradient is unavailable', () => {
+    vi.stubGlobal('Path2D', undefined)
+    const { ctx, ops } = createFakeCtx()
+    delete (ctx as unknown as { createLinearGradient?: unknown }).createLinearGradient
+    expect(
+      typeof (ctx as unknown as { createLinearGradient?: unknown }).createLinearGradient,
+    ).toBe('undefined')
+    drawFinal25DBase(ctx, data, { showEquipment: false })
+    const fills = ops.filter((o): o is FillOp => o.type === 'fill')
+    expect(fills).toHaveLength(3589)
+    expect(fills.slice(WATER_FILL_START, WATER_FILL_START + 2).map((f) => f.fillStyle)).toEqual(
+      data.ground.water.map((s) => s.fill),
+    )
+    expect(fills.slice(ROAD_SPECKLE_START, ROAD_SPECKLE_START + ROAD_SPECKLE_COUNT)).toHaveLength(
+      ROAD_SPECKLE_COUNT,
+    )
   })
 })
 
