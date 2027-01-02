@@ -620,15 +620,15 @@
 /* Fixed percentage column widths per direction keep column widths and row
    heights stable across the EN/JA switch (no reflow when labels change). */
 .fb-col-departure-time {
-  width: 9%;
+  width: 12%;
 }
 
 .fb-col-departure-destination {
-  width: 16%;
+  width: 15%;
 }
 
 .fb-col-departure-airline {
-  width: 14%;
+  width: 13%;
 }
 
 .fb-col-departure-flight {
@@ -648,23 +648,23 @@
 }
 
 .fb-col-departure-information {
-  width: 21%;
+  width: 20%;
 }
 
 .fb-col-arrival-scheduled {
-  width: 8%;
-}
-
-.fb-col-arrival-estimated {
   width: 9%;
 }
 
+.fb-col-arrival-estimated {
+  width: 10%;
+}
+
 .fb-col-arrival-origin {
-  width: 13%;
+  width: 12%;
 }
 
 .fb-col-arrival-airline {
-  width: 14%;
+  width: 13%;
 }
 
 .fb-col-arrival-flight {
@@ -698,6 +698,8 @@
   border-bottom: 3px solid var(--fb-yellow);
   white-space: nowrap;
   vertical-align: bottom;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fb-th-label {
@@ -719,6 +721,10 @@
   border-bottom: 1px solid #12325a;
   vertical-align: middle;
   white-space: nowrap;
+  /* Contain long labels (e.g. English "Estimated 11:00") inside their
+     own column so they never render on top of the neighbouring cell. */
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fb-row {
@@ -802,6 +808,9 @@
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fb-time-estimated {
@@ -825,6 +834,9 @@
   font-size: 0.72rem;
   color: #95a1b0;
   line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fb-route-tag {

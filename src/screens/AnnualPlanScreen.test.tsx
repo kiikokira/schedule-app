@@ -320,7 +320,39 @@ describe('AnnualPlanScreen', () => {
     expect(rules1).toHaveTextContent('The Rules 1')
     expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04'))
     const arrow1 = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-04')
-    expect(arrow1.children.length).toBeGreaterThanOrEqual(3)
+    // 先頭セグメント（2027-01-04＝plannedStartDate）は左矢じりのみ、右は線のみ（2子要素）
+    expect(arrow1.children.length).toBe(2)
+    expect(screen.getByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-04')).toBeInTheDocument()
+    expect(screen.queryByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-04')).toBeNull()
+
+    // 中間のセグメント（2027-01-10開始）は矢じりなし（線のみ1子要素）
+    const arrowMid = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-10')
+    expect(arrowMid.children.length).toBe(1)
+    expect(screen.queryByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-10')).toBeNull()
+    expect(screen.queryByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-10')).toBeNull()
+
+    // 最終セグメント（2027-01-17開始、plannedEndDate=2027-01-23で終了）は右矢じりのみ
+    const arrowLast = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-17')
+    expect(arrowLast.children.length).toBe(2)
+    expect(screen.queryByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-17')).toBeNull()
+    expect(screen.getByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-17')).toBeInTheDocument()
+
+    // 範囲オーバーレイのメイン・並行表紙は同じ高さ（36px）に揃う
+    const coverHeight = (container: HTMLElement) => {
+      const el = container.querySelector(
+        'img, [data-testid="cover-placeholder"]',
+      ) as HTMLElement | null
+      expect(el).not.toBeNull()
+      return el!.style.height ? parseInt(el!.style.height, 10) : Number(el!.getAttribute('height'))
+    }
+    const mainRangeHeight = coverHeight(
+      screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04'),
+    )
+    const parallelRangeHeight = coverHeight(
+      screen.getByTestId('annual-plan-range-parallel-cover-the-rules-1-2027-01-04'),
+    )
+    expect(mainRangeHeight).toBe(36)
+    expect(parallelRangeHeight).toBe(mainRangeHeight)
     // 週内区間の先頭以外のセルにはメイン表紙を重複表示しない
     expect(screen.queryByTestId('annual-plan-cell-cover-2027-01-05-main')).toBeNull()
 

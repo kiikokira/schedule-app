@@ -621,6 +621,9 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                   >
                     {segments.map((seg) => {
                       const startDate = weekCells[seg.startCol].date as string
+                      const endDate = weekCells[seg.endCol].date as string
+                      const showLeftHead = startDate <= seg.plan.plannedStartDate
+                      const showRightHead = endDate >= seg.plan.plannedEndDate
                       return (
                         <div
                           key={`${seg.plan.id}-${seg.startCol}`}
@@ -644,17 +647,20 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                               width: '100%',
                             }}
                           >
-                            <span
-                              aria-hidden="true"
-                              style={{
-                                width: 0,
-                                height: 0,
-                                borderTop: '5px solid transparent',
-                                borderBottom: '5px solid transparent',
-                                borderRight: '7px solid var(--accent)',
-                                flexShrink: 0,
-                              }}
-                            />
+                            {showLeftHead && (
+                              <span
+                                data-testid={`annual-plan-range-arrow-left-${seg.plan.id}-${startDate}`}
+                                aria-hidden="true"
+                                style={{
+                                  width: 0,
+                                  height: 0,
+                                  borderTop: '5px solid transparent',
+                                  borderBottom: '5px solid transparent',
+                                  borderRight: '7px solid var(--accent)',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
                             <span
                               aria-hidden="true"
                               style={{
@@ -664,23 +670,26 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                                 background: 'var(--accent)',
                               }}
                             />
-                            <span
-                              aria-hidden="true"
-                              style={{
-                                width: 0,
-                                height: 0,
-                                borderTop: '5px solid transparent',
-                                borderBottom: '5px solid transparent',
-                                borderLeft: '7px solid var(--accent)',
-                                flexShrink: 0,
-                              }}
-                            />
+                            {showRightHead && (
+                              <span
+                                data-testid={`annual-plan-range-arrow-right-${seg.plan.id}-${startDate}`}
+                                aria-hidden="true"
+                                style={{
+                                  width: 0,
+                                  height: 0,
+                                  borderTop: '5px solid transparent',
+                                  borderBottom: '5px solid transparent',
+                                  borderLeft: '7px solid var(--accent)',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
                           </div>
                           <div
                             data-testid={`annual-plan-range-books-${seg.plan.id}-${startDate}`}
                             style={{
                               display: 'flex',
-                              alignItems: 'flex-end',
+                              alignItems: 'flex-start',
                               justifyContent: 'center',
                               gap: 8,
                               maxWidth: '100%',
@@ -701,13 +710,14 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                               <CoverImage
                                 src={coverUrlForPlan(seg.plan, books)}
                                 alt={`${seg.plan.shortTitle}の表紙`}
-                                width={20}
-                                height={28}
+                                width={26}
+                                height={36}
                               />
                               <span
                                 style={{
                                   fontSize: 8,
                                   lineHeight: 1.05,
+                                  minHeight: 17,
                                   fontWeight: 700,
                                   color: '#1e3a8a',
                                   overflowWrap: 'anywhere',
@@ -737,14 +747,15 @@ export default function AnnualPlanScreen({ onBack, today, nowMin }: Props) {
                                   <CoverImage
                                     src={coverUrlForPlan(seg.parallel, books)}
                                     alt={`${seg.parallel.shortTitle}の表紙`}
-                                    width={18}
-                                    height={26}
+                                    width={26}
+                                    height={36}
                                   />
                                 </span>
                                 <span
                                   style={{
                                     fontSize: 8,
                                     lineHeight: 1.05,
+                                    minHeight: 17,
                                     color: 'var(--text-dim)',
                                     overflowWrap: 'anywhere',
                                     wordBreak: 'break-word',

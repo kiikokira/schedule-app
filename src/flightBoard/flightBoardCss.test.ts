@@ -134,6 +134,13 @@ describe('flightBoard.css responsive and stable layout rules', () => {
     expect(ruleFor('.fb-filter-button .fb-filter-label')).toMatch(
       /white-space:\s*nowrap/,
     )
+
+    // Long English labels (e.g. "Estimated 11:00") must stay inside their
+    // own column instead of rendering over the neighbouring cell.
+    const tdRule = ruleFor('.fb-table tbody td')
+    expect(tdRule).toMatch(/overflow:\s*hidden/)
+    expect(tdRule).toMatch(/text-overflow:\s*ellipsis/)
+    expect(ruleFor('.fb-time-sub')).toMatch(/overflow:\s*hidden/)
   })
 
   it('keeps horizontal scroll and mobile/iPhone media rules for Japanese labels', () => {
