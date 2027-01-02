@@ -56,21 +56,34 @@ afterEach(() => {
 })
 
 describe('AirlineCell logo rendering', () => {
-  it('renders the logo img with src/alt and keeps the airline name text', () => {
+  it('renders the logo only (no airline name text; alt keeps the name)', () => {
     renderTable(makeRecord())
     const img = screen.getByAltText('All Nippon Airways')
     expect(img.getAttribute('src')).toBe(LOGO_URL)
     expect(img.closest('.fb-airline-logo')).not.toBeNull()
-    expect(screen.getByText('All Nippon Airways')).toBeTruthy()
+    expect(img.closest('.fb-airline-logo-box')).not.toBeNull()
+    // Logo-only table cell: the airline name appears only as img alt text.
+    expect(screen.queryByText('All Nippon Airways')).toBeNull()
+    expect(document.querySelector('.fb-airline-name')).toBeNull()
     // Code badge is replaced by the logo while it loads successfully.
     expect(screen.queryByText('NH')).toBeNull()
+  })
+
+  it('renders a Worker proxy (workers.dev) logo URL unchanged', () => {
+    const proxyUrl =
+      'https://flight-board-proxy.example.workers.dev/haneda/logo/ana.png'
+    renderTable(makeRecord({ airlineLogoUrl: proxyUrl }))
+    expect(screen.getByAltText('All Nippon Airways').getAttribute('src')).toBe(
+      proxyUrl,
+    )
+    expect(screen.queryByText('All Nippon Airways')).toBeNull()
   })
 
   it('falls back to the airline-code badge when airlineLogoUrl is null', () => {
     renderTable(makeRecord({ airlineLogoUrl: null }))
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getByText('NH')).toBeTruthy()
-    expect(screen.getByText('All Nippon Airways')).toBeTruthy()
+    expect(screen.queryByText('All Nippon Airways')).toBeNull()
   })
 
   it('falls back to the code badge for invalid (non-https) logo URLs', () => {
@@ -90,7 +103,7 @@ describe('AirlineCell logo rendering', () => {
     fireEvent.error(img)
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getByText('NH')).toBeTruthy()
-    expect(screen.getByText('All Nippon Airways')).toBeTruthy()
+    expect(screen.queryByText('All Nippon Airways')).toBeNull()
   })
 })
 

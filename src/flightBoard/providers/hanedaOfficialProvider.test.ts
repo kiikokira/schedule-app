@@ -177,6 +177,18 @@ describe('adoptHanedaOfficialRecord', () => {
     ).toBe('https://example.com/logo.png')
   })
 
+  it('preserves a Worker proxy logo URL (workers.dev /haneda/logo/<FILE>.png)', () => {
+    const proxyUrl =
+      'https://flight-board-proxy.example.workers.dev/haneda/logo/JAL.png'
+    const record = adoptHanedaOfficialRecord(
+      makeOfficialItem({ airlineLogoUrl: proxyUrl }),
+      'departure',
+      FETCHED_AT,
+    )
+    expect(record?.airlineLogoUrl).toBe(proxyUrl)
+    expect(sanitizeAirlineLogoUrl(proxyUrl)).toBe(proxyUrl)
+  })
+
   it.each([
     ['missing', undefined],
     ['null', null],

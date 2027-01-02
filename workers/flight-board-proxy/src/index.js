@@ -7,15 +7,21 @@ import {
 import {
   HANEDA_API_URL,
   HANEDA_UPSTREAM_ERROR_BODY,
+  LOGO_PROXY_PREFIX,
   fetchHanedaOfficialFlights,
+  handleHanedaLogo,
   resetHanedaCaches,
+  resetHanedaLogoCache,
   resetHanedaOfficialCaches,
+  rewriteAirlineLogoUrlsToProxy,
 } from './hanedaOfficial.js'
 
 export {
   HANEDA_API_URL,
   HANEDA_UPSTREAM_ERROR_BODY,
+  LOGO_PROXY_PREFIX,
   resetHanedaCaches,
+  resetHanedaLogoCache,
   resetHanedaOfficialCaches,
 }
 
@@ -646,7 +652,10 @@ async function handleHanedaFlights(url, origin) {
         }),
       )
     }
-    const body = { data: result.data, sourceUpdatedAt: result.sourceUpdatedAt }
+    const body = {
+      data: rewriteAirlineLogoUrlsToProxy(result.data, url.origin),
+      sourceUpdatedAt: result.sourceUpdatedAt,
+    }
     if (result.cached) body.cached = true
     return json(body, 200, origin)
   } catch (error) {
@@ -694,6 +703,11 @@ export default {
     const url = new URL(request.url)
     if (url.pathname.endsWith('/quota')) {
       return handleQuota(env, origin)
+    }
+    const logoIndex = url.pathname.indexOf(LOGO_PROXY_PREFIX)
+    if (logoIndex >= 0) {
+      const file = url.pathname.slice(logoIndex + LOGO_PROXY_PREFIX.length)
+      return handleHanedaLogo(file, origin)
     }
     if (url.pathname.endsWith('/haneda/flights')) {
       return handleHanedaFlights(url, origin)

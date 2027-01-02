@@ -1,0 +1,16 @@
+# Phase 14 Plan — Logo-only airline cell + 2x logo images
+
+## Global Constraints
+- Preserve unrelated dirty files; no new deps; no Aviationstack quota/`/flights` changes; mocked tests only except one post-deploy /haneda/flights check.
+- Do not change logo display size: table 44px height / 180px max-width desktop, 156px mobile rules unchanged.
+- Private-use official data via existing Worker endpoint only.
+
+## Task 23: Logo-only table cell + Worker 2x logo proxy + tests + deploy
+- `workers/flight-board-proxy/src/hanedaOfficial.js`:
+  - Add `LOGO_PROXY_PREFIX` handling in `index.js`: GET `/haneda/logo/<FILE>.png` (validate file `[A-Za-z0-9_-]+\.png`, reject traversal) fetches official `/site_resource/flight/img/logo/<FILE>` with 8s timeout, decode PNG via `createImageBitmap` + OffscreenCanvas, upscale 2x with high-quality smoothing (180x70 -> 360x140), encode PNG, return with `Cache-Control: public, max-age=86400`, CORS/no-store? (public cache + CORS allow origin), content-type image/png. Cache decoded/encoded in module Map (bounded ~80 entries). Failure -> 502 JSON safe (no body/key). Export helpers `buildHanedaLogoUrl(file)`, `isHanedaLogoFile` for tests. Do not alter /quota or /flights handlers.
+  - Normalization/provider response: `airlineLogoUrl` should point to Worker proxy path when request context available? Simpler: normalization keeps official absolute URL; endpoint `/haneda/flights` rewrites each airlineLogoUrl to `${origin}/haneda/logo/<file>` if available (needs request origin). Implement rewriting in handleHanedaFlights using request URL origin. Tests mock fetch for official + logo image bytes (Canvas/Bitmap polyfill stubs in test env may be needed; factor pure upscale function `upscaleLogoPng(uint8Array)` injectable via env? Keep logic in hanedaOfficial.js with exported `resizeLogoPngTo2x(imageBitmap/canvas)` separated so unit tests can stub).
+- Client `src/flightBoard/components/FlightBoardTable.tsx`: `AirlineCell` renders logo only (no airline-name div); fallback badge when no logo/error. Keep logo box 44px. Update tests: no airline name text in table cell (alt still airline name), fallback still code.
+- `FlightDetailModal.tsx`: KEEP airline name text (user request was about board column); only ensure logo shares same 44px sizing (no change needed unless CSS).
+- Provider/cache: accept proxy logo URLs (origin workers.dev, any https still accepted by sanitize); no cache key change needed (URL field content changes server-side; old cached official URLs still valid https source images). Tests: provider preserves proxy URL.
+- Tests: worker logo proxy (validation 400, traversal reject, 2x upscaling dims via mocked bitmap/canvas or factored pure function, cache header, upstream failure 502, no secret), endpoint rewrite to proxy URL, client table logo-only + fallback, modal unchanged. Run all flightBoard+worker tests, tsc, build.
+- Deploy Worker, verify one `/haneda/flights?direction=departure` (logo URLs are proxy URLs) and one `/haneda/logo/JAL.png` (200 image/png, larger content-length/dimensions if assertable), then commit+push targeted files and verify GitHub Pages. Report `.superpowers/sdd/flight-board-phase14/reports/task-23-report.md`.

@@ -2848,7 +2848,6 @@ describe('FlightBoardScreen language cycle', () => {
       '.fb-gate',
       '.fb-terminal',
       '.fb-codeshare',
-      '.fb-airline-name',
       '.fb-airline-code-badge',
       '.fb-remarks',
       '.fb-airport-code',
@@ -3045,7 +3044,6 @@ describe('FlightBoardScreen language cycle', () => {
       '.fb-gate',
       '.fb-terminal',
       '.fb-codeshare',
-      '.fb-airline-name',
       '.fb-airline-code-badge',
       '.fb-airport-code',
     ]) {

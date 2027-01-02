@@ -479,6 +479,38 @@ describe('haneda official endpoint success contract', () => {
     expect(searchCalls).toHaveLength(2)
   })
 
+  it('rewrites official airlineLogoUrl values to Worker /haneda/logo proxy URLs', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(T0)
+    searchHandler = ({ flightType, body }) => {
+      const item = flightType === 1 ? domesticFlight('departure') : internationalFlight('departure')
+      ;(item.airlines[0] as Record<string, unknown>).icon_url =
+        flightType === 1
+          ? '/site_resource/flight/img/logo/domestic/jal.png'
+          : 'https://www.tokyo-haneda.com/site_resource/flight/img/logo/QTR.png?v=9#frag'
+      void body
+      return responseJson(searchPayload([item]))
+    }
+
+    const res = await callWorker('/haneda/flights?direction=departure')
+    expect(res.status).toBe(200)
+    expect(res.body.data[0].airlineLogoUrl).toBe(
+      'https://proxy.example/haneda/logo/domestic/jal.png',
+    )
+    expect(res.body.data[1].airlineLogoUrl).toBe(
+      'https://proxy.example/haneda/logo/QTR.png',
+    )
+    // Rewriting is pure URL mapping: no logo image fetches were made.
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+
+    // Cached flight data still rewrites identically on a cache hit.
+    const hit = await callWorker('/haneda/flights?direction=departure')
+    expect(hit.body.data[0].airlineLogoUrl).toBe(
+      'https://proxy.example/haneda/logo/domestic/jal.png',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+  })
+
   it('deduplicates normalized records by flightId keeping the first', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(T0)

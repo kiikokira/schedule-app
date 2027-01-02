@@ -28,6 +28,750 @@ export const HANEDA_TIMEOUT_MS = 10_000
 
 export const HANEDA_OFFICIAL_BASE_URL = 'https://www.tokyo-haneda.com'
 export const HANEDA_LOGO_PATH_PREFIX = '/site_resource/flight/img/logo/'
+export const LOGO_PROXY_PREFIX = '/haneda/logo/'
+export const HANEDA_LOGO_TIMEOUT_MS = 8_000
+export const HANEDA_LOGO_CACHE_MAX_ENTRIES = 80
+export const HANEDA_LOGO_CACHE_CONTROL = 'public, max-age=86400'
+
+const HANEDA_LOGO_FILE_PATTERN = /^[A-Za-z0-9_-]+\.png$/
+const HANEDA_LOGO_PATH_PATTERN = /^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.png$/
+
+/** True only for a single bare logo file name such as `JAL.png`. */
+export function isHanedaLogoFile(file) {
+  return typeof file === 'string' && HANEDA_LOGO_FILE_PATTERN.test(file)
+}
+
+/**
+ * True for a logo file or sub-path such as `domestic/jal.png` (the form
+ * official `icon_url` values use). Encoded separators, dots (traversal),
+ * query/hash markers and empty segments are all rejected.
+ */
+export function isHanedaLogoPath(file) {
+  return (
+    typeof file === 'string' &&
+    file.length > 0 &&
+    file.length <= 200 &&
+    !file.includes('\\') &&
+    !file.includes('%') &&
+    !file.includes('?') &&
+    !file.includes('#') &&
+    HANEDA_LOGO_PATH_PATTERN.test(file)
+  )
+}
+
+/** Official upstream URL for a validated logo file/path, or null. */
+export function buildHanedaLogoUrl(file) {
+  if (!isHanedaLogoPath(file)) return null
+  return `${HANEDA_OFFICIAL_BASE_URL}${HANEDA_LOGO_PATH_PREFIX}${file}`
+}
+
+/** Extracts the validated `.../logo/<path>` remainder from an official URL. */
+export function extractHanedaLogoFile(value) {
+  const normalized = normalizeAirlineLogoUrl(value)
+  if (!normalized) return null
+  let pathname
+  try {
+    pathname = new URL(normalized).pathname
+  } catch {
+    return null
+  }
+  if (!pathname.startsWith(HANEDA_LOGO_PATH_PREFIX)) return null
+  const file = pathname.slice(HANEDA_LOGO_PATH_PREFIX.length)
+  return isHanedaLogoPath(file) ? file : null
+}
+
+/**
+ * Worker proxy URL for a logo file/path or an official logo URL, on
+ * `origin` (e.g. `https://flight-board-proxy.example.workers.dev`).
+ */
+export function buildHanedaLogoProxyUrl(fileOrUrl, origin) {
+  if (typeof origin !== 'string' || !origin.trim()) return null
+  const file =
+    extractHanedaLogoFile(fileOrUrl) ||
+    (isHanedaLogoPath(fileOrUrl) ? fileOrUrl : null)
+  if (!file) return null
+  return `${origin.replace(/\/+$/, '')}${LOGO_PROXY_PREFIX}${file}`
+}
+
+/**
+ * Returns copies of `records` whose valid official logo URLs are rewritten
+ * to this Worker's 2x logo proxy. Inputs are never mutated (flight results
+ * are cached upstream of this rewrite).
+ */
+export function rewriteAirlineLogoUrlsToProxy(records, origin) {
+  if (!Array.isArray(records)) return records
+  return records.map((record) => {
+    if (!record || typeof record !== 'object') return record
+    const proxyUrl = buildHanedaLogoProxyUrl(record.airlineLogoUrl, origin)
+    if (!proxyUrl || proxyUrl === record.airlineLogoUrl) return record
+    return { ...record, airlineLogoUrl: proxyUrl }
+  })
+}
+
+/** Pure 2x dimensions for a positive integer bitmap size; throws otherwise. */
+export function getUpscaledLogoDimensions(width, height) {
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    throw new RangeError('logo bitmap dimensions must be positive integers')
+  }
+  return { width: width * 2, height: height * 2 }
+}
+
+function resolveOffscreenCanvasCtor(ctorOrDeps) {
+  if (typeof ctorOrDeps === 'function') return ctorOrDeps
+  if (ctorOrDeps && typeof ctorOrDeps === 'object') {
+    if (typeof ctorOrDeps.OffscreenCanvas === 'function') {
+      return ctorOrDeps.OffscreenCanvas
+    }
+    if (typeof ctorOrDeps.offscreenCanvas === 'function') {
+      return ctorOrDeps.offscreenCanvas
+    }
+  }
+  return globalThis.OffscreenCanvas
+}
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let n = 0; n < 256; n += 1) {
+    let c = n
+    for (let k = 0; k < 8; k += 1) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    }
+    table[n] = c >>> 0
+  }
+  return table
+})()
+
+function crc32(bytes) {
+  let crc = 0xffffffff
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function pngChunk(type, data) {
+  const typeBytes = new TextEncoder().encode(type)
+  const chunk = new Uint8Array(12 + data.length)
+  const view = new DataView(chunk.buffer)
+  view.setUint32(0, data.length)
+  chunk.set(typeBytes, 4)
+  chunk.set(data, 8)
+  view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)))
+  return chunk
+}
+
+async function zlibCompress(bytes, compressionStreamCtor) {
+  const Ctor = compressionStreamCtor || globalThis.CompressionStream
+  if (typeof Ctor !== 'function') {
+    throw new Error('CompressionStream is not available')
+  }
+  const stream = new Ctor('deflate')
+  const writer = stream.writable.getWriter()
+  const reader = stream.readable.getReader()
+  const readAll = (async () => {
+    const chunks = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      total += value.length
+    }
+    const out = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      out.set(chunk, offset)
+      offset += chunk.length
+    }
+    return out
+  })()
+  await writer.write(bytes)
+  await writer.close()
+  return readAll
+}
+
+/**
+ * Encodes raw RGBA pixels as PNG (filter 0 scanlines, zlib via
+ * CompressionStream). Fallback encoder for runtimes whose OffscreenCanvas
+ * cannot convertToBlob; also directly unit-testable.
+ */
+export async function encodePngFromRgba(width, height, rgba, deps = {}) {
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    throw new RangeError('dimensions must be positive integers')
+  }
+  if (!rgba || rgba.length !== width * height * 4) {
+    throw new RangeError('RGBA pixel length does not match dimensions')
+  }
+  const stride = width * 4
+  const raw = new Uint8Array((stride + 1) * height)
+  for (let y = 0; y < height; y += 1) {
+    raw[y * (stride + 1)] = 0
+    raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1)
+  }
+  const compressed = await zlibCompress(
+    raw,
+    deps.CompressionStream || globalThis.CompressionStream,
+  )
+  const ihdr = new Uint8Array(13)
+  const ihdrView = new DataView(ihdr.buffer)
+  ihdrView.setUint32(0, width)
+  ihdrView.setUint32(4, height)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 6 // color type RGBA
+  const signature = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const parts = [
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', compressed),
+    pngChunk('IEND', new Uint8Array(0)),
+  ]
+  const total = parts.reduce((sum, part) => sum + part.length, 0)
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const part of parts) {
+    out.set(part, offset)
+    offset += part.length
+  }
+  return out
+}
+
+async function zlibDecompress(bytes, decompressionStreamCtor) {
+  const Ctor = decompressionStreamCtor || globalThis.DecompressionStream
+  if (typeof Ctor !== 'function') {
+    throw new Error('DecompressionStream is not available')
+  }
+  const stream = new Ctor('deflate')
+  const writer = stream.writable.getWriter()
+  const reader = stream.readable.getReader()
+  const readAll = (async () => {
+    const chunks = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      total += value.length
+    }
+    const out = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      out.set(chunk, offset)
+      offset += chunk.length
+    }
+    return out
+  })()
+  await writer.write(bytes)
+  await writer.close()
+  return readAll
+}
+
+const PNG_CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }
+
+/**
+ * Pure-JS PNG decoder to RGBA8 (non-interlaced; color types 0/2/3/4/6;
+ * bit depths 1/2/4/8/16). Inflate uses DecompressionStream. This is the
+ * fallback decoder for runtimes where OffscreenCanvas cannot read pixels
+ * back; the canvas path remains primary.
+ */
+export async function decodePngToRgba(bytes, deps = {}) {
+  if (!isPngBytes(bytes)) throw new Error('input is not a PNG')
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let offset = 8
+  let width = 0
+  let height = 0
+  let bitDepth = 8
+  let colorType = 6
+  let interlace = 0
+  let palette = null
+  let trns = null
+  const idatParts = []
+  while (offset + 12 <= bytes.length) {
+    const length = view.getUint32(offset)
+    const type = new TextDecoder().decode(bytes.subarray(offset + 4, offset + 8))
+    const dataStart = offset + 8
+    const dataEnd = dataStart + length
+    if (dataEnd > bytes.length) throw new Error('truncated PNG chunk')
+    const data = bytes.subarray(dataStart, dataEnd)
+    if (type === 'IHDR') {
+      width = view.getUint32(dataStart)
+      height = view.getUint32(dataStart + 4)
+      bitDepth = data[8]
+      colorType = data[9]
+      interlace = data[12]
+    } else if (type === 'PLTE') {
+      palette = data
+    } else if (type === 'tRNS') {
+      trns = data
+    } else if (type === 'IDAT') {
+      idatParts.push(data)
+    } else if (type === 'IEND') {
+      break
+    }
+    offset = dataEnd + 4
+  }
+  if (!width || !height) throw new Error('PNG missing IHDR')
+  if (interlace !== 0) throw new Error('interlaced PNG not supported')
+  const channels = PNG_CHANNELS[colorType]
+  if (!channels) throw new Error('unsupported PNG color type')
+  if (colorType === 3 && !palette) throw new Error('palette PNG missing PLTE')
+
+  const compressed = new Uint8Array(
+    idatParts.reduce((sum, part) => sum + part.length, 0),
+  )
+  let concatOffset = 0
+  for (const part of idatParts) {
+    compressed.set(part, concatOffset)
+    concatOffset += part.length
+  }
+  const raw = await zlibDecompress(
+    compressed,
+    deps.DecompressionStream || globalThis.DecompressionStream,
+  )
+
+  const rowBytes = Math.ceil((width * channels * bitDepth) / 8)
+  const filterBpp = Math.max(1, Math.floor((channels * bitDepth) / 8))
+  const rows = []
+  let rawOffset = 0
+  let prevRow = new Uint8Array(rowBytes)
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[rawOffset]
+    rawOffset += 1
+    const row = new Uint8Array(rowBytes)
+    for (let i = 0; i < rowBytes; i += 1) {
+      const rawByte = raw[rawOffset + i] || 0
+      const a = i >= filterBpp ? row[i - filterBpp] : 0
+      const b = prevRow[i]
+      const c = i >= filterBpp ? prevRow[i - filterBpp] : 0
+      let value
+      if (filter === 0) value = rawByte
+      else if (filter === 1) value = rawByte + a
+      else if (filter === 2) value = rawByte + b
+      else if (filter === 3) value = rawByte + Math.floor((a + b) / 2)
+      else if (filter === 4) {
+        const p = a + b - c
+        const pa = Math.abs(p - a)
+        const pb = Math.abs(p - b)
+        const pc = Math.abs(p - c)
+        const predictor = pa <= pb && pa <= pc ? a : pb <= pc ? b : c
+        value = rawByte + predictor
+      } else {
+        throw new Error('unsupported PNG filter')
+      }
+      row[i] = value & 0xff
+    }
+    rows.push(row)
+    prevRow = row
+    rawOffset += rowBytes
+  }
+
+  const sampleAt = (row, x, channel) => {
+    if (bitDepth === 8) return row[x * channels + channel]
+    if (bitDepth === 16) return row[(x * channels + channel) * 2]
+    const bitsPerPixel = channels * bitDepth
+    const bitIndex = x * bitsPerPixel + channel * bitDepth
+    const byte = row[Math.floor(bitIndex / 8)] || 0
+    const shift = 8 - bitDepth - (bitIndex % 8)
+    return (byte >> shift) & ((1 << bitDepth) - 1)
+  }
+
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y += 1) {
+    const row = rows[y]
+    for (let x = 0; x < width; x += 1) {
+      const out = (y * width + x) * 4
+      if (colorType === 3) {
+        const index = sampleAt(row, x, 0)
+        data[out] = palette[index * 3] || 0
+        data[out + 1] = palette[index * 3 + 1] || 0
+        data[out + 2] = palette[index * 3 + 2] || 0
+        data[out + 3] = trns && index < trns.length ? trns[index] : 255
+      } else if (colorType === 0 || colorType === 4) {
+        const graySample = sampleAt(row, x, 0)
+        const gray =
+          bitDepth < 8
+            ? Math.round((graySample * 255) / ((1 << bitDepth) - 1))
+            : graySample
+        data[out] = gray
+        data[out + 1] = gray
+        data[out + 2] = gray
+        data[out + 3] = colorType === 4 ? sampleAt(row, x, 1) : 255
+      } else {
+        data[out] = sampleAt(row, x, 0)
+        data[out + 1] = sampleAt(row, x, 1)
+        data[out + 2] = sampleAt(row, x, 2)
+        data[out + 3] = colorType === 6 ? sampleAt(row, x, 3) : 255
+      }
+    }
+  }
+  return { width, height, data }
+}
+
+/** Bilinear 2x upscale of RGBA8 pixels with edge clamping. */
+export function upscaleRgba2x(width, height, rgba) {
+  const { width: dstW, height: dstH } = getUpscaledLogoDimensions(width, height)
+  const data = new Uint8ClampedArray(dstW * dstH * 4)
+  for (let dy = 0; dy < dstH; dy += 1) {
+    const srcY = Math.min(height - 1, Math.max(0, (dy + 0.5) / 2 - 0.5))
+    const y0 = Math.floor(srcY)
+    const y1 = Math.min(height - 1, y0 + 1)
+    const fy = srcY - y0
+    for (let dx = 0; dx < dstW; dx += 1) {
+      const srcX = Math.min(width - 1, Math.max(0, (dx + 0.5) / 2 - 0.5))
+      const x0 = Math.floor(srcX)
+      const x1 = Math.min(width - 1, x0 + 1)
+      const fx = srcX - x0
+      const dst = (dy * dstW + dx) * 4
+      for (let channel = 0; channel < 4; channel += 1) {
+        const top =
+          rgba[(y0 * width + x0) * 4 + channel] * (1 - fx) +
+          rgba[(y0 * width + x1) * 4 + channel] * fx
+        const bottom =
+          rgba[(y1 * width + x0) * 4 + channel] * (1 - fx) +
+          rgba[(y1 * width + x1) * 4 + channel] * fx
+        data[dst + channel] = Math.round(top * (1 - fy) + bottom * fy)
+      }
+    }
+  }
+  return { width: dstW, height: dstH, data }
+}
+
+/** Pure decode -> bilinear 2x -> PNG encode pipeline (no canvas APIs). */
+export async function upscalePngBytesPure(bytes, deps = {}) {
+  const decoded = await decodePngToRgba(bytes, deps)
+  const upscaled = upscaleRgba2x(decoded.width, decoded.height, decoded.data)
+  return encodePngFromRgba(upscaled.width, upscaled.height, upscaled.data, deps)
+}
+
+async function canvasToPngBytes(canvas) {
+  let blob = null
+  if (canvas && typeof canvas.convertToBlob === 'function') {
+    try {
+      blob = await canvas.convertToBlob({ type: 'image/png' })
+    } catch {
+      blob = null
+    }
+  }
+  if (!blob && canvas && typeof canvas.toBlob === 'function') {
+    blob = await new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob((value) => resolve(value), 'image/png')
+      } catch (error) {
+        reject(error)
+      }
+    })
+  }
+  if (!blob || typeof blob.arrayBuffer !== 'function') {
+    throw new Error('logo canvas did not produce a PNG blob')
+  }
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+/**
+ * Draws `bitmap` at 2x size on a fresh canvas (high-quality smoothing) and
+ * returns the encoded PNG bytes. The canvas constructor is injectable so
+ * Node tests can stub OffscreenCanvas/createImageBitmap.
+ */
+export async function resizeLogoPngTo2x(bitmap, ctorOrDeps) {
+  const OffscreenCanvasCtor = resolveOffscreenCanvasCtor(ctorOrDeps)
+  if (typeof OffscreenCanvasCtor !== 'function') {
+    throw new Error('OffscreenCanvas is not available')
+  }
+  const { width, height } = getUpscaledLogoDimensions(
+    bitmap && bitmap.width,
+    bitmap && bitmap.height,
+  )
+  const canvas = new OffscreenCanvasCtor(width, height)
+  const ctx = canvas.getContext('2d')
+  if (!ctx || typeof ctx.drawImage !== 'function') {
+    throw new Error('logo canvas context is not available')
+  }
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bitmap, 0, 0, width, height)
+  try {
+    return await canvasToPngBytes(canvas)
+  } catch (encodeError) {
+    // Some runtimes (workerd) cannot encode an OffscreenCanvas to a blob.
+    // Fall back to reading pixels back and encoding PNG ourselves.
+    if (typeof ctx.getImageData === 'function') {
+      const imageData = ctx.getImageData(0, 0, width, height)
+      const deps =
+        ctorOrDeps && typeof ctorOrDeps === 'object' ? ctorOrDeps : {}
+      return encodePngFromRgba(width, height, imageData.data, deps)
+    }
+    if (encodeError && typeof encodeError === 'object') {
+      encodeError.stage = 'encode'
+    }
+    throw encodeError
+  }
+}
+
+/**
+ * Decodes PNG `bytes` and re-encodes at 2x. `deps` may inject
+ * `createImageBitmap`, `OffscreenCanvas` and `Blob` for tests; production
+ * uses the Workers globals.
+ */
+export async function upscaleLogoPng(bytes, deps = {}) {
+  const createBitmap = deps.createImageBitmap || globalThis.createImageBitmap
+  if (typeof createBitmap !== 'function') {
+    throw new Error('createImageBitmap is not available')
+  }
+  const BlobCtor = deps.Blob || globalThis.Blob
+  const inputs = []
+  if (typeof BlobCtor === 'function') {
+    inputs.push(new BlobCtor([bytes], { type: 'image/png' }))
+  }
+  inputs.push(bytes)
+  if (bytes && bytes.buffer) inputs.push(bytes.buffer)
+  let bitmap = null
+  let lastError = null
+  for (const input of inputs) {
+    try {
+      bitmap = await createBitmap(input)
+      break
+    } catch (error) {
+      lastError = error
+    }
+  }
+  if (!bitmap) {
+    const error = lastError || new Error('createImageBitmap failed')
+    if (error && typeof error === 'object') error.stage = 'bitmap'
+    throw error
+  }
+  try {
+    return await resizeLogoPngTo2x(bitmap, {
+      OffscreenCanvas: deps.OffscreenCanvas || globalThis.OffscreenCanvas,
+      CompressionStream: deps.CompressionStream || globalThis.CompressionStream,
+    })
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') {
+      try {
+        bitmap.close()
+      } catch {
+        // Best effort only.
+      }
+    }
+  }
+}
+
+function isPngBytes(bytes) {
+  return (
+    bytes instanceof Uint8Array &&
+    bytes.length > 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  )
+}
+
+const logoCache = new Map()
+
+/** Test helper: clears the encoded-logo cache. */
+export function resetHanedaLogoCache() {
+  logoCache.clear()
+}
+
+export function getHanedaLogoCacheSize() {
+  return logoCache.size
+}
+
+function storeLogoInCache(file, bytes) {
+  logoCache.delete(file)
+  logoCache.set(file, new Uint8Array(bytes))
+  while (logoCache.size > HANEDA_LOGO_CACHE_MAX_ENTRIES) {
+    const oldest = logoCache.keys().next().value
+    if (oldest === undefined) break
+    logoCache.delete(oldest)
+  }
+}
+
+/**
+ * Fallback upstream candidates for a bare file name: the exact file first,
+ * then the common `domestic/`/`international/` sub-folders (lower-cased).
+ * Sub-path requests are fetched exactly as given.
+ */
+export function hanedaLogoFileCandidates(file) {
+  if (!isHanedaLogoPath(file)) return []
+  if (file.includes('/')) return [file]
+  const lower = file.toLowerCase()
+  return [...new Set([file, `domestic/${lower}`, `international/${lower}`])]
+}
+
+async function fetchLogoBytes(url, fetchImpl, timeoutMs) {
+  const controller = new AbortController()
+  let timedOut = false
+  let timer
+  let rejectTimeout
+  const timeoutPromise = new Promise((_, reject) => {
+    rejectTimeout = reject
+  })
+  timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+    rejectTimeout(new Error('haneda logo timeout'))
+  }, timeoutMs)
+
+  const work = (async () => {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Accept: 'image/png' },
+      signal: controller.signal,
+    })
+    const status =
+      response && typeof response.status === 'number' && Number.isFinite(response.status)
+        ? response.status
+        : null
+    if (!response) {
+      throw new HanedaUpstreamError('INVALID_RESPONSE', { status })
+    }
+    const ok =
+      typeof response.ok === 'boolean'
+        ? response.ok
+        : status !== null && status >= 200 && status < 300
+    if (!ok) {
+      throw new HanedaUpstreamError('HTTP_ERROR', { status })
+    }
+    const buffer = await response.arrayBuffer()
+    return new Uint8Array(buffer)
+  })()
+
+  try {
+    return await Promise.race([work, timeoutPromise])
+  } catch (error) {
+    controller.abort()
+    if (error instanceof HanedaUpstreamError) throw error
+    throw new HanedaUpstreamError(timedOut ? 'TIMEOUT' : 'NETWORK_ERROR')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Fetches one official logo (8s timeout by default), upscales it 2x and
+ * caches the encoded PNG by requested file (bounded). Throws
+ * HanedaUpstreamError on failure; failures are never cached.
+ */
+export async function fetchHanedaLogoPng2x(file, deps = {}) {
+  if (!isHanedaLogoPath(file)) {
+    throw new HanedaUpstreamError('INVALID_RESPONSE')
+  }
+  const cached = logoCache.get(file)
+  if (cached) {
+    logoCache.delete(file)
+    logoCache.set(file, cached)
+    return new Uint8Array(cached)
+  }
+  const fetchImpl = deps.fetch || deps.fetchImpl || globalThis.fetch
+  if (typeof fetchImpl !== 'function') {
+    throw new HanedaUpstreamError('NETWORK_ERROR')
+  }
+  const timeoutMs =
+    typeof deps.timeoutMs === 'number' && Number.isFinite(deps.timeoutMs)
+      ? deps.timeoutMs
+      : HANEDA_LOGO_TIMEOUT_MS
+
+  let lastError = null
+  for (const candidate of hanedaLogoFileCandidates(file)) {
+    const url = buildHanedaLogoUrl(candidate)
+    let bytes
+    try {
+      bytes = await fetchLogoBytes(url, fetchImpl, timeoutMs)
+    } catch (error) {
+      lastError = error
+      // Only a missing exact file falls through to sub-folder candidates.
+      if (error && error.status === 404) continue
+      throw error
+    }
+    if (!isPngBytes(bytes)) {
+      const error = new HanedaUpstreamError('INVALID_RESPONSE')
+      error.stage = 'validate'
+      throw error
+    }
+    let upscaled
+    try {
+      upscaled = await upscaleLogoPng(bytes, deps)
+    } catch {
+      // Canvas decode/encode is unavailable in some runtimes (workerd
+      // cannot read OffscreenCanvas pixels back). Fall back to the pure
+      // JS decode -> bilinear 2x -> encode pipeline.
+      try {
+        upscaled = await upscalePngBytesPure(bytes, deps)
+      } catch {
+        const error = new HanedaUpstreamError('INVALID_RESPONSE')
+        error.stage = 'pure-decode'
+        throw error
+      }
+    }
+    if (!isPngBytes(upscaled)) {
+      const error = new HanedaUpstreamError('INVALID_RESPONSE')
+      error.stage = 'encode'
+      throw error
+    }
+    storeLogoInCache(file, upscaled)
+    return new Uint8Array(upscaled)
+  }
+  throw lastError || new HanedaUpstreamError('HTTP_ERROR', { status: 404 })
+}
+
+function logoJsonResponse(body, status, origin) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': origin,
+      'cache-control': 'no-store',
+      vary: 'Origin',
+    },
+  })
+}
+
+/**
+ * GET /haneda/logo/<FILE>.png handler: 400 on an invalid/traversal file,
+ * 200 image/png (public 24h cache + CORS) on success, safe 502 JSON on
+ * any upstream/decode failure (no upstream body or secret is surfaced).
+ */
+export async function handleHanedaLogo(file, origin = '*', deps = {}) {
+  if (!isHanedaLogoPath(file)) {
+    return logoJsonResponse({ error: 'invalid logo file' }, 400, origin)
+  }
+  try {
+    const bytes = await fetchHanedaLogoPng2x(file, deps)
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'content-type': 'image/png',
+        'access-control-allow-origin': origin,
+        'cache-control': HANEDA_LOGO_CACHE_CONTROL,
+        vary: 'Origin',
+      },
+    })
+  } catch (error) {
+    // Safe diagnostic only: enumerated error class/stage/status, no URLs,
+    // upstream bodies, keys or file names.
+    console.warn(
+      JSON.stringify({
+        event: 'haneda_logo_upstream',
+        errorClass:
+          error && typeof error.errorClass === 'string' ? error.errorClass : 'UNKNOWN',
+        status:
+          error && typeof error.status === 'number' ? error.status : null,
+        stage: error && typeof error.stage === 'string' ? error.stage : null,
+      }),
+    )
+    return logoJsonResponse({ ...HANEDA_UPSTREAM_ERROR_BODY }, 502, origin)
+  }
+}
 
 const HANEDA_LOGO_HOSTS = new Set(['www.tokyo-haneda.com', 'tokyo-haneda.com'])
 
@@ -469,6 +1213,7 @@ const flightCache = new Map()
 export function resetHanedaOfficialCaches() {
   staticCache = null
   flightCache.clear()
+  logoCache.clear()
 }
 export const resetHanedaCaches = resetHanedaOfficialCaches
 

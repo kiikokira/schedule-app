@@ -128,9 +128,6 @@ function AirlineCell({ flight }: { flight: FlightRecord }) {
   )
   return (
     <td className="fb-cell-airline">
-      <div className="fb-airline-name">
-        {flight.airlineName ?? MISSING_VALUE}
-      </div>
       <div className="fb-airline-logo-box">
         <AirlineLogo
           key={`${flight.flightId}|${flight.airlineLogoUrl ?? ''}`}
