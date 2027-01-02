@@ -29,7 +29,7 @@ import { autoForfeitPastSlots } from './data/seasonStore'
 import { db } from './db/database'
 import { loadFocusPeriods, selectedBookIds } from './data/focusPeriods'
 import { evaluateRecentDays, maybeNotifyYesterdayMiss } from './lib/penaltyEvaluate'
-import { syncAnnualPlanScheduleOnce } from './lib/annualPlanSync'
+import { syncAnnualPlanScheduleOnce, syncRemainingScheduleOnce } from './lib/annualPlanSync'
 import './styles.css'
 
 type Route =
@@ -102,6 +102,7 @@ export default function App() {
     void (async () => {
       try {
         await syncAnnualPlanScheduleOnce()
+        await syncRemainingScheduleOnce()
       } catch {
         // 同期の失敗で起動を壊さない
       } finally {

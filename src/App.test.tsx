@@ -198,6 +198,72 @@ it('syncs annual plan dates into the stored book and schedule before rendering h
   expect(book?.deadline).toBe('2027-01-02')
 })
 
+it('syncs remaining schedule dates after the annual plan sync before rendering home', async () => {
+  await db.books.clear()
+  await db.records.clear()
+  await db.cycleRecords.clear()
+  localStorage.clear()
+  const now = '2026-12-01T00:00:00.000Z'
+  await db.books.bulkAdd([
+    {
+      id: 'book-leap',
+      title: '改訂版 必携 英単語 LEAP',
+      subject: '英単語',
+      totalPages: 576,
+      catalogId: 'leap',
+      startDate: '2026-01-01',
+      deadline: '2026-02-01',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'book-polaris-2',
+      title: '英文法ポラリス2（応用レベル）',
+      subject: '文法',
+      totalPages: 320,
+      catalogId: 'eibunpo-polaris-2',
+      startDate: '2026-01-01',
+      deadline: '2026-02-01',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+  localStorage.setItem(
+    'schedule-app-schedule',
+    JSON.stringify([
+      { catalogId: 'leap', startDate: '2026-01-01', deadline: '2026-02-01' },
+      { catalogId: 'eibunpo-polaris-2', startDate: '2026-01-01', deadline: '2026-02-01' },
+    ]),
+  )
+
+  render(<App />)
+
+  await waitFor(() => {
+    expect(screen.getAllByText(/期限 2026-10-25（/).length).toBeGreaterThan(0)
+  })
+  expect(screen.queryByText(/期限 2026-02-01（/)).toBeNull()
+  const leap = await db.books.get('book-leap')
+  expect(leap?.startDate).toBe('2026-10-06')
+  expect(leap?.deadline).toBe('2026-10-25')
+  // 年間計画の本は SCHEDULE の値（2026-10-01〜2026-10-10）に巻き戻らない
+  const polaris = await db.books.get('book-polaris-2')
+  expect(polaris?.startDate).toBe('2026-12-30')
+  expect(polaris?.deadline).toBe('2027-01-02')
+  const schedule = JSON.parse(localStorage.getItem('schedule-app-schedule') ?? '[]') as {
+    catalogId?: string
+    startDate: string
+    deadline: string
+  }[]
+  expect(schedule.find((e) => e.catalogId === 'leap')).toMatchObject({
+    startDate: '2026-10-06',
+    deadline: '2026-10-25',
+  })
+  expect(schedule.find((e) => e.catalogId === 'eibunpo-polaris-2')).toMatchObject({
+    startDate: '2026-12-30',
+    deadline: '2027-01-02',
+  })
+})
+
 it('takes the automatic snapshot only after the annual plan sync', async () => {
   await db.books.clear()
   await db.records.clear()
