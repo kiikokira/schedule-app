@@ -64,8 +64,8 @@ describe('syncAnnualPlanScheduleOnce', () => {
     })
     expect(await db.books.get('book-rules-1')).toEqual({
       ...rules1,
-      startDate: '2027-01-04',
-      deadline: '2027-01-23',
+      startDate: '2027-01-21',
+      deadline: '2027-02-06',
       updatedAt: NOW,
     })
     expect(await db.books.get('book-leap')).toEqual(leap)
@@ -119,7 +119,7 @@ describe('syncAnnualPlanScheduleOnce', () => {
         note: 'メモ',
         completed: true,
       },
-      { catalogId: 'the-rules-1', startDate: '2027-01-04', deadline: '2027-01-23' },
+      { catalogId: 'the-rules-1', startDate: '2027-01-21', deadline: '2027-02-06' },
       { catalogId: 'leap', startDate: '2026-05-01', deadline: '2026-06-01', note: 'そのまま' },
     ])
   })
@@ -148,7 +148,7 @@ describe('syncAnnualPlanScheduleOnce', () => {
     expect(changed).toBe(true)
     expect(storedSchedule()).toEqual([
       { bookId: 'book-polaris-2', startDate: '2026-12-30', deadline: '2027-01-02', note: 'A' },
-      { bookId: 'book-title-only', startDate: '2027-01-04', deadline: '2027-01-23' },
+      { bookId: 'book-title-only', startDate: '2027-01-21', deadline: '2027-02-06' },
       { bookId: 'book-custom', startDate: '2026-05-01', deadline: '2026-06-01', completed: false },
     ])
   })
@@ -220,7 +220,7 @@ describe('syncRemainingScheduleOnce', () => {
     localStorage.clear()
   })
 
-  it('overwrites the three remaining books with SCHEDULE dates and leaves annual plan books unchanged', async () => {
+  it('overwrites LEAP (the only remaining book) with SCHEDULE dates and leaves annual plan books unchanged', async () => {
     const leap = makeBook({
       id: 'book-leap',
       title: '改訂版 必携 英単語 LEAP',
@@ -249,18 +249,9 @@ describe('syncRemainingScheduleOnce', () => {
       deadline: '2026-10-25',
       updatedAt: NOW,
     })
-    expect(await db.books.get('book-nyumon')).toEqual({
-      ...nyumon,
-      startDate: '2026-10-01',
-      deadline: '2026-11-30',
-      updatedAt: NOW,
-    })
-    expect(await db.books.get('book-final-enshu')).toEqual({
-      ...finalEnsyu,
-      startDate: '2026-10-11',
-      deadline: '2027-01-10',
-      updatedAt: NOW,
-    })
+    // 解釈70・ファイナル演習は改訂で年間計画に含まれるため、v2では変更しない
+    expect(await db.books.get('book-nyumon')).toEqual(nyumon)
+    expect(await db.books.get('book-final-enshu')).toEqual(finalEnsyu)
     expect(await db.books.get('book-polaris-2')).toEqual(polaris)
     // 保存スケジュールが無い場合はデフォルト SCHEDULE を固定しない
     expect(localStorage.getItem(SCHEDULE_STORAGE_KEY)).toBeNull()
@@ -338,11 +329,12 @@ describe('syncRemainingScheduleOnce', () => {
         note: 'メモ',
         completed: true,
       },
-      { catalogId: 'nyumon-kaishaku-70', startDate: '2026-10-01', deadline: '2026-11-30' },
+      // 解釈70・ファイナル演習は年間計画に含まれるためv2では変更しない（入力値のまま）
+      { catalogId: 'nyumon-kaishaku-70', startDate: '2026-03-01', deadline: '2026-04-01' },
       {
         catalogId: 'final-enshu-polaris-2',
-        startDate: '2026-10-11',
-        deadline: '2027-01-10',
+        startDate: '2026-05-01',
+        deadline: '2026-06-01',
         completed: false,
       },
       { catalogId: 'eibunpo-polaris-2', startDate: '2026-12-30', deadline: '2027-01-02', note: 'そのまま' },

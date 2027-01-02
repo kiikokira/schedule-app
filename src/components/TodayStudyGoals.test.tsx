@@ -124,7 +124,7 @@ beforeEach(async () => {
 })
 
 describe('TodayStudyGoals', () => {
-  it('2027-01-04 にメイン The Rules 1・並行 速読英熟語・LEAPカードを表示し、記録で更新される', async () => {
+  it('2027-01-21 にメイン The Rules 1・並行 速読英熟語・LEAPカードを表示し、記録で更新される', async () => {
     const leapBook = makeBook({
       id: 'leap-1',
       catalogId: 'leap',
@@ -133,7 +133,7 @@ describe('TodayStudyGoals', () => {
       totalUnits: 2300,
       targetRounds: 3,
     })
-    render(<Harness today="2027-01-04" initialBooks={[leapBook]} />)
+    render(<Harness today="2027-01-21" initialBooks={[leapBook]} />)
 
     const main = await screen.findByTestId('goal-card-main')
     expect(within(main).getByTestId('goal-card-main-title')).toHaveTextContent(
@@ -168,7 +168,7 @@ describe('TodayStudyGoals', () => {
     const addProgress = vi.fn(async () => {})
     render(
       <Harness
-        today="2027-01-04"
+        today="2027-01-21"
         createBookSpy={createBook}
         addCycleSpy={addCycle}
         addProgressSpy={addProgress}
@@ -192,7 +192,7 @@ describe('TodayStudyGoals', () => {
       totalPages: catalog.totalPages,
       coverUrl: catalog.coverSrc,
       catalogId: 'the-rules-1',
-      startDate: '2027-01-04',
+      startDate: '2027-01-21',
       deadline: '2027-02-10',
       studyMode: 'cycles',
       totalUnits: 12,
@@ -205,7 +205,7 @@ describe('TodayStudyGoals', () => {
     expect(addCycle).toHaveBeenCalledWith(
       expect.objectContaining({
         bookId: created.id,
-        date: '2027-01-04',
+        date: '2027-01-21',
         unitFrom: 1,
         unitTo: 1,
         round: 1,
@@ -257,7 +257,7 @@ describe('TodayStudyGoals', () => {
     ])
     const createBook = vi.fn(async () => {})
     const addCycle = vi.fn(async () => {})
-    renderGoals({ createBook, addCycle })
+    renderGoals({ createBook, addCycle, today: '2027-01-21' })
 
     const main = await screen.findByTestId('goal-card-main')
     fireEvent.click(within(main).getByTestId('goal-card-units-record'))
@@ -267,12 +267,14 @@ describe('TodayStudyGoals', () => {
     expect(created.deadline).toBe('2027-02-10')
   })
 
-  it('2027-01-03 は予備日として表示され、新規開始日にならない', async () => {
-    renderGoals({ today: '2027-01-03' })
+  it('2027-07-24 はメインの予備日として表示され、新規開始日にならない', async () => {
+    renderGoals({ today: '2027-07-24' })
     expect(await screen.findByTestId('today-goals-notice')).toHaveTextContent('予備日')
     expect(screen.queryByTestId('goal-card-main')).toBeNull()
     expect(screen.getByTestId('goal-slot-main')).toHaveTextContent('予備日')
-    expect(screen.getByTestId('goal-slot-parallel')).toHaveTextContent('予備日')
+    // 並行のリンガメタリカはアクティブなため予備日スロットは出ず、カードが出る
+    expect(screen.queryByTestId('goal-slot-parallel')).toBeNull()
+    expect(screen.getByTestId('goal-card-parallel')).toBeInTheDocument()
   })
 
   it('進捗が即時更新され残り目標が0未満にならない: ポラリス2既存本+320p記録済みで完了バッジ', async () => {
@@ -375,7 +377,7 @@ describe('TodayStudyGoals', () => {
     await waitFor(() => expect(addCycle).toHaveBeenCalledTimes(1))
     expect(createBook).not.toHaveBeenCalled()
     expect(addCycle).toHaveBeenCalledWith(
-      expect.objectContaining({ bookId: 'sok-1', date: '2027-01-04', unitFrom: 1, unitTo: 1 }),
+      expect.objectContaining({ bookId: 'sok-1', date: '2027-01-04', unitFrom: 1, unitTo: 2 }),
     )
   })
 

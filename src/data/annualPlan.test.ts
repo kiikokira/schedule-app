@@ -4,9 +4,9 @@ import {
   PREP_PHASE, PAST_EXAM_PHASE, annualPlanBook,
 } from './annualPlan'
 
-it('15冊の計画定義があり、catalogの題名・総ページ数と一致する', () => {
-  expect(ANNUAL_PLAN_BOOKS).toHaveLength(15)
-  expect(ANNUAL_PLAN_BOOKS.filter((b) => b.role === 'main')).toHaveLength(10)
+it('17冊の計画定義があり、catalogの題名・総ページ数と一致する', () => {
+  expect(ANNUAL_PLAN_BOOKS).toHaveLength(17)
+  expect(ANNUAL_PLAN_BOOKS.filter((b) => b.role === 'main')).toHaveLength(12)
   expect(ANNUAL_PLAN_BOOKS.filter((b) => b.role === 'parallel')).toHaveLength(3)
   expect(ANNUAL_PLAN_BOOKS.filter((b) => b.role === 'past-exam')).toHaveLength(2)
   for (const p of ANNUAL_PLAN_BOOKS) {
@@ -21,20 +21,22 @@ it('確定日程どおりで、メイン同士・並行同士が重複しない'
   const parallel = ANNUAL_PLAN_BOOKS.filter((b) => b.role === 'parallel')
   expect(main.map((b) => [b.id, b.plannedStartDate, b.plannedEndDate])).toEqual([
     ['eibunpo-polaris-2', '2026-12-30', '2027-01-02'],
-    ['the-rules-1', '2027-01-04', '2027-01-23'],
-    ['the-rules-2', '2027-01-25', '2027-02-13'],
-    ['final-mondai-nankan', '2027-02-15', '2027-03-06'],
-    ['the-rules-3', '2027-03-08', '2027-03-27'],
-    ['yatteokitai-500', '2027-03-29', '2027-04-24'],
-    ['the-rules-4', '2027-04-26', '2027-05-15'],
-    ['porepore', '2027-05-17', '2027-06-12'],
-    ['yatteokitai-700', '2027-06-14', '2027-07-03'],
-    ['hyper-training-3', '2027-07-05', '2027-07-24'],
+    ['nyumon-kaishaku-70', '2027-01-03', '2027-01-20'],
+    ['the-rules-1', '2027-01-21', '2027-02-06'],
+    ['final-enshu-polaris-2', '2027-02-07', '2027-02-26'],
+    ['the-rules-2', '2027-02-27', '2027-03-15'],
+    ['final-mondai-nankan', '2027-03-16', '2027-04-04'],
+    ['the-rules-3', '2027-04-05', '2027-04-21'],
+    ['yatteokitai-500', '2027-04-22', '2027-05-11'],
+    ['the-rules-4', '2027-05-12', '2027-05-28'],
+    ['porepore', '2027-05-29', '2027-06-17'],
+    ['yatteokitai-700', '2027-06-18', '2027-07-05'],
+    ['hyper-training-3', '2027-07-06', '2027-07-23'],
   ])
   expect(parallel.map((b) => [b.id, b.plannedStartDate, b.plannedEndDate])).toEqual([
-    ['sokudoku-eijukugo', '2027-01-04', '2027-03-30'],
-    ['eiken-jun1-tanjukugo', '2027-03-31', '2027-06-02'],
-    ['lingua-metallica', '2027-06-03', '2027-08-06'],
+    ['sokudoku-eijukugo', '2027-01-04', '2027-03-18'],
+    ['eiken-jun1-tanjukugo', '2027-03-19', '2027-05-29'],
+    ['lingua-metallica', '2027-05-30', '2027-08-06'],
   ])
   for (let i = 1; i < main.length; i++) expect(main[i].plannedStartDate > main[i - 1].plannedEndDate).toBe(true)
   for (let i = 1; i < parallel.length; i++) expect(parallel[i].plannedStartDate > parallel[i - 1].plannedEndDate).toBe(true)
@@ -50,8 +52,18 @@ it('単位型の総数・復習パターン・除外ID・過去問曜日・フ�
   expect(annualPlanBook('hyper-training-3')!.totalUnits).toBe(12)
   expect(annualPlanBook('sokudoku-eijukugo')!.totalUnits).toBe(74)
   expect(annualPlanBook('eibunpo-polaris-2')!.effectiveDeadline).toBe('2027-01-02')
-  expect(EXCLUDED_PLAN_BOOK_IDS).toEqual(['nyumon-kaishaku-70', 'final-enshu-polaris-2'])
+  expect(EXCLUDED_PLAN_BOOK_IDS).toEqual([])
   expect(EXCLUDED_PLAN_BOOK_IDS.some((id) => annualPlanBook(id))).toBe(false)
+  expect(annualPlanBook('nyumon-kaishaku-70')).toMatchObject({
+    role: 'main',
+    plannedStartDate: '2027-01-03',
+    plannedEndDate: '2027-01-20',
+  })
+  expect(annualPlanBook('final-enshu-polaris-2')).toMatchObject({
+    role: 'main',
+    plannedStartDate: '2027-02-07',
+    plannedEndDate: '2027-02-26',
+  })
   expect(PAST_EXAM_WEEKDAYS.map((w) => [w.day, w.subject])).toEqual([[0,'rest'],[1,'english'],[2,'essay'],[3,'english'],[4,'essay'],[5,'english'],[6,'essay']])
   expect(PREP_PHASE).toEqual({ start: '2026-12-30', end: '2027-08-06', finalReviewStart: '2027-07-25' })
   expect(PAST_EXAM_PHASE).toEqual({ start: '2027-08-07', end: '2028-02-05', finalReviewStart: '2028-02-01' })

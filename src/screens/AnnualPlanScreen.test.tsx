@@ -50,38 +50,40 @@ describe('AnnualPlanScreen', () => {
     expect(screen.queryAllByTestId(/^annual-plan-row-\d+$/)).toHaveLength(0)
     expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年1月')
 
-    // 2027-01-04: メイン The Rules 1 + 並行 速読英熟語
+    // 2027-01-04: メイン 英文解釈70 + 並行 速読英熟語
     const jan4 = screen.getByTestId('annual-plan-cell-2027-01-04')
-    expect(jan4).toHaveTextContent('The Rules 1')
+    expect(jan4).toHaveTextContent('英文解釈70')
     expect(jan4).toHaveTextContent('速読英熟語')
     expect(jan4.tagName).toBe('BUTTON')
     expect(jan4).toHaveAttribute('aria-pressed', 'true')
     expect(jan4.getAttribute('aria-label')).toContain('2027-01-04')
-    expect(jan4.getAttribute('aria-label')).toContain('The Rules 1')
+    expect(jan4.getAttribute('aria-label')).toContain('英文解釈70')
     // 連続期間のメイン・並行参考書は範囲スパン側に表紙と矢印が並んで出る
-    const mainRangeCover = screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04')
+    const mainRangeCover = screen.getByTestId('annual-plan-range-cover-nyumon-kaishaku-70-2027-01-03')
     expectCoverOrPlaceholder(mainRangeCover)
+    // 並行側の範囲表紙は、セグメント初日に並行書のある翌週（1/10〜）のスパンに出る
     const rangeParallelCover = screen.getByTestId(
-      'annual-plan-range-parallel-cover-the-rules-1-2027-01-04',
+      'annual-plan-range-parallel-cover-nyumon-kaishaku-70-2027-01-10',
     )
     expectCoverOrPlaceholder(rangeParallelCover)
-    expect(screen.getByTestId('annual-plan-range-books-the-rules-1-2027-01-04')).toHaveTextContent(
-      'The Rules 1',
+    expect(screen.getByTestId('annual-plan-range-books-nyumon-kaishaku-70-2027-01-03')).toHaveTextContent(
+      '英文解釈70',
     )
-    expect(screen.getByTestId('annual-plan-range-books-the-rules-1-2027-01-04')).toHaveTextContent(
+    expect(screen.getByTestId('annual-plan-range-books-nyumon-kaishaku-70-2027-01-10')).toHaveTextContent(
       '速読英熟語',
     )
     expect(screen.queryByTestId('annual-plan-cell-cover-2027-01-04-parallel')).toBeNull()
     // 矢印の下にメインと並行の参考書が並ぶ
-    const arrow = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-04')
-    const books = screen.getByTestId('annual-plan-range-books-the-rules-1-2027-01-04')
+    const arrow = screen.getByTestId('annual-plan-range-arrow-nyumon-kaishaku-70-2027-01-03')
+    const books = screen.getByTestId('annual-plan-range-books-nyumon-kaishaku-70-2027-01-03')
     expect(
       Boolean(arrow.compareDocumentPosition(books) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true)
 
-    // 予備日セル
-    const bufferCell = screen.getByTestId('annual-plan-cell-2027-01-03')
-    expect(bufferCell).toHaveTextContent('予備')
+    // 2027-01-03 は英文解釈70の開始日（予備日ではない）
+    const jan3Cell = screen.getByTestId('annual-plan-cell-2027-01-03')
+    expect(jan3Cell).toHaveTextContent('英文解釈70')
+    expect(jan3Cell).not.toHaveTextContent('予備')
 
     // 2027年7月へ移動すると最終確認セルがある
     for (let i = 0; i < 6; i++) {
@@ -129,6 +131,8 @@ describe('AnnualPlanScreen', () => {
       const title = CATALOG.find((c) => c.id === id)!.title
       expect(excluded).toHaveTextContent(title)
     }
+    expect(EXCLUDED_PLAN_BOOK_IDS).toEqual([])
+    expect(within(excluded).queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('サマリに今日の日付・現在フェーズ・警告件数が出る', async () => {
@@ -158,12 +162,12 @@ describe('AnnualPlanScreen', () => {
     const detail = screen.getByTestId('annual-plan-day-detail')
     expect(detail).toHaveTextContent(formatJaFullDate('2027-01-04'))
     expect(detail).toHaveTextContent('フェーズ1：基礎・応用の参考書学習')
-    expect(detail).toHaveTextContent('メイン参考書：The Rules 1')
+    expect(detail).toHaveTextContent('メイン参考書：英文解釈70')
     expect(detail).toHaveTextContent('並行参考書：速読英熟語')
-    expect(detail).toHaveTextContent('0 / 12')
+    expect(detail).toHaveTextContent('0 / 197')
     expect(detail).toHaveTextContent('0 / 74')
-    expect(detail).toHaveTextContent('予定終了日：2027-01-23')
-    expect(detail).toHaveTextContent('予定終了日：2027-03-30')
+    expect(detail).toHaveTextContent('予定終了日：2027-01-20')
+    expect(detail).toHaveTextContent('予定終了日：2027-03-18')
 
     fireEvent.click(screen.getByTestId('annual-plan-prev-month'))
     expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2026年12月')
@@ -191,11 +195,16 @@ describe('AnnualPlanScreen', () => {
   it('予備日のセルをクリックすると予備日詳細が出る', async () => {
     renderScreen()
     await screen.findByTestId('annual-plan-calendar')
-    const bufferCell = screen.getByTestId('annual-plan-cell-2027-01-03')
+    // 2027年7月へ移動し、ハイパートレーニング3終了翌日の予備日セルを開く
+    for (let i = 0; i < 6; i++) {
+      fireEvent.click(screen.getByTestId('annual-plan-next-month'))
+    }
+    expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年7月')
+    const bufferCell = screen.getByTestId('annual-plan-cell-2027-07-24')
     expect(bufferCell).toHaveTextContent('予備')
     fireEvent.click(bufferCell)
     expect(screen.getByTestId('annual-plan-day-detail')).toHaveTextContent('予備日')
-    expect(screen.getByTestId('annual-plan-cell-2027-01-03')).toHaveAttribute(
+    expect(screen.getByTestId('annual-plan-cell-2027-07-24')).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -206,7 +215,7 @@ describe('AnnualPlanScreen', () => {
     await screen.findByTestId('annual-plan-calendar')
     fireEvent.click(screen.getByTestId('annual-plan-cell-2027-01-04'))
     const detail = screen.getByTestId('annual-plan-day-detail')
-    const mainPlan = ANNUAL_PLAN_BOOKS.find((b) => b.id === 'the-rules-1')!
+    const mainPlan = ANNUAL_PLAN_BOOKS.find((b) => b.id === 'nyumon-kaishaku-70')!
     const parallelPlan = ANNUAL_PLAN_BOOKS.find((b) => b.id === 'sokudoku-eijukugo')!
     expect(detail).toHaveTextContent(`メイン参考書：${mainPlan.shortTitle}（${mainPlan.title}）`)
     expect(detail).toHaveTextContent(
@@ -238,7 +247,7 @@ describe('AnnualPlanScreen', () => {
     renderScreen()
     const warnings = await screen.findByTestId('annual-plan-warnings')
     await waitFor(() =>
-      expect(warnings).toHaveTextContent('登録期限（2027-02-10）より計画終了日が48日遅い'),
+      expect(warnings).toHaveTextContent('登録期限（2027-02-10）より計画終了日が36日遅い'),
     )
     expect(warnings).toHaveTextContent('速読英熟語')
   })
@@ -315,27 +324,21 @@ describe('AnnualPlanScreen', () => {
   it('同じメイン参考書が続く期間は表紙付きの範囲矢印スパンで表示される', async () => {
     renderScreen()
     await screen.findByTestId('annual-plan-calendar')
-    // 2027年1月: The Rules 1（1/4〜）と The Rules 2（1/25〜）の週区間
-    const rules1 = screen.getByTestId('annual-plan-range-the-rules-1-2027-01-04')
+    // 2027年1月: The Rules 1（1/21〜2/6）の週区間
+    const rules1 = screen.getByTestId('annual-plan-range-the-rules-1-2027-01-21')
     expect(rules1).toHaveTextContent('The Rules 1')
-    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04'))
-    const arrow1 = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-04')
-    // 先頭セグメント（2027-01-04＝plannedStartDate）は左矢じりのみ、右は線のみ（2子要素）
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-21'))
+    const arrow1 = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-21')
+    // 先頭セグメント（2027-01-21＝plannedStartDate）は左矢じりのみ、右は線のみ（2子要素）
     expect(arrow1.children.length).toBe(2)
-    expect(screen.getByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-04')).toBeInTheDocument()
-    expect(screen.queryByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-04')).toBeNull()
+    expect(screen.getByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-21')).toBeInTheDocument()
+    expect(screen.queryByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-21')).toBeNull()
 
-    // 中間のセグメント（2027-01-10開始）は矢じりなし（線のみ1子要素）
-    const arrowMid = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-10')
+    // 中間のセグメント（2027-01-24開始）は矢じりなし（線のみ1子要素）
+    const arrowMid = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-24')
     expect(arrowMid.children.length).toBe(1)
-    expect(screen.queryByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-10')).toBeNull()
-    expect(screen.queryByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-10')).toBeNull()
-
-    // 最終セグメント（2027-01-17開始、plannedEndDate=2027-01-23で終了）は右矢じりのみ
-    const arrowLast = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-01-17')
-    expect(arrowLast.children.length).toBe(2)
-    expect(screen.queryByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-17')).toBeNull()
-    expect(screen.getByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-17')).toBeInTheDocument()
+    expect(screen.queryByTestId('annual-plan-range-arrow-left-the-rules-1-2027-01-24')).toBeNull()
+    expect(screen.queryByTestId('annual-plan-range-arrow-right-the-rules-1-2027-01-24')).toBeNull()
 
     // 範囲オーバーレイのメイン・並行表紙は同じ高さ（36px）に揃う
     const coverHeight = (container: HTMLElement) => {
@@ -346,27 +349,38 @@ describe('AnnualPlanScreen', () => {
       return el!.style.height ? parseInt(el!.style.height, 10) : Number(el!.getAttribute('height'))
     }
     const mainRangeHeight = coverHeight(
-      screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-04'),
+      screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-01-21'),
     )
     const parallelRangeHeight = coverHeight(
-      screen.getByTestId('annual-plan-range-parallel-cover-the-rules-1-2027-01-04'),
+      screen.getByTestId('annual-plan-range-parallel-cover-the-rules-1-2027-01-21'),
     )
     expect(mainRangeHeight).toBe(36)
     expect(parallelRangeHeight).toBe(mainRangeHeight)
     // 週内区間の先頭以外のセルにはメイン表紙を重複表示しない
     expect(screen.queryByTestId('annual-plan-cell-cover-2027-01-05-main')).toBeNull()
 
-    const rules2 = screen.getByTestId('annual-plan-range-the-rules-2-2027-01-25')
-    expect(rules2).toHaveTextContent('The Rules 2')
-    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-2-2027-01-25'))
-
-    // 予備日には範囲スパンがない
-    expect(screen.queryByTestId('annual-plan-range-the-rules-1-2027-01-03')).toBeNull()
-
-    // 翌月（2027年2月）にも The Rules 2 の続きが範囲スパンで出る
+    // 翌月（2027年2月）にも The Rules 1 の続きと The Rules 2（2/27〜）の範囲スパンで出る
     fireEvent.click(screen.getByTestId('annual-plan-next-month'))
-    expect(screen.getByTestId('annual-plan-range-the-rules-2-2027-02-01')).toBeInTheDocument()
-    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-2-2027-02-01'))
+    // 最終セグメント（2027-02-01開始、plannedEndDate=2027-02-06で終了）は右矢じりのみ
+    const arrowLast = screen.getByTestId('annual-plan-range-arrow-the-rules-1-2027-02-01')
+    expect(arrowLast.children.length).toBe(2)
+    expect(screen.queryByTestId('annual-plan-range-arrow-left-the-rules-1-2027-02-01')).toBeNull()
+    expect(screen.getByTestId('annual-plan-range-arrow-right-the-rules-1-2027-02-01')).toBeInTheDocument()
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-1-2027-02-01'))
+
+    // 翌月（2027年3月）には The Rules 2（2/27〜）の範囲スパンで出る
+    // （2月表示では2/27の1セルだけのため、週2セル以上のスパンにならない）
+    fireEvent.click(screen.getByTestId('annual-plan-next-month'))
+    const rules2 = screen.getByTestId('annual-plan-range-the-rules-2-2027-03-01')
+    expect(rules2).toHaveTextContent('The Rules 2')
+    expectCoverOrPlaceholder(screen.getByTestId('annual-plan-range-cover-the-rules-2-2027-03-01'))
+
+    // 予備日（2027-07-24）には範囲スパンがない
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(screen.getByTestId('annual-plan-next-month'))
+    }
+    expect(screen.getByTestId('annual-plan-month-label')).toHaveTextContent('2027年7月')
+    expect(screen.queryByTestId('annual-plan-range-hyper-training-3-2027-07-25')).toBeNull()
   })
 
   it('フェーズ2の曜日別タスクと過去問教材に参考書の表紙が表示される', async () => {
