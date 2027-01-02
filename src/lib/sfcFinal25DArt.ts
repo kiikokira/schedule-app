@@ -10,6 +10,7 @@ import {
   labelsForCamera,
   mapToCanvas,
   parsePathRings,
+  pointInRings,
   type Final25DCamera,
   type Final25DViewport,
 } from './sfcFinal25DProjection'
@@ -66,6 +67,305 @@ function drawPath(ctx: CanvasRenderingContext2D, d: string, style: PathStyle): v
     ctx.lineJoin = 'round'
     ctx.stroke()
   }
+}
+
+// ---------------------------------------------------------------------------
+// 地面の質感（決定論的speckle・パッチ・境界 stroke）。
+// Math.random は使わずシード付き疑似乱数（mulberry32）で毎回同じ配置にする。
+// ---------------------------------------------------------------------------
+
+function mulberry32(seed: number): () => number {
+  let s = seed | 0
+  return () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function hashSeed(text: string): number {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i += 1) {
+    h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  }
+  return h >>> 0
+}
+
+/** #rrggbb（3桁形式も可）を channel 係数でスケールする。非hexは null。 */
+function scaleHexColor(
+  hex: string,
+  fr: number,
+  fg: number,
+  fb: number,
+): string | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return null
+  let digits = m[1]
+  if (digits.length === 3) {
+    digits = digits
+      .split('')
+      .map((c) => c + c)
+      .join('')
+  }
+  const ch = (v: number, f: number): string =>
+    Math.max(0, Math.min(255, Math.round(v * f)))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${ch(parseInt(digits.slice(0, 2), 16), fr)}${ch(parseInt(digits.slice(2, 4), 16), fg)}${ch(parseInt(digits.slice(4, 6), 16), fb)}`
+}
+
+/** clip が使える環境でのみ形状内にクリップする（無ければ pointInRings 側で担保）。 */
+function clipToPath(ctx: CanvasRenderingContext2D, d: string): boolean {
+  if (typeof ctx.clip !== 'function') return false
+  try {
+    if (typeof Path2D !== 'undefined') {
+      ctx.clip(new Path2D(d))
+    } else {
+      ctx.beginPath()
+      for (const ring of parsePathRings(d)) {
+        if (ring.length === 0) continue
+        ctx.moveTo(ring[0].x, ring[0].y)
+        for (let i = 1; i < ring.length; i += 1) ctx.lineTo(ring[i].x, ring[i].y)
+        ctx.closePath()
+      }
+      ctx.clip()
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+function clipToRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
+  if (typeof ctx.clip !== 'function') return
+  try {
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + w, y)
+    ctx.lineTo(x + w, y + h)
+    ctx.lineTo(x, y + h)
+    ctx.closePath()
+    ctx.clip()
+  } catch {
+    // クリップ不可でもパッチ中心は矩形内にあるため描画は継続する
+  }
+}
+
+/** 小さな四角speckleを1つ fill する（globalAlpha は必ず戻す）。 */
+function fillSquare(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  alpha: number,
+): void {
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  ctx.lineTo(x + size, y)
+  ctx.lineTo(x + size, y + size)
+  ctx.lineTo(x, y + size)
+  ctx.closePath()
+  ctx.fillStyle = color
+  ctx.globalAlpha = alpha
+  ctx.fill()
+  ctx.globalAlpha = 1
+}
+
+const BG_PATCH_COUNT = 22
+const BG_SPECKLE_COUNT = 280
+const BG_FALLBACK = '#eceee2'
+
+/**
+ * 背景（アイボリー一色）に色ムラを付ける: 大きな弱いパッチ＋細かいspeckle。
+ * 基本色は入力 fill（現行 #eceee2 系）から大きく逸脱しない（channel ±6%以内）。
+ */
+function drawBackgroundTexture(
+  ctx: CanvasRenderingContext2D,
+  rect: readonly [number, number, number, number],
+  baseFill: string,
+): void {
+  const [x, y, w, h] = rect
+  if (!(w > 0) || !(h > 0)) return
+  const base = scaleHexColor(baseFill, 1, 1, 1) ?? BG_FALLBACK
+  const rng = mulberry32(0x9e3779b1)
+  ctx.save()
+  clipToRect(ctx, x, y, w, h)
+
+  const patchFactors: readonly (readonly [number, number, number])[] = [
+    [0.96, 0.97, 0.96],
+    [1.03, 1.03, 1.02],
+    [0.94, 0.95, 0.93],
+    [1.02, 1.01, 1.0],
+  ]
+  const patchColors = patchFactors.map(
+    (f) => scaleHexColor(base, f[0], f[1], f[2]) ?? base,
+  )
+  for (let i = 0; i < BG_PATCH_COUNT; i += 1) {
+    const cx = x + rng() * w
+    const cy = y + rng() * h
+    const radius = 70 + rng() * 150
+    const color =
+      patchColors[Math.min(patchColors.length - 1, Math.floor(rng() * patchColors.length))]
+    const alpha = 0.35 + rng() * 0.3
+    const verts = 9
+    ctx.beginPath()
+    for (let v = 0; v < verts; v += 1) {
+      const ang = (v / verts) * Math.PI * 2
+      const r = radius * (0.65 + rng() * 0.6)
+      const px = cx + Math.cos(ang) * r
+      const py = cy + Math.sin(ang) * r
+      if (v === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fillStyle = color
+    ctx.globalAlpha = alpha
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
+
+  const speckleFactors: readonly (readonly [number, number, number])[] = [
+    [0.93, 0.94, 0.92],
+    [1.04, 1.04, 1.03],
+    [0.97, 0.98, 0.95],
+    [1.01, 1.02, 1.05],
+  ]
+  const speckleColors = speckleFactors.map(
+    (f) => scaleHexColor(base, f[0], f[1], f[2]) ?? base,
+  )
+  for (let i = 0; i < BG_SPECKLE_COUNT; i += 1) {
+    const px = x + rng() * w
+    const py = y + rng() * h
+    const size = 1.5 + rng() * 3
+    const color =
+      speckleColors[
+        Math.min(speckleColors.length - 1, Math.floor(rng() * speckleColors.length))
+      ]
+    const alpha = 0.5 + rng() * 0.4
+    fillSquare(ctx, px, py, size, color, alpha)
+  }
+  ctx.restore()
+  ctx.globalAlpha = 1
+}
+
+type TextureLayer = {
+  // channel 係数（呼び出し側で ±10% 以内に収める）
+  factors: readonly [number, number, number]
+  weight: number
+  sizeMin: number
+  sizeMax: number
+  alpha: number
+}
+
+// 緑地: 明/暗の緑＋土色（暖色寄り）＋落ち葉色（少量）。全て #8fc79b の channel ±10%以内。
+const GREEN_TEXTURE_LAYERS: readonly TextureLayer[] = [
+  { factors: [1.1, 1.05, 1.1], weight: 0.2, sizeMin: 2, sizeMax: 3.6, alpha: 0.75 },
+  { factors: [1.04, 1.02, 1.04], weight: 0.24, sizeMin: 2, sizeMax: 3.4, alpha: 0.7 },
+  { factors: [0.9, 0.94, 0.9], weight: 0.22, sizeMin: 2, sizeMax: 3.6, alpha: 0.75 },
+  { factors: [0.9, 0.9, 0.9], weight: 0.14, sizeMin: 2.2, sizeMax: 4, alpha: 0.7 },
+  { factors: [1.1, 0.92, 0.9], weight: 0.1, sizeMin: 2.6, sizeMax: 4.4, alpha: 0.8 },
+  { factors: [1.1, 0.98, 0.9], weight: 0.1, sizeMin: 2.6, sizeMax: 4.4, alpha: 0.8 },
+]
+
+// 運動施設: 薄い質感のみ（自身の fill から channel ±10%以内、alpha 低め）。
+const SPORTS_TEXTURE_LAYERS: readonly TextureLayer[] = [
+  { factors: [0.94, 0.94, 0.92], weight: 0.34, sizeMin: 2, sizeMax: 3.4, alpha: 0.45 },
+  { factors: [1.06, 1.05, 1.04], weight: 0.33, sizeMin: 2, sizeMax: 3.4, alpha: 0.45 },
+  { factors: [1.03, 0.97, 0.95], weight: 0.17, sizeMin: 2.2, sizeMax: 3.8, alpha: 0.4 },
+  { factors: [0.97, 1.02, 1.06], weight: 0.16, sizeMin: 2.2, sizeMax: 3.8, alpha: 0.4 },
+]
+
+const GREEN_BORDER_STROKE = 'rgba(46,74,52,0.35)'
+const SPORTS_BORDER_STROKE = 'rgba(88,78,44,0.35)'
+
+/**
+ * 1形状の内部に決定論的speckleを散らす。
+ * 点は形状bbox内で棄却サンプリングし pointInRings で内側のみ採用する。
+ * clip が使える環境ではさらに形状内にクリップする。
+ */
+function drawShapeTexture(
+  ctx: CanvasRenderingContext2D,
+  shape: { d: string; fill: string },
+  layers: readonly TextureLayer[],
+  opts: { seedSalt: number; minCount: number; maxCount: number; perArea: number },
+): void {
+  const rings = parsePathRings(shape.d)
+  if (rings.length === 0) return
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const ring of rings) {
+    for (const p of ring) {
+      if (p.x < minX) minX = p.x
+      if (p.y < minY) minY = p.y
+      if (p.x > maxX) maxX = p.x
+      if (p.y > maxY) maxY = p.y
+    }
+  }
+  const bw = maxX - minX
+  const bh = maxY - minY
+  if (!(bw > 0) || !(bh > 0)) return
+  const area = bw * bh
+  const target = Math.max(
+    opts.minCount,
+    Math.min(opts.maxCount, Math.round(area / opts.perArea)),
+  )
+  const rng = mulberry32((hashSeed(shape.d) ^ opts.seedSalt) >>> 0)
+  const layerColors = layers.map(
+    (l) => scaleHexColor(shape.fill, l.factors[0], l.factors[1], l.factors[2]) ?? shape.fill,
+  )
+  const pickLayer = (): number => {
+    let r = rng()
+    for (let i = 0; i < layers.length; i += 1) {
+      r -= layers[i].weight
+      if (r <= 0) return i
+    }
+    return layers.length - 1
+  }
+
+  ctx.save()
+  clipToPath(ctx, shape.d)
+  for (let i = 0; i < target; i += 1) {
+    let px = 0
+    let py = 0
+    let accepted = false
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      const cx = minX + rng() * bw
+      const cy = minY + rng() * bh
+      if (pointInRings({ x: cx, y: cy }, rings)) {
+        px = cx
+        py = cy
+        accepted = true
+        break
+      }
+    }
+    if (!accepted) continue
+    const li = pickLayer()
+    const layer = layers[li]
+    const size = layer.sizeMin + rng() * (layer.sizeMax - layer.sizeMin)
+    fillSquare(ctx, px, py, size, layerColors[li], layer.alpha)
+  }
+  ctx.restore()
+  ctx.globalAlpha = 1
+}
+
+/** 緑地と舗装の境界を自然にする半透明の暗い縁stroke。 */
+function drawGroundBorder(
+  ctx: CanvasRenderingContext2D,
+  d: string,
+  stroke: string,
+  strokeWidth: number,
+): void {
+  drawPath(ctx, d, { stroke, strokeWidth })
 }
 
 /** 建物1棟を壁→バンド→屋根の順で論理座標に描く。 */
@@ -203,15 +503,37 @@ export function drawFinal25DBase(
   const bg = data.ground.background
   ctx.fillStyle = bg.fill
   ctx.fillRect(bg.rect[0], bg.rect[1], bg.rect[2], bg.rect[3])
+  // 地表の色ムラ（大きな弱いパッチ＋細かいspeckle）。基本色は bg.fill のまま。
+  drawBackgroundTexture(ctx, bg.rect, bg.fill)
 
   const drawShapes = (shapes: readonly { d: string; fill: string }[]): void => {
     for (const s of shapes) drawPath(ctx, s.d, { fill: s.fill })
   }
+  // 緑地: 既存fillの上に決定論的speckle＋半透明の暗い縁stroke。
   drawShapes(data.ground.green_areas)
+  for (const s of data.ground.green_areas) {
+    drawShapeTexture(ctx, s, GREEN_TEXTURE_LAYERS, {
+      seedSalt: 0x47524545,
+      minCount: 14,
+      maxCount: 200,
+      perArea: 220,
+    })
+    drawGroundBorder(ctx, s.d, GREEN_BORDER_STROKE, 2.5)
+  }
   drawShapes(data.ground.roads)
   drawShapes(data.ground.paths)
   drawShapes(data.ground.water)
+  // 運動施設: 薄い質感speckleのみ＋半透明の暗い縁stroke。
   drawShapes(data.ground.sports_facilities)
+  for (const s of data.ground.sports_facilities) {
+    drawShapeTexture(ctx, s, SPORTS_TEXTURE_LAYERS, {
+      seedSalt: 0x53504f54,
+      minCount: 10,
+      maxCount: 48,
+      perArea: 500,
+    })
+    drawGroundBorder(ctx, s.d, SPORTS_BORDER_STROKE, 2.5)
+  }
 
   // SoKanKan南部接続道路＋停留所マーカー（既存道路の上・建物の下）。
   // 色は既存道路の fill（最初の道路に合わせる）に統一する。

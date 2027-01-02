@@ -3320,7 +3320,8 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     expect(roadColoredFills).toBe(expectedRoadFills + 1)
     // 4停留所マーカー円（外側リング7px・内側4.5px）は静的レイヤーに残る
     const allFills = ops.filter((o) => o.type === 'fill')
-    expect(allFills).toHaveLength(1340)
+    // 旧1340件 + 地面質感801件（背景パッチ/speckle302＋緑speckle365＋運動speckle134）
+    expect(allFills).toHaveLength(2141)
     const markerInnerFills = allFills.filter((o) => o.fillStyle === '#2f6f5e')
     expect(markerInnerFills).toHaveLength(SHUTTLE_STOPS.length)
     // 停留所ラベルは静的レイヤーに描かれない（画面空間の最終ラベル層へ移動）
