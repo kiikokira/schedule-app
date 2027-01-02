@@ -7,6 +7,7 @@ import type { BookData } from './progress'
 
 export const ANNUAL_PLAN_SYNC_KEY = 'schedule-app-annual-plan-sync-v1'
 export const REMAINING_SCHEDULE_SYNC_KEY = 'schedule-app-schedule-sync-v2'
+export const ANNUAL_PLAN_SYNC_V3_KEY = 'schedule-app-annual-plan-sync-v3'
 
 const SCHEDULE_STORAGE_KEY = 'schedule-app-schedule'
 
@@ -116,6 +117,26 @@ export async function syncAnnualPlanScheduleOnce(nowIso?: string): Promise<boole
     deadline: plan.plannedEndDate,
   }))
   return syncScheduleOnce(ANNUAL_PLAN_SYNC_KEY, targets, nowIso)
+}
+
+export async function syncAnnualPlanRevisionOnce(nowIso?: string): Promise<boolean> {
+  // LEAP は ANNUAL_PLAN_BOOKS に含めない設計のため、v3 の特殊対象として追加する
+  const leapTitle = CATALOG.find((c) => c.id === 'leap')?.title
+  const targets: SyncTarget[] = [
+    ...ANNUAL_PLAN_BOOKS.map((plan) => ({
+      catalogId: plan.id,
+      title: plan.title,
+      startDate: plan.plannedStartDate,
+      deadline: plan.plannedEndDate,
+    })),
+    {
+      catalogId: 'leap',
+      title: leapTitle,
+      startDate: '2027-01-02',
+      deadline: '2028-02-05',
+    },
+  ]
+  return syncScheduleOnce(ANNUAL_PLAN_SYNC_V3_KEY, targets, nowIso)
 }
 
 export async function syncRemainingScheduleOnce(nowIso?: string): Promise<boolean> {
