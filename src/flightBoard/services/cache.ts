@@ -1,9 +1,9 @@
 import type { FlightDirection, FlightRecord } from '../types/flight'
 
-export const CACHE_KEY = 'flightBoard.cache.v3'
+export const CACHE_KEY = 'flightBoard.cache.v4'
 export const CACHE_TTL_MS = 30 * 60 * 1000
 
-const CACHE_VERSION = 3
+const CACHE_VERSION = 4
 
 const LIVE_SOURCES: ReadonlySet<string> = new Set([
   'aviationstack',
@@ -74,6 +74,7 @@ const OPTIONAL_STRING_FIELDS = [
   'originNameEn',
   'destinationNameJa',
   'destinationNameEn',
+  'airlineLogoUrl',
 ] as const
 
 function isLiveRecordShape(

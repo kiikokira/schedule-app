@@ -854,6 +854,41 @@
   color: #9fb8d6;
 }
 
+/* Fixed-height logo area keeps row height stable across load/error/fallback
+   and language states; the wrap itself is a fixed 30px white rounded box. */
+.fb-airline-logo-box {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin-top: 4px;
+}
+
+.fb-airline-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  max-width: 140px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.fb-airline-logo-img {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fb-detail-airline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .fb-airline-code-badge {
   display: inline-flex;
   align-items: center;
@@ -868,6 +903,11 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1.35;
+}
+
+.fb-airline-logo-box .fb-airline-code-badge,
+.fb-airline-logo-box .fb-sub {
+  margin-top: 0;
 }
 
 .fb-flight-number {
@@ -1254,6 +1294,16 @@
 
   .fb-time-main {
     font-size: 1.38rem;
+  }
+
+  .fb-airline-logo {
+    height: 30px;
+    max-width: 110px;
+    padding: 3px 6px;
+  }
+
+  .fb-airline-logo-box {
+    height: 30px;
   }
 
   .fb-remarks {

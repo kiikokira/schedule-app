@@ -287,6 +287,7 @@ describe('officialFlightToRecord normalization', () => {
       flightNumber: 'JL501',
       airlineName: 'Japan Airlines',
       airlineCode: 'JL',
+      airlineLogoUrl: null,
       codeshareText: 'NH4701',
       origin: 'HND',
       destination: 'CTS',
@@ -484,6 +485,84 @@ describe('officialFlightToRecord normalization', () => {
     expect(unknownType.domesticOrInternational).toBe('unknown')
     expect(unknownType.terminal).toBeNull()
     expect(unknownType.gate).toBeNull()
+  })
+
+  it('converts a relative primary icon_url to an absolute official logo URL', () => {
+    const record = normalize(
+      baseDepartureItem({
+        airlines: [
+          {
+            airline: 'JAL',
+            flightNumber: 'JL501',
+            icon_url: '/site_resource/flight/img/logo/domestic/jal.png',
+          },
+          {
+            airline: 'ANA',
+            flightNumber: 'NH4701',
+            icon_url: '/site_resource/flight/img/logo/domestic/ana.png',
+          },
+        ],
+      }),
+    )
+    expect(record.airlineLogoUrl).toBe(
+      'https://www.tokyo-haneda.com/site_resource/flight/img/logo/domestic/jal.png',
+    )
+  })
+
+  it('accepts official absolute https logo URLs and strips query/hash', () => {
+    const www = normalize(
+      baseDepartureItem({
+        airlines: [
+          {
+            airline: 'JAL',
+            flightNumber: 'JL501',
+            icon_url:
+              'https://www.tokyo-haneda.com/site_resource/flight/img/logo/jal.png?v=2#frag',
+          },
+        ],
+      }),
+    )
+    expect(www.airlineLogoUrl).toBe(
+      'https://www.tokyo-haneda.com/site_resource/flight/img/logo/jal.png',
+    )
+
+    const apex = normalize(
+      baseDepartureItem({
+        airlines: [
+          {
+            airline: 'JAL',
+            flightNumber: 'JL501',
+            icon_url: 'https://tokyo-haneda.com/site_resource/flight/img/logo/jal.png',
+          },
+        ],
+      }),
+    )
+    expect(apex.airlineLogoUrl).toBe(
+      'https://tokyo-haneda.com/site_resource/flight/img/logo/jal.png',
+    )
+  })
+
+  it.each([
+    ['missing icon_url', undefined],
+    ['empty icon_url', ''],
+    ['non-string icon_url', 42],
+    ['external host', 'https://example.com/site_resource/flight/img/logo/jal.png'],
+    ['http official host', 'http://www.tokyo-haneda.com/site_resource/flight/img/logo/jal.png'],
+    ['wrong official path', 'https://www.tokyo-haneda.com/other/logo/jal.png'],
+    ['relative wrong path', '/other/logo/jal.png'],
+    ['protocol-relative external', '//example.com/site_resource/flight/img/logo/jal.png'],
+    ['javascript scheme', 'javascript:alert(1)'],
+  ])('maps %s to a null airlineLogoUrl', (_label, iconUrl) => {
+    const record = normalize(
+      baseDepartureItem({
+        airlines: [{ airline: 'JAL', flightNumber: 'JL501', icon_url: iconUrl }],
+      }),
+    )
+    expect(record.airlineLogoUrl).toBeNull()
+    // Existing normalization is otherwise unchanged.
+    expect(record.airlineName).toBe('Japan Airlines')
+    expect(record.airlineCode).toBe('JL')
+    expect(record.flightNumber).toBe('JL501')
   })
 
   it('returns null for non-object source items', () => {

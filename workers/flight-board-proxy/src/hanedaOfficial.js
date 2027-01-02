@@ -26,6 +26,43 @@ export const HANEDA_STATIC_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 export const HANEDA_FLIGHT_CACHE_TTL_MS = 60_000
 export const HANEDA_TIMEOUT_MS = 10_000
 
+export const HANEDA_OFFICIAL_BASE_URL = 'https://www.tokyo-haneda.com'
+export const HANEDA_LOGO_PATH_PREFIX = '/site_resource/flight/img/logo/'
+
+const HANEDA_LOGO_HOSTS = new Set(['www.tokyo-haneda.com', 'tokyo-haneda.com'])
+
+/**
+ * Validates/normalizes a primary airline `icon_url` from the official source.
+ * Accepts only relative paths under `/site_resource/flight/img/logo/` or
+ * https URLs on `www.tokyo-haneda.com`/`tokyo-haneda.com` with that path
+ * prefix. Relative paths become absolute on `www.tokyo-haneda.com`; query,
+ * hash and credentials are stripped. Anything else is null (never invented).
+ */
+export function normalizeAirlineLogoUrl(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  // Relative inputs must be root-relative logo paths; absolute inputs are
+  // validated by host/protocol below (e.g. protocol-relative `//host/...`
+  // and http URLs fail here).
+  if (
+    !/^https:\/\//i.test(trimmed) &&
+    !trimmed.startsWith(HANEDA_LOGO_PATH_PREFIX)
+  ) {
+    return null
+  }
+  let url
+  try {
+    url = new URL(trimmed, HANEDA_OFFICIAL_BASE_URL)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:') return null
+  if (!HANEDA_LOGO_HOSTS.has(url.hostname.toLowerCase())) return null
+  if (!url.pathname.startsWith(HANEDA_LOGO_PATH_PREFIX)) return null
+  return `${url.origin}${url.pathname}`
+}
+
 export const HANEDA_UPSTREAM_ERROR_BODY = Object.freeze({
   error: 'UPSTREAM_SERVER_ERROR',
   message:
@@ -371,6 +408,7 @@ export function officialFlightToRecord(item, options = {}) {
     flightNumber,
     airlineName,
     airlineCode,
+    airlineLogoUrl: normalizeAirlineLogoUrl(primary && primary.icon_url),
     codeshareText,
     origin,
     destination,

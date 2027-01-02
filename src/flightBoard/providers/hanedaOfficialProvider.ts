@@ -88,6 +88,23 @@ function asNumberOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/**
+ * Preserves an official `airlineLogoUrl` only when it is a parseable https
+ * URL, reduced to origin+pathname (credentials, query and hash stripped).
+ * Missing, non-string, relative or non-https values become null.
+ */
+export function sanitizeAirlineLogoUrl(value: unknown): string | null {
+  const text = asStringOrNull(value)
+  if (!text) return null
+  try {
+    const url = new URL(text)
+    if (url.protocol !== 'https:') return null
+    return `${url.origin}${url.pathname}`
+  } catch {
+    return null
+  }
+}
+
 function isFlightStatus(value: unknown): value is FlightStatus {
   return typeof value === 'string' && FLIGHT_STATUSES.has(value)
 }
@@ -176,6 +193,7 @@ export function adoptHanedaOfficialRecord(
     flightNumber: asStringOrNull(item.flightNumber),
     airlineName: asStringOrNull(item.airlineName),
     airlineCode: asStringOrNull(item.airlineCode),
+    airlineLogoUrl: sanitizeAirlineLogoUrl(item.airlineLogoUrl),
     codeshareText: asStringOrNull(item.codeshareText),
     origin,
     destination,

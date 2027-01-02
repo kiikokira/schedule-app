@@ -8,6 +8,7 @@ import {
   adoptHanedaOfficialRecord,
   buildHanedaFlightsUrl,
   createHanedaOfficialProvider,
+  sanitizeAirlineLogoUrl,
 } from './hanedaOfficialProvider'
 
 const PROXY = 'https://proxy.example.com/api'
@@ -157,6 +158,42 @@ describe('adoptHanedaOfficialRecord', () => {
       FETCHED_AT,
     )
     expect(record?.source).toBe('haneda-official')
+  })
+
+  it('preserves a valid https airlineLogoUrl with credentials/query/hash stripped', () => {
+    const record = adoptHanedaOfficialRecord(
+      makeOfficialItem({
+        airlineLogoUrl:
+          'https://user:pass@www.tokyo-haneda.com/site_resource/flight/img/logo/jal.png?v=3#frag',
+      }),
+      'departure',
+      FETCHED_AT,
+    )
+    expect(record?.airlineLogoUrl).toBe(
+      'https://www.tokyo-haneda.com/site_resource/flight/img/logo/jal.png',
+    )
+    expect(
+      sanitizeAirlineLogoUrl('https://example.com/logo.png?x=1'),
+    ).toBe('https://example.com/logo.png')
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['empty string', ''],
+    ['non-string', 123],
+    ['relative path', '/site_resource/flight/img/logo/jal.png'],
+    ['http URL', 'http://www.tokyo-haneda.com/site_resource/flight/img/logo/jal.png'],
+    ['unparseable', 'not a url'],
+    ['javascript scheme', 'javascript:alert(1)'],
+  ])('sanitizes %s airlineLogoUrl to null', (_label, value) => {
+    expect(sanitizeAirlineLogoUrl(value)).toBeNull()
+    const record = adoptHanedaOfficialRecord(
+      makeOfficialItem({ airlineLogoUrl: value }),
+      'departure',
+      FETCHED_AT,
+    )
+    expect(record?.airlineLogoUrl).toBeNull()
   })
 
   it('maps unknown statuses to Unknown and classifies missing route types', () => {

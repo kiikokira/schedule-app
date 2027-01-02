@@ -63,8 +63,8 @@ afterEach(() => {
 })
 
 describe('cache constants', () => {
-  it('uses the v3 storage key and 30 minute TTL', () => {
-    expect(CACHE_KEY).toBe('flightBoard.cache.v3')
+  it('uses the v4 storage key and 30 minute TTL', () => {
+    expect(CACHE_KEY).toBe('flightBoard.cache.v4')
     expect(CACHE_TTL_MS).toBe(30 * 60 * 1000)
   })
 })
@@ -102,7 +102,7 @@ describe('loadCache / saveCache / clearCache', () => {
     const raw = localStorage.getItem(CACHE_KEY)
     expect(raw).not.toBeNull()
     expect(JSON.parse(raw ?? '{}')).toMatchObject({
-      version: 3,
+      version: 4,
       departure: { fetchedAt: '2027-01-01T00:05:00.000Z' },
       arrival: { fetchedAt: '2027-01-01T00:06:00.000Z' },
     })
@@ -172,7 +172,7 @@ describe('loadCache / saveCache / clearCache', () => {
 
     const raw = localStorage.getItem(CACHE_KEY)
     const parsed = JSON.parse(raw ?? '{}')
-    expect(parsed.version).toBe(3)
+    expect(parsed.version).toBe(4)
     expect(parsed.departure.records[0].destinationNameJa).toBe('大阪（伊丹）')
   })
 
@@ -212,7 +212,7 @@ describe('loadCache / saveCache / clearCache', () => {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 3,
+        version: 4,
         departure: {
           records: [valid, invalid],
           fetchedAt: '2027-01-01T00:05:00.000Z',
@@ -239,6 +239,73 @@ describe('loadCache / saveCache / clearCache', () => {
     expect(loadCache()).toEqual({ departure: null, arrival: null })
   })
 
+  it('ignores the old v3 cache key', () => {
+    const live = makeRecord({
+      airlineLogoUrl:
+        'https://www.tokyo-haneda.com/site_resource/flight/img/logo/ana.png',
+    })
+    localStorage.setItem(
+      'flightBoard.cache.v3',
+      JSON.stringify({
+        version: 3,
+        departure: { records: [live], fetchedAt: '2027-01-01T00:05:00.000Z' },
+        arrival: null,
+      }),
+    )
+    expect(loadCache()).toEqual({ departure: null, arrival: null })
+
+    saveCache('departure', [live], '2027-01-01T00:05:00.000Z')
+    expect(localStorage.getItem('flightBoard.cache.v3')).not.toBeNull()
+    expect(loadCache().departure?.records).toEqual([live])
+  })
+
+  it('round-trips airlineLogoUrl (string or null) in cached records', () => {
+    const logo =
+      'https://www.tokyo-haneda.com/site_resource/flight/img/logo/ana.png'
+    const withLogo = makeRecord({ flightId: 'with-logo', airlineLogoUrl: logo })
+    const withoutLogo = makeRecord({
+      flightId: 'without-logo',
+      flightNumber: 'NH15',
+      airlineLogoUrl: null,
+    })
+    saveCache('departure', [withLogo, withoutLogo], '2027-01-01T00:05:00.000Z')
+
+    const cache = loadCache()
+    expect(cache.departure?.records).toEqual([withLogo, withoutLogo])
+    expect(cache.departure?.records[0].airlineLogoUrl).toBe(logo)
+    expect(cache.departure?.records[1].airlineLogoUrl).toBeNull()
+
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')
+    expect(raw.version).toBe(4)
+    expect(raw.departure.records[0].airlineLogoUrl).toBe(logo)
+  })
+
+  it('drops cached records whose airlineLogoUrl is present but not a string/null', () => {
+    const valid = makeRecord({
+      flightId: 'logo-valid',
+      airlineLogoUrl:
+        'https://www.tokyo-haneda.com/site_resource/flight/img/logo/ana.png',
+    })
+    const invalid = {
+      ...makeRecord({ flightId: 'logo-invalid' }),
+      airlineLogoUrl: 123,
+    }
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({
+        version: 4,
+        departure: {
+          records: [valid, invalid],
+          fetchedAt: '2027-01-01T00:05:00.000Z',
+        },
+        arrival: null,
+      }),
+    )
+    const cache = loadCache()
+    expect(cache.departure?.records).toHaveLength(1)
+    expect(cache.departure?.records[0].flightId).toBe('logo-valid')
+  })
+
   it('ignores legacy v1 cache entries so old shifted times are not reused', () => {
     const live = makeRecord()
     localStorage.setItem(
@@ -261,7 +328,7 @@ describe('loadCache / saveCache / clearCache', () => {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 3,
+        version: 4,
         departure: { records: [demo], fetchedAt: '2027-01-01T00:05:00.000Z' },
         arrival: null,
       }),
@@ -278,7 +345,7 @@ describe('loadCache / saveCache / clearCache', () => {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 3,
+        version: 4,
         departure: {
           records: [live, demo],
           fetchedAt: '2027-01-01T00:05:00.000Z',
@@ -343,7 +410,7 @@ describe('loadCache / saveCache / clearCache', () => {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 3,
+        version: 4,
         departure: {
           records: [valid, nonString, missing],
           fetchedAt: '2027-01-01T00:05:00.000Z',

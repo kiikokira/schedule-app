@@ -83,6 +83,24 @@ describe('flightBoard.css language crossfade', () => {
   })
 })
 
+describe('flightBoard.css airline logo rules', () => {
+  it('styles the logo wrap as a fixed-height white rounded box with contained img', () => {
+    const wrap = ruleFor('.fb-airline-logo')
+    expect(wrap).toMatch(/background:\s*#fff/)
+    expect(wrap).toMatch(/border-radius:/)
+    expect(wrap).toMatch(/height:\s*30px/)
+    expect(wrap).toMatch(/padding:/)
+    expect(wrap).toMatch(/max-width:/)
+
+    const img = ruleFor('.fb-airline-logo-img')
+    expect(img).toMatch(/object-fit:\s*contain/)
+    expect(img).toMatch(/height:\s*100%/)
+
+    // The fallback slot has the same fixed height as the logo wrap.
+    expect(ruleFor('.fb-airline-logo-box')).toMatch(/height:\s*30px/)
+  })
+})
+
 describe('flightBoard.css responsive and stable layout rules', () => {
   it('uses fixed table layout with stable percentage columns for both directions', () => {
     const tableRule = ruleFor('.fb-table')
@@ -136,6 +154,9 @@ describe('flightBoard.css responsive and stable layout rules', () => {
     expect(iphone).not.toBe('')
     expect(iphone).toMatch(/\.fb-toggle-button\s+\.fb-toggle-label\s*\{/)
     expect(iphone).toMatch(/\.fb-filter-button\s+\.fb-filter-label\s*\{/)
+
+    // Airline logo keeps a fixed height on mobile too.
+    expect(mobile).toMatch(/\.fb-airline-logo\s*\{[^}]*height:\s*30px/)
 
     // Readable single-language label sizes (no tiny fallback text).
     expect(ruleFor('.fb-filter-button .fb-filter-label')).toMatch(

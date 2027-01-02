@@ -30,6 +30,13 @@ export interface FlightRecord {
    * null when the source provides no codeshare information.
    */
   codeshareText: string | null
+  /**
+   * Airline logo URL copied only from the official Haneda source's primary
+   * airline `icon_url` (validated to official https logo paths upstream).
+   * Null for demo/aviationstack records and whenever the official source
+   * supplies no valid logo; never invented client-side.
+   */
+  airlineLogoUrl?: string | null
   origin: string | null
   destination: string | null
   /** Optional localized airport names supplied by the official Haneda source. */

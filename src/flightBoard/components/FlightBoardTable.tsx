@@ -14,6 +14,7 @@ import {
   statusTone,
 } from '../utils/status'
 import { MISSING_VALUE, formatJstTime } from '../utils/time'
+import AirlineLogo from './AirlineLogo'
 
 export interface FlightBoardTableProps {
   language: BoardLanguage
@@ -120,18 +121,23 @@ function GateCell({
 }
 
 function AirlineCell({ flight }: { flight: FlightRecord }) {
+  const codeFallback = flight.airlineCode ? (
+    <span className="fb-sub fb-airline-code-badge">{flight.airlineCode}</span>
+  ) : (
+    <span className="fb-sub fb-missing">{MISSING_VALUE}</span>
+  )
   return (
     <td className="fb-cell-airline">
       <div className="fb-airline-name">
         {flight.airlineName ?? MISSING_VALUE}
       </div>
-      {flight.airlineCode ? (
-        <span className="fb-sub fb-airline-code-badge">
-          {flight.airlineCode}
-        </span>
-      ) : (
-        <span className="fb-sub fb-missing">{MISSING_VALUE}</span>
-      )}
+      <div className="fb-airline-logo-box">
+        <AirlineLogo
+          key={`${flight.flightId}|${flight.airlineLogoUrl ?? ''}`}
+          flight={flight}
+          fallback={codeFallback}
+        />
+      </div>
     </td>
   )
 }

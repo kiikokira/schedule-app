@@ -13,6 +13,7 @@ import {
   formatJstDate,
   formatJstTime,
 } from '../utils/time'
+import AirlineLogo from './AirlineLogo'
 import LanguageText from './LanguageText'
 
 export interface FlightDetailModalProps {
@@ -168,7 +169,14 @@ export function FlightDetailModal({
             testId="detail-airlineName"
             language={language}
           >
-            {textOrMissing(flight.airlineName)}
+            <span className="fb-detail-airline">
+              <AirlineLogo
+                key={`${flight.flightId}|${flight.airlineLogoUrl ?? ''}`}
+                flight={flight}
+                fallback={null}
+              />
+              <span>{textOrMissing(flight.airlineName)}</span>
+            </span>
           </DetailItem>
           <DetailItem
             label={labels.fields.airlineCode}

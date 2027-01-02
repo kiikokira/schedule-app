@@ -1892,9 +1892,9 @@ describe('FlightBoardScreen official Haneda source', () => {
       count: 80,
       lastManualFetchAt: T0_MS,
     })
-    // Official records are cached under v3 with optional label fields.
+    // Official records are cached under v4 with optional label fields.
     const cache = JSON.parse(storage.getItem(CACHE_KEY) ?? '{}')
-    expect(cache.version).toBe(3)
+    expect(cache.version).toBe(4)
     expect(cache.departure.records[0].source).toBe('haneda-official')
     expect(cache.departure.records[0].destinationNameJa).toBe('稚内')
   })
