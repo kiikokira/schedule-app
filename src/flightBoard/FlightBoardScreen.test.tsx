@@ -217,36 +217,36 @@ describe('FlightBoardScreen', () => {
     expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
     expect(screen.getByTestId('demo-notice')).toBeInTheDocument()
     expect(
-      screen.getAllByText('DEMO DISPLAY: Not real flight information').length,
+      screen.getAllByText('DEMO表示：実在の運航情報ではありません').length,
     ).toBeGreaterThan(0)
     expect(screen.queryByTestId('live-notice')).not.toBeInTheDocument()
     expect(screen.getByTestId('refresh-button')).toHaveTextContent(
-      'Refresh Departures',
+      '出発を更新',
     )
 
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
-    expect(screen.getByText('TOKYO INTERNATIONAL AIRPORT')).toBeInTheDocument()
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(screen.getByText('東京国際空港')).toBeInTheDocument()
     expect(screen.getByText('HND')).toBeInTheDocument()
     expect(screen.getByTestId('jst-clock')).toHaveTextContent(/^\d{2}:\d{2}:\d{2}$/)
     expect(screen.getByTestId('last-fetched')).toHaveTextContent(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/)
     expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
-      'Source updated: —',
+      'データ提供元更新: —',
     )
     expect(screen.getByTestId('quota-display')).toHaveTextContent(
-      'DEMO (no network)',
+      'DEMO（通信なし）',
     )
 
-    const departureButton = screen.getByRole('button', { name: /DEPARTURES/ })
+    const departureButton = screen.getByRole('button', { name: /^出発$/ })
     expect(departureButton).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: /ARRIVALS/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^到着$/ })).toHaveAttribute(
       'aria-pressed',
       'false',
     )
-    expect(screen.getByRole('button', { name: /ALL/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^すべて$/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(screen.getByRole('button', { name: /DOMESTIC/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^国内線$/ })).toHaveAttribute(
       'aria-pressed',
       'false',
     )
@@ -278,7 +278,7 @@ describe('FlightBoardScreen', () => {
     expect(codeshareCell).not.toBeNull()
     expect(codeshareCell).toHaveTextContent('—')
     expect(screen.getByTestId('result-count')).toHaveTextContent(
-      'Showing 2 of 2 flights',
+      '表示中 2 件 / 全 2 件',
     )
   })
 
@@ -297,7 +297,7 @@ describe('FlightBoardScreen', () => {
       />,
     )
     await screen.findByText('DM101')
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+    fireEvent.click(screen.getByRole('button', { name: /戻る/ }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
@@ -334,7 +334,7 @@ describe('FlightBoardScreen', () => {
     expect(await screen.findByText('DM101')).toBeInTheDocument()
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: /ARRIVALS/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^到着$/ }))
     expect(screen.getByText('ORIGIN')).toBeInTheDocument()
     const arrivalHeaders = screen
       .getAllByRole('columnheader')
@@ -352,33 +352,33 @@ describe('FlightBoardScreen', () => {
     expect(arrivalHeaders[9]).toBe('STATUS')
     expect(screen.getByText('DM201')).toBeInTheDocument()
     expect(screen.queryByText('DM101')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /ARRIVALS/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^到着$/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /DOMESTIC/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^国内線$/ }))
     expect(screen.getByText('DM201')).toBeInTheDocument()
     expect(screen.queryByText('DM205')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /DOMESTIC/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^国内線$/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /INTERNATIONAL/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^国際線$/ }))
     expect(screen.getByText('DM205')).toBeInTheDocument()
     expect(screen.queryByText('DM201')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /ALL/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^すべて$/ }))
     expect(screen.getByText('DM201')).toBeInTheDocument()
     expect(screen.getByText('DM205')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /DEPARTURES/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^出発$/ }))
     expect(screen.getByText('DM101')).toBeInTheDocument()
     expect(screen.getByText('DM105')).toBeInTheDocument()
     expect(screen.getByText('DESTINATION')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /DOMESTIC/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^国内線$/ }))
     expect(screen.getByText('DM101')).toBeInTheDocument()
     expect(screen.queryByText('DM105')).not.toBeInTheDocument()
 
@@ -431,7 +431,7 @@ describe('FlightBoardScreen', () => {
     expect(screen.queryByTestId('board-empty')).not.toBeInTheDocument()
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    fireEvent.click(screen.getByRole('button', { name: '検索をクリア' }))
     expect(searchbox).toHaveValue('')
     expect(screen.getByText('NH101')).toBeInTheDocument()
     expect(screen.getByText('NH102')).toBeInTheDocument()
@@ -619,7 +619,7 @@ describe('FlightBoardScreen', () => {
     render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
     expect(await screen.findByText('DM101')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /ARRIVALS/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^到着$/ }))
     expect(await screen.findByText('DM201')).toBeInTheDocument()
 
     const row1 = screen.getByTestId('flight-row-arr-1')
@@ -893,9 +893,9 @@ describe('FlightBoardScreen', () => {
     expect(screen.getByTestId('refresh-button')).not.toBeDisabled()
 
     version = 1
-    // 60s of fake timers = 10 language toggles, so the board is English again.
+    // Header controls stay fixed Japanese even after language toggles.
     expect(screen.getByTestId('refresh-button')).toHaveTextContent(
-      'Refresh Departures',
+      '出発を更新',
     )
     fireEvent.click(screen.getByTestId('refresh-button'))
     await flushPromises()
@@ -944,9 +944,9 @@ describe('FlightBoardScreen', () => {
     await flushPromises()
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: /ARRIVALS/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^到着$/ }))
     expect(screen.getByTestId('refresh-button')).toHaveTextContent(
-      'Refresh Arrivals',
+      '到着を更新',
     )
 
     await advanceTimersAsync(MANUAL_COOLDOWN_MS)
@@ -968,7 +968,7 @@ describe('FlightBoardScreen', () => {
     ).toBe(3)
 
     // Departures snapshot is preserved (still shows the original gate).
-    fireEvent.click(screen.getByRole('button', { name: /DEPARTURES/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^出発$/ }))
     expect(screen.getByText('NH101')).toBeInTheDocument()
     expect(screen.getByText('A1')).toBeInTheDocument()
   })
@@ -995,14 +995,14 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     const reason = screen.getByTestId('refresh-blocked-reason')
     expect(reason).toHaveTextContent(
-      'Cannot refresh: 0 requests remaining (1 required per refresh)',
+      'リクエストの残りが0回のため更新できません（1回の更新に1回必要）',
     )
     expect(screen.getByTestId('board-status-badge')).not.toHaveTextContent('LIVE')
   })
@@ -1029,14 +1029,14 @@ describe('FlightBoardScreen', () => {
     // Pair mount needs 2 requests, so it was blocked; per-direction needs 1.
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 79/80',
+      '月間利用回数: 79/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 1/80',
+      '残り: 1/80回',
     )
     const button = screen.getByTestId('refresh-button')
     expect(button).not.toBeDisabled()
-    expect(button).toHaveTextContent('Refresh Departures')
+    expect(button).toHaveTextContent('出発を更新')
 
     fireEvent.click(button)
     await flushPromises()
@@ -1044,10 +1044,10 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(1)
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
   })
@@ -1066,14 +1066,14 @@ describe('FlightBoardScreen', () => {
     expect(screen.getByTestId('board-status-badge')).toHaveTextContent('LIVE')
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 2/80',
+      '月間利用回数: 2/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 78/80',
+      '残り: 78/80回',
     )
     const reason = screen.getByTestId('refresh-blocked-reason')
-    expect(reason).toHaveTextContent(/Cooling down/)
-    expect(reason).toHaveTextContent(/refresh again in \d+s/)
+    expect(reason).toHaveTextContent(/クールダウン中です/)
+    expect(reason).toHaveTextContent(/あと\d+秒後に更新できます/)
   })
 
   it('keeps previous data, shows STALE badge and an error banner when a refresh fails', async () => {
@@ -1119,7 +1119,7 @@ describe('FlightBoardScreen', () => {
     )
     expect(screen.queryByTestId('board-error')).not.toBeInTheDocument()
     expect(screen.getByTestId('refresh-blocked-reason')).toHaveTextContent(
-      /Cooling down/,
+      /クールダウン中です/,
     )
   })
 
@@ -1155,34 +1155,34 @@ describe('FlightBoardScreen', () => {
     const quotaDisplay = screen.getByTestId('quota-display')
     expect(quotaDisplay).toHaveAttribute('data-quota-source', 'server')
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 12/80',
+      '月間利用回数: 12/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 68/80',
+      '残り: 68/80回',
     )
     expect(screen.getByTestId('quota-source')).toHaveTextContent(
-      'Server-managed',
+      'サーバー管理',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年2月1日 00:00',
+      '次回リセット: 2027年2月1日 00:00',
     )
     expect(screen.getByTestId('quota-reset-basis')).toHaveTextContent(
-      'Reset basis: 1st of every month (JST)',
+      'リセット基準: 毎月1日・日本時間',
     )
     expect(screen.getByTestId('quota-reset-caveat')).toHaveTextContent(
-      "May not match Aviationstack's own quota reset date",
+      'Aviationstack側の利用枠リセット日とは一致しない場合があります',
     )
     expect(document.body.textContent ?? '').not.toMatch(
       /ローリング|32日|rolling/i,
     )
     expect(screen.getByTestId('last-fetched')).toHaveTextContent(
-      'Last fetched: 2027-01-01 09:00',
+      '最終取得: 2027-01-01 09:00',
     )
     expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
-      'Source updated: 2027-01-01 09:00',
+      'データ提供元更新: 2027-01-01 09:00',
     )
     expect(screen.getByTestId('live-notice')).toHaveTextContent(
-      'Live flights (Aviationstack coverage only — not all flights)',
+      'リアルタイム取得便（Aviationstackの取得範囲のみ・全便を網羅しません）',
     )
     expect(screen.queryByTestId('demo-notice')).not.toBeInTheDocument()
   })
@@ -1203,24 +1203,24 @@ describe('FlightBoardScreen', () => {
     const quotaDisplay = screen.getByTestId('quota-display')
     expect(quotaDisplay).toHaveAttribute('data-quota-source', 'local')
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 2/80',
+      '月間利用回数: 2/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 78/80',
+      '残り: 78/80回',
     )
     expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
     // Local fallback resets at the next JST month start computed from the clock.
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年2月1日 00:00',
+      '次回リセット: 2027年2月1日 00:00',
     )
     expect(screen.getByTestId('quota-reset-basis')).toHaveTextContent(
-      'Reset basis: 1st of every month (JST)',
+      'リセット基準: 毎月1日・日本時間',
     )
     expect(screen.getByTestId('quota-reset-caveat')).toHaveTextContent(
-      "May not match Aviationstack's own quota reset date",
+      'Aviationstack側の利用枠リセット日とは一致しない場合があります',
     )
     expect(screen.getByTestId('source-updated-at')).toHaveTextContent(
-      'Source updated: —',
+      'データ提供元更新: —',
     )
   })
 
@@ -1254,13 +1254,13 @@ describe('FlightBoardScreen', () => {
       'server',
     )
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: —',
+      '次回リセット: —',
     )
   })
 
@@ -1291,22 +1291,22 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('board-empty')).toBeInTheDocument()
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
       'server',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年2月1日 00:00',
+      '次回リセット: 2027年2月1日 00:00',
     )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     const reason = screen.getByTestId('refresh-blocked-reason')
     expect(reason).toHaveTextContent(
-      'Cannot refresh: 0 requests remaining (1 required per refresh)',
+      'リクエストの残りが0回のため更新できません（1回の更新に1回必要）',
     )
   })
 
@@ -1339,14 +1339,14 @@ describe('FlightBoardScreen', () => {
     expect(getQuota).toHaveBeenCalledTimes(1)
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 79/80',
+      '月間利用回数: 79/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 1/80',
+      '残り: 1/80回',
     )
     const button = screen.getByTestId('refresh-button')
     expect(button).not.toBeDisabled()
-    expect(button).toHaveTextContent('Refresh Departures')
+    expect(button).toHaveTextContent('出発を更新')
 
     quota = { ...quota, used: 80, remaining: 0 }
     fireEvent.click(button)
@@ -1356,14 +1356,14 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
     expect(getQuota).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     expect(screen.getByTestId('refresh-blocked-reason')).toHaveTextContent(
-      /0 requests remaining/,
+      /残りが0回/,
     )
   })
 
@@ -1394,34 +1394,34 @@ describe('FlightBoardScreen', () => {
 
     expect(fetchFlights).not.toHaveBeenCalled()
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
       'server',
     )
     expect(screen.getByTestId('quota-source')).toHaveTextContent(
-      'Server-managed',
+      'サーバー管理',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年1月1日 09:00',
+      '次回リセット: 2027年1月1日 09:00',
     )
     expect(screen.getByTestId('refresh-button')).toBeDisabled()
     expect(screen.getByTestId('refresh-blocked-reason')).toHaveTextContent(
-      /0 requests remaining/,
+      /残りが0回/,
     )
 
     // Clock passes resetAt: the server snapshot is stale, so re-evaluate it
     // against the clock and fall back to the local counter immediately.
     await advanceTimersAsync(5000)
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 0/80',
+      '月間利用回数: 0/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 80/80',
+      '残り: 80/80回',
     )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
@@ -1429,7 +1429,7 @@ describe('FlightBoardScreen', () => {
     )
     expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年2月1日 00:00',
+      '次回リセット: 2027年2月1日 00:00',
     )
     expect(screen.getByTestId('refresh-button')).not.toBeDisabled()
     expect(
@@ -1442,10 +1442,10 @@ describe('FlightBoardScreen', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(1)
     expect(fetchFlights.mock.calls[0][0]).toBe('departure')
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 1/80',
+      '月間利用回数: 1/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 79/80',
+      '残り: 79/80回',
     )
     expect(screen.getByTestId('quota-display')).toHaveAttribute(
       'data-quota-source',
@@ -1480,19 +1480,19 @@ describe('FlightBoardScreen', () => {
       'local',
     )
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年2月1日 00:00',
+      '次回リセット: 2027年2月1日 00:00',
     )
     expect(screen.getByTestId('quota-reset-basis')).toHaveTextContent(
-      'Reset basis: 1st of every month (JST)',
+      'リセット基準: 毎月1日・日本時間',
     )
     expect(screen.getByTestId('quota-reset-caveat')).toHaveTextContent(
-      "May not match Aviationstack's own quota reset date",
+      'Aviationstack側の利用枠リセット日とは一致しない場合があります',
     )
     expect(screen.getByTestId('refresh-blocked-reason')).toBeInTheDocument()
 
@@ -1503,13 +1503,13 @@ describe('FlightBoardScreen', () => {
       'local',
     )
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 0/80',
+      '月間利用回数: 0/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 80/80',
+      '残り: 80/80回',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年3月1日 00:00',
+      '次回リセット: 2027年3月1日 00:00',
     )
     expect(
       screen.queryByTestId('refresh-blocked-reason'),
@@ -1545,13 +1545,13 @@ describe('FlightBoardScreen', () => {
       'server',
     )
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 80/80',
+      '月間利用回数: 80/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 0/80',
+      '残り: 0/80回',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年2月1日 00:00',
+      '次回リセット: 2027年2月1日 00:00',
     )
     expect(screen.getByTestId('quota-source')).toBeInTheDocument()
 
@@ -1562,13 +1562,13 @@ describe('FlightBoardScreen', () => {
       'local',
     )
     expect(screen.getByTestId('quota-used')).toHaveTextContent(
-      'Monthly usage: 0/80',
+      '月間利用回数: 0/80回',
     )
     expect(screen.getByTestId('quota-remaining')).toHaveTextContent(
-      'Remaining: 80/80',
+      '残り: 80/80回',
     )
     expect(screen.getByTestId('quota-reset')).toHaveTextContent(
-      'Next reset: 2027年3月1日 00:00',
+      '次回リセット: 2027年3月1日 00:00',
     )
     expect(screen.queryByTestId('quota-source')).not.toBeInTheDocument()
   })
@@ -1668,15 +1668,15 @@ describe('FlightBoardScreen', () => {
     ])
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: /DOMESTIC/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^国内線$/ }))
     expect(visibleRowIds()).toEqual(['dep-dom-early', 'dep-dom-late'])
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: /INTERNATIONAL/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^国際線$/ }))
     expect(visibleRowIds()).toEqual(['dep-intl-mid'])
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: /ALL/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^すべて$/ }))
     expect(visibleRowIds()).toEqual([
       'dep-dom-early',
       'dep-intl-mid',
@@ -1813,7 +1813,7 @@ describe('FlightBoardScreen language cycle', () => {
     return createStaticProvider(false, [departure], [arrival])
   }
 
-  it('starts in English, toggles to Japanese at 6s, back to English at 12s, and repeats', async () => {
+  it('keeps header, filters, and result summary in fixed Japanese while table copy cycles English -> Japanese -> English', async () => {
     useFakeBoardClock()
     const { provider, fetchFlights } = demoBoard()
     const onBack = vi.fn()
@@ -1826,51 +1826,68 @@ describe('FlightBoardScreen language cycle', () => {
     )
     await flushPromises()
 
-    // Initial English only.
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
-    expect(screen.getByText('TOKYO INTERNATIONAL AIRPORT')).toBeInTheDocument()
-    expect(screen.queryByText('羽田空港')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /戻る/ })).not.toBeInTheDocument()
-    expect(screen.getByTestId('direction-departure')).toHaveTextContent(
-      'DEPARTURES',
-    )
-    expect(screen.getByTestId('direction-arrival')).toHaveTextContent(
-      'ARRIVALS',
-    )
-    expect(screen.queryByText('出発')).not.toBeInTheDocument()
-    expect(screen.getByTestId('filter-all')).toHaveTextContent('ALL')
-    expect(screen.getByTestId('filter-domestic')).toHaveTextContent('DOMESTIC')
-    expect(screen.getByTestId('filter-international')).toHaveTextContent(
-      'INTERNATIONAL',
-    )
-    expect(screen.queryByText('すべて')).not.toBeInTheDocument()
-    expect(screen.queryByText('国内線')).not.toBeInTheDocument()
+    const expectFixedControlsJapanese = () => {
+      expect(screen.getByText('羽田空港')).toBeInTheDocument()
+      expect(screen.getByText('東京国際空港')).toBeInTheDocument()
+      expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('TOKYO INTERNATIONAL AIRPORT'),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /戻る/ })).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Back/ }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByTestId('direction-departure')).toHaveTextContent(
+        '出発',
+      )
+      expect(screen.getByTestId('direction-arrival')).toHaveTextContent(
+        '到着',
+      )
+      expect(screen.queryByText('DEPARTURES')).not.toBeInTheDocument()
+      expect(screen.queryByText('ARRIVALS')).not.toBeInTheDocument()
+      expect(screen.getByTestId('filter-all')).toHaveTextContent('すべて')
+      expect(screen.getByTestId('filter-domestic')).toHaveTextContent('国内線')
+      expect(screen.getByTestId('filter-international')).toHaveTextContent(
+        '国際線',
+      )
+      expect(screen.queryByText('ALL')).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('region', { name: '表示切替と検索' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('group', { name: '出発・到着の切替' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('group', { name: '国内・国際の絞り込み' }),
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText('検索')).toBeInTheDocument()
+      expect(screen.getByRole('searchbox')).toHaveAttribute(
+        'placeholder',
+        '便名・航空会社・行先・ステータス',
+      )
+      expect(
+        document.querySelector('.fb-iata')?.getAttribute('aria-label'),
+      ).toBe('空港コード HND')
+      expect(
+        screen.getByTestId('jst-clock').getAttribute('aria-label'),
+      ).toMatch(/^現在時刻 \d{2}:\d{2}:\d{2} JST$/)
+      expect(screen.getByTestId('demo-notice')).toHaveTextContent(
+        'DEMO表示：実在の運航情報ではありません',
+      )
+      expect(screen.getByTestId('refresh-button')).toHaveTextContent(
+        '出発を更新',
+      )
+      expect(screen.getByTestId('quota-display')).toHaveTextContent(
+        'DEMO（通信なし）',
+      )
+      expect(screen.getByTestId('result-count')).toHaveTextContent(
+        '表示中 1 件 / 全 1 件',
+      )
+    }
 
-    expect(
-      screen.getByRole('region', { name: 'Display switch and search' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('group', {
-        name: 'Switch between departures and arrivals',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('group', {
-        name: 'Filter domestic and international flights',
-      }),
-    ).toBeInTheDocument()
-    expect(screen.getByLabelText('Search')).toBeInTheDocument()
-    expect(screen.getByRole('searchbox')).toHaveAttribute(
-      'placeholder',
-      'Flight no., airline, destination, status',
-    )
-    expect(
-      document.querySelector('.fb-iata')?.getAttribute('aria-label'),
-    ).toBe('Airport code HND')
-    expect(
-      screen.getByTestId('jst-clock').getAttribute('aria-label'),
-    ).toMatch(/^Current time \d{2}:\d{2}:\d{2} JST$/)
+    expectFixedControlsJapanese()
+
+    // Initial table copy is English.
     expect(
       screen.getByRole('region', { name: 'Flight list' }),
     ).toBeInTheDocument()
@@ -1881,7 +1898,6 @@ describe('FlightBoardScreen language cycle', () => {
       'title',
       'Click to show flight details',
     )
-
     expect(
       screen.getAllByRole('columnheader').map((th) => th.textContent),
     ).toEqual([
@@ -1895,18 +1911,6 @@ describe('FlightBoardScreen language cycle', () => {
       'INFORMATION',
     ])
     expect(screen.queryByText('時刻')).not.toBeInTheDocument()
-    expect(screen.getByTestId('demo-notice')).toHaveTextContent(
-      'DEMO DISPLAY: Not real flight information',
-    )
-    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
-      'Refresh Departures',
-    )
-    expect(screen.getByTestId('quota-display')).toHaveTextContent(
-      'DEMO (no network)',
-    )
-    expect(screen.getByTestId('result-count')).toHaveTextContent(
-      'Showing 1 of 1 flights',
-    )
     expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveTextContent(
       'Scheduled',
     )
@@ -1921,50 +1925,16 @@ describe('FlightBoardScreen language cycle', () => {
     )
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    // 5999ms: still English.
+    // 5999ms: table still English, fixed controls still Japanese.
     await advanceTimersAsync(5999)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expectFixedControlsJapanese()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
 
-    // 6s: Japanese only.
+    // 6s: table switches to Japanese, fixed controls stay Japanese.
     await advanceTimersAsync(1)
-    expect(screen.getByText('羽田空港')).toBeInTheDocument()
-    expect(screen.getByText('東京国際空港')).toBeInTheDocument()
-    expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
-    expect(screen.queryByText('TOKYO INTERNATIONAL AIRPORT')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /戻る/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument()
-    expect(screen.getByTestId('direction-departure')).toHaveTextContent('出発')
-    expect(screen.getByTestId('direction-arrival')).toHaveTextContent('到着')
-    expect(screen.queryByText('DEPARTURES')).not.toBeInTheDocument()
-    expect(screen.queryByText('ARRIVALS')).not.toBeInTheDocument()
-    expect(screen.getByTestId('filter-all')).toHaveTextContent('すべて')
-    expect(screen.getByTestId('filter-domestic')).toHaveTextContent('国内線')
-    expect(screen.getByTestId('filter-international')).toHaveTextContent(
-      '国際線',
-    )
-    expect(screen.queryByText('ALL')).not.toBeInTheDocument()
-    expect(screen.queryByText('DOMESTIC')).not.toBeInTheDocument()
-
-    expect(
-      screen.getByRole('region', { name: '表示切替と検索' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('group', { name: '出発・到着の切替' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('group', { name: '国内・国際の絞り込み' }),
-    ).toBeInTheDocument()
-    expect(screen.getByLabelText('検索')).toBeInTheDocument()
-    expect(screen.getByRole('searchbox')).toHaveAttribute(
-      'placeholder',
-      '便名・航空会社・行先・ステータス',
-    )
-    expect(
-      document.querySelector('.fb-iata')?.getAttribute('aria-label'),
-    ).toBe('空港コード HND')
-    expect(
-      screen.getByTestId('jst-clock').getAttribute('aria-label'),
-    ).toMatch(/^現在時刻 \d{2}:\d{2}:\d{2} JST$/)
+    expectFixedControlsJapanese()
     expect(
       screen.getByRole('region', { name: '便一覧' }),
     ).toBeInTheDocument()
@@ -1975,7 +1945,6 @@ describe('FlightBoardScreen language cycle', () => {
       'title',
       'クリックで便の詳細を表示',
     )
-
     expect(
       screen.getAllByRole('columnheader').map((th) => th.textContent),
     ).toEqual([
@@ -1989,18 +1958,6 @@ describe('FlightBoardScreen language cycle', () => {
       '運航情報',
     ])
     expect(screen.queryByText('TIME')).not.toBeInTheDocument()
-    expect(screen.getByTestId('demo-notice')).toHaveTextContent(
-      'DEMO表示：実在の運航情報ではありません',
-    )
-    expect(screen.getByTestId('refresh-button')).toHaveTextContent(
-      '出発を更新',
-    )
-    expect(screen.getByTestId('quota-display')).toHaveTextContent(
-      'DEMO（通信なし）',
-    )
-    expect(screen.getByTestId('result-count')).toHaveTextContent(
-      '表示中 1 件 / 全 1 件',
-    )
     const rowJa = screen.getByTestId('flight-row-lang-dep-1')
     expect(rowJa).toHaveTextContent('定刻')
     expect(rowJa).not.toHaveTextContent('Scheduled')
@@ -2016,27 +1973,108 @@ describe('FlightBoardScreen language cycle', () => {
     )
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
-    // 12s: back to English.
+    // 12s: table back to English, fixed controls stay Japanese.
     await advanceTimersAsync(6000)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
-    expect(screen.queryByText('羽田空港')).not.toBeInTheDocument()
-    expect(screen.getByTestId('filter-all')).toHaveTextContent('ALL')
-    expect(screen.getByTestId('flight-row-lang-dep-1')).toHaveTextContent(
-      'Scheduled',
+    expectFixedControlsJapanese()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
+    expect(document.querySelector('caption')?.textContent).toBe(
+      'Haneda Airport departures',
     )
-    expect(screen.getByTestId('result-count')).toHaveTextContent(
-      'Showing 1 of 1 flights',
+    const rowEn = screen.getByTestId('flight-row-lang-dep-1')
+    expect(rowEn).toHaveTextContent('Scheduled')
+    expect(rowEn).toHaveTextContent('DOMESTIC')
+    expect(rowEn).toHaveTextContent('Osaka')
+    expect(rowEn).not.toHaveTextContent('定刻')
+    expect(document.querySelector('.fb-footer')).toHaveTextContent(
+      'All times are shown in Japan Standard Time (Asia/Tokyo).',
     )
 
-    // 18s: Japanese again (cycle repeats).
+    // 18s: table switches to Japanese again (cycle repeats).
     await advanceTimersAsync(6000)
-    expect(screen.getByText('羽田空港')).toBeInTheDocument()
-    expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
+    expectFixedControlsJapanese()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('時刻')
 
-    // 24s: English again.
+    // 24s: table switches back to English again.
     await advanceTimersAsync(6000)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expectFixedControlsJapanese()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
     expect(fetchFlights).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows raw Aviationstack 08:05+00:00 as 08:05 JST past and upcoming 09:30 at the top when now is 09:00 JST', async () => {
+    vi.useFakeTimers()
+    // 2027-01-02 09:00 JST = 2027-01-02T00:00:00.000Z
+    vi.setSystemTime(new Date('2027-01-02T00:00:00.000Z'))
+
+    const rawFlights = [
+      {
+        flight_date: '2027-01-02',
+        flight_status: 'scheduled',
+        departure: {
+          airport: 'Tokyo Haneda',
+          iata: 'HND',
+          terminal: '1',
+          gate: 'A1',
+          scheduled: '2027-01-02T08:05:00+00:00',
+          estimated: '2027-01-02T08:05:00+00:00',
+        },
+        arrival: { iata: 'ITM' },
+        airline: { name: 'All Nippon Airways', iata: 'NH' },
+        flight: { number: '101', iata: 'NH101' },
+      },
+      {
+        flight_date: '2027-01-02',
+        flight_status: 'scheduled',
+        departure: {
+          airport: 'Tokyo Haneda',
+          iata: 'HND',
+          terminal: '1',
+          gate: 'A2',
+          scheduled: '2027-01-02T09:30:00+00:00',
+          estimated: '2027-01-02T09:30:00+00:00',
+        },
+        arrival: { iata: 'CTS' },
+        airline: { name: 'All Nippon Airways', iata: 'NH' },
+        flight: { number: '102', iata: 'NH102' },
+      },
+    ]
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: vi.fn().mockResolvedValue({ data: rawFlights }),
+    } as unknown as Response)
+    const provider = createAviationstackProvider({
+      proxyUrl: 'https://proxy.example.com/api',
+      fetchImpl: fetchMock,
+    })
+
+    render(
+      <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
+    )
+    await flushPromises()
+
+    const rows = screen
+      .getAllByTestId(/^flight-row-/)
+      .map((row) => row.getAttribute('data-flight-id') ?? '')
+    expect(rows).toHaveLength(2)
+    // Upcoming 09:30 is at the top; 08:05 is in the past group below.
+    expect(rows[0]).toContain('NH102')
+    expect(rows[1]).toContain('NH101')
+
+    const upcomingRow = screen
+      .getAllByTestId(/^flight-row-/)[0]
+    const pastRow = screen.getAllByTestId(/^flight-row-/)[1]
+    expect(upcomingRow.querySelector('.fb-time-main')).toHaveTextContent('09:30')
+    expect(pastRow.querySelector('.fb-time-main')).toHaveTextContent('08:05')
+    expect(upcomingRow).not.toHaveTextContent('18:30')
+    expect(pastRow).not.toHaveTextContent('17:05')
   })
 
   it('localizes departure sublabels, gate change, headers, tooltip, and modal while keeping values identical', async () => {
@@ -2307,11 +2345,16 @@ describe('FlightBoardScreen language cycle', () => {
     render(<FlightBoardScreen provider={provider} storage={new MemoryStorage()} />)
     await flushPromises()
     expect(fetchFlights).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
 
     // 4s into the 6s English stage: data refreshes without any language change.
     await advanceTimersAsync(4000)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
     version = 1
     fireEvent.click(screen.getByTestId('refresh-button'))
     await flushPromises()
@@ -2319,12 +2362,16 @@ describe('FlightBoardScreen language cycle', () => {
     expect(screen.getByTestId('flight-row-refresh-dep')).toHaveTextContent(
       'DM602',
     )
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
 
     // 2s later (6s from mount) the original interval still fires: Japanese.
     await advanceTimersAsync(2000)
     expect(screen.getByText('羽田空港')).toBeInTheDocument()
-    expect(screen.queryByText('HANEDA AIRPORT')).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('時刻')
     expect(screen.getByTestId('flight-row-refresh-dep')).toHaveTextContent(
       'DM602',
     )
@@ -2336,7 +2383,9 @@ describe('FlightBoardScreen language cycle', () => {
     )
 
     await advanceTimersAsync(6000)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
     expect(fetchFlights).toHaveBeenCalledTimes(3)
   })
 
@@ -2374,8 +2423,11 @@ describe('FlightBoardScreen language cycle', () => {
       'true',
     )
     expect(screen.getByTestId('result-count')).toHaveTextContent(
-      'Showing 1 of 2 flights',
+      '表示中 1 件 / 全 2 件',
     )
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
     await advanceTimersAsync(6000)
@@ -2389,6 +2441,9 @@ describe('FlightBoardScreen language cycle', () => {
     expect(screen.getByTestId('filter-international')).toHaveTextContent(
       '国際線',
     )
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('時刻')
     expect(visibleRowIds()).toEqual(['persist-dom-1'])
     expect(screen.getByTestId('result-count')).toHaveTextContent(
       '表示中 1 件 / 全 2 件',
@@ -2396,15 +2451,18 @@ describe('FlightBoardScreen language cycle', () => {
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
     await advanceTimersAsync(6000)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
     expect(screen.getByRole('searchbox')).toHaveValue('DM')
     expect(screen.getByTestId('filter-domestic')).toHaveAttribute(
       'aria-pressed',
       'true',
     )
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
     expect(visibleRowIds()).toEqual(['persist-dom-1'])
     expect(screen.getByTestId('result-count')).toHaveTextContent(
-      'Showing 1 of 2 flights',
+      '表示中 1 件 / 全 2 件',
     )
     expect(fetchFlights).toHaveBeenCalledTimes(2)
 
@@ -2418,6 +2476,9 @@ describe('FlightBoardScreen language cycle', () => {
       'aria-pressed',
       'true',
     )
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('時刻')
     expect(visibleRowIds()).toEqual(['persist-dom-1'])
   })
 
@@ -2435,11 +2496,15 @@ describe('FlightBoardScreen language cycle', () => {
     })
     fireEvent.click(screen.getByTestId('filter-domestic'))
     expect(vi.getTimerCount()).toBe(timersAtMount)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
 
     // Exactly one switch at 6s (duplicate timers would toggle twice or early).
     await advanceTimersAsync(3000)
-    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('時刻')
     expect(vi.getTimerCount()).toBe(timersAtMount)
 
     fireEvent.change(screen.getByRole('searchbox'), {
@@ -2447,9 +2512,13 @@ describe('FlightBoardScreen language cycle', () => {
     })
     expect(vi.getTimerCount()).toBe(timersAtMount)
     await advanceTimersAsync(5999)
-    expect(screen.getByText('羽田空港')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('時刻')
     await advanceTimersAsync(1)
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('columnheader')[0].textContent,
+    ).toBe('TIME')
     expect(vi.getTimerCount()).toBe(timersAtMount)
   })
 
@@ -2461,7 +2530,7 @@ describe('FlightBoardScreen language cycle', () => {
       <FlightBoardScreen provider={provider} storage={new MemoryStorage()} />,
     )
     await flushPromises()
-    expect(screen.getByText('HANEDA AIRPORT')).toBeInTheDocument()
+    expect(screen.getByText('羽田空港')).toBeInTheDocument()
     expect(vi.getTimerCount()).toBeGreaterThan(0)
 
     unmount()
@@ -2714,6 +2783,7 @@ describe('FlightBoardScreen language cycle', () => {
     const titleNode = document.querySelector(
       '.fb-airport-name .fb-lang-fade',
     )
+    const tableHeaderNode = document.querySelector('.fb-th-label')
     fireEvent.click(row)
     const dialog = screen.getByRole('dialog')
     expect(
@@ -2740,12 +2810,15 @@ describe('FlightBoardScreen language cycle', () => {
       'fb-lang-fade',
     )
 
-    // The keyed wrapper remounts on language switch so the animation restarts.
+    // Fixed Japanese header does not remount or change on language switch.
+    // The table header keyed wrapper remounts so the animation restarts.
     await advanceTimersAsync(6000)
-    const nextTitleNode = document.querySelector(
-      '.fb-airport-name .fb-lang-fade',
-    )
-    expect(nextTitleNode).not.toBe(titleNode)
-    expect(nextTitleNode).toHaveTextContent('羽田空港')
+    expect(
+      document.querySelector('.fb-airport-name .fb-lang-fade'),
+    ).toBe(titleNode)
+    expect(titleNode).toHaveTextContent('羽田空港')
+    const nextTableHeaderNode = document.querySelector('.fb-th-label')
+    expect(nextTableHeaderNode).not.toBe(tableHeaderNode)
+    expect(nextTableHeaderNode).toHaveTextContent('時刻')
   })
 })

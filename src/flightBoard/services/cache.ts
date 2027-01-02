@@ -1,9 +1,9 @@
 import type { FlightDirection, FlightRecord } from '../types/flight'
 
-export const CACHE_KEY = 'flightBoard.cache.v1'
+export const CACHE_KEY = 'flightBoard.cache.v2'
 export const CACHE_TTL_MS = 30 * 60 * 1000
 
-const CACHE_VERSION = 1
+const CACHE_VERSION = 2
 
 export interface CachedFlights {
   records: FlightRecord[]

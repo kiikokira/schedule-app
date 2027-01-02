@@ -55,6 +55,8 @@ export function FlightBoardScreen({
   const clock = useClock()
   const { language } = useLanguageCycle()
   const labels = getBoardLabels(language).screen
+  // Header, filters, and the result summary are fixed Japanese controls.
+  const fixedScreenLabels = getBoardLabels('ja').screen
   const board = useFlightBoard({
     provider,
     storage,
@@ -172,7 +174,7 @@ export function FlightBoardScreen({
       data-status={board.mode === 'demo' ? 'demo' : effectiveStatus}
     >
       <FlightBoardHeader
-        language={language}
+        language="ja"
         clock={clock}
         mode={board.mode}
         status={effectiveStatus}
@@ -190,7 +192,7 @@ export function FlightBoardScreen({
       />
 
       <BoardFilters
-        language={language}
+        language="ja"
         direction={direction}
         onDirectionChange={setDirection}
         routeFilter={routeFilter}
@@ -295,8 +297,8 @@ export function FlightBoardScreen({
         ) : (
           <>
             <div className="fb-result-summary" data-testid="result-count">
-              <LanguageText language={language}>
-                {labels.resultSummary(
+              <LanguageText language="ja">
+                {fixedScreenLabels.resultSummary(
                   sortedFlights.length,
                   activeFlights.length,
                 )}

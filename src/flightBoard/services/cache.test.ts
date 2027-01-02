@@ -63,8 +63,8 @@ afterEach(() => {
 })
 
 describe('cache constants', () => {
-  it('uses the planned storage key and 30 minute TTL', () => {
-    expect(CACHE_KEY).toBe('flightBoard.cache.v1')
+  it('uses the v2 storage key and 30 minute TTL', () => {
+    expect(CACHE_KEY).toBe('flightBoard.cache.v2')
     expect(CACHE_TTL_MS).toBe(30 * 60 * 1000)
   })
 })
@@ -102,7 +102,7 @@ describe('loadCache / saveCache / clearCache', () => {
     const raw = localStorage.getItem(CACHE_KEY)
     expect(raw).not.toBeNull()
     expect(JSON.parse(raw ?? '{}')).toMatchObject({
-      version: 1,
+      version: 2,
       departure: { fetchedAt: '2027-01-01T00:05:00.000Z' },
       arrival: { fetchedAt: '2027-01-01T00:06:00.000Z' },
     })
@@ -151,12 +151,29 @@ describe('loadCache / saveCache / clearCache', () => {
     )
   })
 
+  it('ignores legacy v1 cache entries so old shifted times are not reused', () => {
+    const live = makeRecord()
+    localStorage.setItem(
+      'flightBoard.cache.v1',
+      JSON.stringify({
+        version: 1,
+        departure: { records: [live], fetchedAt: '2027-01-01T00:05:00.000Z' },
+        arrival: null,
+      }),
+    )
+
+    expect(loadCache()).toEqual({ departure: null, arrival: null })
+
+    saveCache('departure', [live], '2027-01-01T00:05:00.000Z')
+    expect(localStorage.getItem('flightBoard.cache.v1')).not.toBeNull()
+  })
+
   it('ignores demo records injected directly into localStorage', () => {
     const demo = makeDemoRecord()
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 1,
+        version: 2,
         departure: { records: [demo], fetchedAt: '2027-01-01T00:05:00.000Z' },
         arrival: null,
       }),
@@ -173,7 +190,7 @@ describe('loadCache / saveCache / clearCache', () => {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 1,
+        version: 2,
         departure: {
           records: [live, demo],
           fetchedAt: '2027-01-01T00:05:00.000Z',
@@ -238,7 +255,7 @@ describe('loadCache / saveCache / clearCache', () => {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        version: 1,
+        version: 2,
         departure: {
           records: [valid, nonString, missing],
           fetchedAt: '2027-01-01T00:05:00.000Z',

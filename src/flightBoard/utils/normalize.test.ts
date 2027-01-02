@@ -3,8 +3,10 @@ import {
   classifyRoute,
   normalizeAviationstackFlight,
   normalizeAviationstackFlights,
+  normalizeAviationstackTime,
   type AviationstackFlightRaw,
 } from './normalize'
+import { formatJstTime } from './time'
 
 const FETCHED_AT = '2027-01-01T00:05:00.000Z'
 
@@ -108,6 +110,58 @@ describe('classifyRoute', () => {
   })
 })
 
+describe('normalizeAviationstackTime', () => {
+  it('treats +00:00, Z, and offset-less values as HND local JST wall-clock time', () => {
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00+00:00')).toBe(
+      '2027-01-01T23:05:00.000Z',
+    )
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00Z')).toBe(
+      '2027-01-01T23:05:00.000Z',
+    )
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00')).toBe(
+      '2027-01-01T23:05:00.000Z',
+    )
+    expect(normalizeAviationstackTime('2027-01-02 08:05:00+00:00')).toBe(
+      '2027-01-01T23:05:00.000Z',
+    )
+    expect(normalizeAviationstackTime('2027-01-02 08:05:00')).toBe(
+      '2027-01-01T23:05:00.000Z',
+    )
+  })
+
+  it('keeps fractional seconds and its resulting JST display', () => {
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00.5+00:00')).toBe(
+      '2027-01-01T23:05:00.500Z',
+    )
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00.123456Z')).toBe(
+      '2027-01-01T23:05:00.123Z',
+    )
+    expect(formatJstTime('2027-01-02T08:05:00+00:00')).toBe('17:05')
+    expect(
+      formatJstTime(normalizeAviationstackTime('2027-01-02T08:05:00+00:00')),
+    ).toBe('08:05')
+  })
+
+  it('preserves the true instant for explicit non-UTC offsets', () => {
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00+09:00')).toBe(
+      '2027-01-01T23:05:00.000Z',
+    )
+    expect(normalizeAviationstackTime('2027-01-02T08:05:00-05:00')).toBe(
+      '2027-01-02T13:05:00.000Z',
+    )
+  })
+
+  it('returns null for missing values and preserves invalid strings trimmed', () => {
+    expect(normalizeAviationstackTime(null)).toBeNull()
+    expect(normalizeAviationstackTime(undefined)).toBeNull()
+    expect(normalizeAviationstackTime('   ')).toBeNull()
+    expect(normalizeAviationstackTime('  not-a-time  ')).toBe('not-a-time')
+    expect(normalizeAviationstackTime('2027-02-30T08:05:00+00:00')).toBe(
+      '2027-02-30T08:05:00+00:00',
+    )
+  })
+})
+
 describe('normalizeAviationstackFlight', () => {
   it('normalizes a departure record using the direction own times/terminal/gate', () => {
     const record = normalizeAviationstackFlight(makeRaw(), 'departure', FETCHED_AT)
@@ -122,8 +176,8 @@ describe('normalizeAviationstackFlight', () => {
       origin: 'HND',
       destination: 'ITM',
       domesticOrInternational: 'domestic',
-      scheduledTime: '2027-01-01T10:00:00.000Z',
-      estimatedTime: '2027-01-01T10:00:00.000Z',
+      scheduledTime: '2027-01-01T01:00:00.000Z',
+      estimatedTime: '2027-01-01T01:00:00.000Z',
       actualTime: null,
       terminal: '1',
       gate: 'A12',
@@ -172,6 +226,60 @@ describe('normalizeAviationstackFlight', () => {
     expect(arrival?.gate).toBe('B07')
     expect(arrival?.origin).toBe('HND')
     expect(arrival?.destination).toBe('ITM')
+  })
+
+  it('normalizes raw HND departure times to true UTC so 08:05+00:00 displays 08:05 JST, not 17:05', () => {
+    const raw = makeRaw({
+      flight_status: 'scheduled',
+      departure: {
+        iata: 'HND',
+        terminal: '1',
+        gate: 'A12',
+        scheduled: '2027-01-02T08:05:00+00:00',
+        estimated: '2027-01-02T08:20:00+00:00',
+        actual: '2027-01-02T08:10:00+00:00',
+      },
+      arrival: {
+        iata: 'ITM',
+        scheduled: '2027-01-02T09:15:00+00:00',
+        estimated: '2027-01-02T09:15:00+00:00',
+      },
+    })
+    const record = normalizeAviationstackFlight(raw, 'departure', FETCHED_AT)
+    expect(record).not.toBeNull()
+    expect(record?.scheduledTime).toBe('2027-01-01T23:05:00.000Z')
+    expect(record?.estimatedTime).toBe('2027-01-01T23:20:00.000Z')
+    expect(record?.actualTime).toBe('2027-01-01T23:10:00.000Z')
+    expect(formatJstTime(record?.scheduledTime)).toBe('08:05')
+    expect(formatJstTime(record?.estimatedTime)).toBe('08:20')
+    expect(formatJstTime(record?.actualTime)).toBe('08:10')
+    expect(record?.status).toBe('Delayed')
+  })
+
+  it('normalizes arrival direction from the arrival side and invalid times are preserved', () => {
+    const raw = makeRaw({
+      departure: {
+        iata: 'ITM',
+        scheduled: '2027-01-02T07:00:00+00:00',
+      },
+      arrival: {
+        iata: 'HND',
+        scheduled: '2027-01-02T08:05:00+00:00',
+        estimated: 'not-a-time',
+        actual: 'bad-actual',
+      },
+    })
+    const arrival = normalizeAviationstackFlight(raw, 'arrival', FETCHED_AT)
+    expect(arrival?.scheduledTime).toBe('2027-01-01T23:05:00.000Z')
+    expect(formatJstTime(arrival?.scheduledTime)).toBe('08:05')
+    expect(arrival?.estimatedTime).toBe('not-a-time')
+    expect(formatJstTime(arrival?.estimatedTime)).toBe('—')
+    expect(arrival?.actualTime).toBe('bad-actual')
+    expect(formatJstTime(arrival?.actualTime)).toBe('—')
+
+    const departure = normalizeAviationstackFlight(raw, 'departure', FETCHED_AT)
+    expect(departure?.scheduledTime).toBe('2027-01-01T22:00:00.000Z')
+    expect(formatJstTime(departure?.scheduledTime)).toBe('07:00')
   })
 
   it('classifies international and unknown routes', () => {

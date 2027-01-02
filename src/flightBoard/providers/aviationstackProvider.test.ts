@@ -367,7 +367,7 @@ describe('createAviationstackProvider', () => {
       direction: 'arrival',
       terminal: '2',
       gate: 'B07',
-      scheduledTime: '2027-01-01T02:05:00.000Z',
+      scheduledTime: '2026-12-31T17:05:00.000Z',
       source: 'aviationstack',
     })
   })

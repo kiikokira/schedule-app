@@ -163,6 +163,90 @@ function isThreeLetterIata(code: string | null): code is string {
   return code !== null && /^[A-Z]{3}$/.test(code)
 }
 
+const JST_OFFSET_MINUTES = 9 * 60
+
+const AVIATIONSTACK_TIME_RE =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(?:(Z)|([+-])(\d{2}):?(\d{2}))?$/i
+
+/**
+ * Converts an Aviationstack timestamp into a true UTC ISO instant (or the
+ * trimmed original string when unparseable, so the formatter shows `—`).
+ *
+ * Aviationstack emits airport local wall-clock times with a `+00:00`/`Z`
+ * suffix (or no offset). The board only uses HND-side times, so wall-clock
+ * values with a UTC-looking suffix (or no suffix) are interpreted as
+ * Asia/Tokyo (JST) wall-clock time. Explicit non-UTC offsets such as `+09:00`
+ * already identify a true instant and are preserved as that instant.
+ */
+export function normalizeAviationstackTime(
+  value: string | null | undefined,
+): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (trimmed === '') return null
+
+  const match = AVIATIONSTACK_TIME_RE.exec(trimmed)
+  if (!match) return trimmed
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  const second = match[6] === undefined ? 0 : Number(match[6])
+  const fraction = match[7] ?? ''
+  const millisecond =
+    fraction === '' ? 0 : Number(fraction.slice(0, 3).padEnd(3, '0'))
+  const offsetSign = match[9]
+  const offsetHour = match[10] === undefined ? 0 : Number(match[10])
+  const offsetMinute = match[11] === undefined ? 0 : Number(match[11])
+
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59 ||
+    offsetHour > 23 ||
+    offsetMinute > 59
+  ) {
+    return trimmed
+  }
+
+  const wallUtcMs = Date.UTC(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+    second,
+    millisecond,
+  )
+  const check = new Date(wallUtcMs)
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hour ||
+    check.getUTCMinutes() !== minute ||
+    check.getUTCSeconds() !== second
+  ) {
+    return trimmed
+  }
+
+  // No offset, `Z`, or a zero UTC offset: wall-clock time is HND local (JST).
+  const offsetTotalMinutes = offsetHour * 60 + offsetMinute
+  if (!offsetSign || offsetTotalMinutes === 0) {
+    return new Date(wallUtcMs - JST_OFFSET_MINUTES * 60000).toISOString()
+  }
+
+  // Explicit non-UTC offset: already a true instant, preserve it.
+  const sign = offsetSign === '+' ? 1 : -1
+  return new Date(wallUtcMs - sign * offsetTotalMinutes * 60000).toISOString()
+}
+
 /**
  * Conservative domestic/international classification:
  * - both endpoints in the JP airport set -> domestic
@@ -263,9 +347,11 @@ export function normalizeAviationstackFlight(
   const origin = cleanString(departure?.iata)?.toUpperCase() ?? null
   const destination = cleanString(arrival?.iata)?.toUpperCase() ?? null
   const flightDate = cleanString(raw.flight_date)
-  const scheduledTime = cleanString(side?.scheduled)
-  const estimatedTime = cleanString(side?.estimated)
-  const actualTime = cleanString(side?.actual)
+  // Normalize Aviationstack's local wall-clock strings before deriving status
+  // and storing true UTC instants.
+  const scheduledTime = normalizeAviationstackTime(side?.scheduled)
+  const estimatedTime = normalizeAviationstackTime(side?.estimated)
+  const actualTime = normalizeAviationstackTime(side?.actual)
 
   const status = mapFlightStatus(
     raw.flight_status,
