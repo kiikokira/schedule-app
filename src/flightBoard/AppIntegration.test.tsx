@@ -10,7 +10,7 @@ it('opens the flight board from the header button in DEMO mode and returns home'
   localStorage.clear()
   render(<App />)
 
-  const openButton = screen.getByTestId('open-flight-board')
+  const openButton = await screen.findByTestId('open-flight-board')
   expect(openButton).toHaveTextContent('羽田 LIVE BOARD')
 
   fireEvent.click(openButton)

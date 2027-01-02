@@ -29,7 +29,7 @@ import { autoForfeitPastSlots } from './data/seasonStore'
 import { db } from './db/database'
 import { loadFocusPeriods, selectedBookIds } from './data/focusPeriods'
 import { evaluateRecentDays, maybeNotifyYesterdayMiss } from './lib/penaltyEvaluate'
-import { migratePolaris2DeadlineOnce } from './lib/annualPlanMigration'
+import { syncAnnualPlanScheduleOnce } from './lib/annualPlanSync'
 import './styles.css'
 
 type Route =
@@ -68,6 +68,9 @@ export default function App() {
     return { name: 'home' }
   })
 
+  // 年間計画同期が終わるまで本体を描画しない（各画面が同期後の値を読むため）
+  const [ready, setReady] = useState(false)
+
   // 起動時に過去日の「当日上書き」を、ユーザーが画面を見る前にバックグラウンドで削除する
   useEffect(() => {
     void prunePastOverrides(todayStr())
@@ -91,9 +94,18 @@ export default function App() {
     void takeAutoSnapshotIfNeeded().catch(() => {})
   }, [])
 
-  // 英文法ポラリス2の期限を 2027-01-02 へ一度きり移行する
+  // 起動時に年間計画の日付を保存済み本・スケジュールへ一度だけ同期し、完了後に本体を描画する。
+  // 失敗しても描画を継続する（同期の失敗で起動を壊さない）。
   useEffect(() => {
-    void migratePolaris2DeadlineOnce().catch(() => {})
+    void (async () => {
+      try {
+        await syncAnnualPlanScheduleOnce()
+      } catch {
+        // 同期の失敗で起動を壊さない
+      } finally {
+        setReady(true)
+      }
+    })()
   }, [])
 
   // 起動時にその日から3日分の開始予定を登録・予約投稿する。「今日の計画」を開かなくても
@@ -154,6 +166,10 @@ export default function App() {
   }, [route.name])
 
   const editBook = route.name === 'edit' ? books.find((b) => b.id === route.bookId) : undefined
+
+  if (!ready) {
+    return <div />
+  }
 
   return (
     <>
