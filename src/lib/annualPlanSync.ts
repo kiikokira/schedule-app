@@ -81,9 +81,11 @@ async function syncScheduleOnce(
   if (hasValidStoredSchedule()) {
     let entriesChanged = false
     const next = loadSchedule().map((entry) => {
+      // bookId があれば catalogId にはフォールバックしない（entryKey と同じく bookId 優先）
       const target =
-        targets.find((t) => entry.catalogId !== undefined && t.catalogId === entry.catalogId) ??
-        (entry.bookId !== undefined ? targetByBookId.get(entry.bookId) : undefined)
+        entry.bookId !== undefined
+          ? targetByBookId.get(entry.bookId)
+          : targets.find((t) => entry.catalogId !== undefined && t.catalogId === entry.catalogId)
       if (!target) return entry
       if (entry.startDate === target.startDate && entry.deadline === target.deadline) {
         return entry

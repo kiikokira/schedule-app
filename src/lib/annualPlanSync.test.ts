@@ -421,4 +421,97 @@ describe('syncRemainingScheduleOnce', () => {
     expect((await db.books.get('book-leap'))?.deadline).toBe('2026-02-01')
     expect(localStorage.getItem(REMAINING_SCHEDULE_SYNC_KEY)).toBeNull()
   })
+
+  it('does not overwrite a both-keys entry whose bookId is an annual plan book, even if its catalogId is a remaining book', async () => {
+    await db.books.add(makeBook())
+    localStorage.setItem(
+      SCHEDULE_STORAGE_KEY,
+      JSON.stringify([
+        {
+          bookId: 'book-polaris-2',
+          catalogId: 'leap',
+          startDate: '2026-01-01',
+          deadline: '2026-02-01',
+          note: '年間計画の本のエントリ',
+        },
+      ]),
+    )
+
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(false)
+    expect(storedSchedule()).toEqual([
+      {
+        bookId: 'book-polaris-2',
+        catalogId: 'leap',
+        startDate: '2026-01-01',
+        deadline: '2026-02-01',
+        note: '年間計画の本のエントリ',
+      },
+    ])
+  })
+
+  it('overwrites a both-keys entry by bookId with leap SCHEDULE dates, even if its catalogId is an annual plan book', async () => {
+    await db.books.add(
+      makeBook({ id: 'book-leap', title: '改訂版 必携 英単語 LEAP', catalogId: 'leap' }),
+    )
+    localStorage.setItem(
+      SCHEDULE_STORAGE_KEY,
+      JSON.stringify([
+        {
+          bookId: 'book-leap',
+          catalogId: 'eibunpo-polaris-2',
+          startDate: '2026-01-01',
+          deadline: '2026-02-01',
+          note: 'LEAPのエントリ',
+          completed: true,
+        },
+      ]),
+    )
+
+    const changed = await syncRemainingScheduleOnce(NOW)
+
+    expect(changed).toBe(true)
+    expect(storedSchedule()).toEqual([
+      {
+        bookId: 'book-leap',
+        catalogId: 'eibunpo-polaris-2',
+        startDate: '2026-10-06',
+        deadline: '2026-10-25',
+        note: 'LEAPのエントリ',
+        completed: true,
+      },
+    ])
+  })
+
+  it('v1 does not overwrite a both-keys entry whose bookId is a remaining book, even if its catalogId is an annual plan book', async () => {
+    await db.books.add(
+      makeBook({ id: 'book-leap', title: '改訂版 必携 英単語 LEAP', catalogId: 'leap' }),
+    )
+    localStorage.setItem(
+      SCHEDULE_STORAGE_KEY,
+      JSON.stringify([
+        {
+          bookId: 'book-leap',
+          catalogId: 'eibunpo-polaris-2',
+          startDate: '2026-01-01',
+          deadline: '2026-02-01',
+          note: 'LEAPのエントリ',
+        },
+      ]),
+    )
+
+    const changed = await syncAnnualPlanScheduleOnce(NOW)
+
+    expect(changed).toBe(false)
+    expect(storedSchedule()).toEqual([
+      {
+        bookId: 'book-leap',
+        catalogId: 'eibunpo-polaris-2',
+        startDate: '2026-01-01',
+        deadline: '2026-02-01',
+        note: 'LEAPのエントリ',
+      },
+    ])
+  })
 })
