@@ -238,14 +238,15 @@ it('syncs remaining schedule dates after the annual plan sync before rendering h
 
   render(<App />)
 
+  // v2 が SCHEDULE の日付（2026-10-06〜2026-10-25）を入れた後に v3 が改訂表の日付で上書きする
   await waitFor(() => {
-    expect(screen.getAllByText(/期限 2026-10-25（/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/期限 2028-02-05（/).length).toBeGreaterThan(0)
   })
   expect(screen.queryByText(/期限 2026-02-01（/)).toBeNull()
   const leap = await db.books.get('book-leap')
-  expect(leap?.startDate).toBe('2026-10-06')
-  expect(leap?.deadline).toBe('2026-10-25')
-  // 年間計画の本は SCHEDULE の値（2026-10-01〜2026-10-10）に巻き戻らない
+  expect(leap?.startDate).toBe('2027-01-02')
+  expect(leap?.deadline).toBe('2028-02-05')
+  // 年間計画の本は SCHEDULE の値に巻き戻らない（改訂後の年間計画の日付のまま）
   const polaris = await db.books.get('book-polaris-2')
   expect(polaris?.startDate).toBe('2026-12-30')
   expect(polaris?.deadline).toBe('2027-01-02')
@@ -255,12 +256,103 @@ it('syncs remaining schedule dates after the annual plan sync before rendering h
     deadline: string
   }[]
   expect(schedule.find((e) => e.catalogId === 'leap')).toMatchObject({
-    startDate: '2026-10-06',
-    deadline: '2026-10-25',
+    startDate: '2027-01-02',
+    deadline: '2028-02-05',
   })
   expect(schedule.find((e) => e.catalogId === 'eibunpo-polaris-2')).toMatchObject({
     startDate: '2026-12-30',
     deadline: '2027-01-02',
+  })
+})
+
+it('syncs the revised annual plan dates (v3) into books, schedule, and home display after v1 and v2', async () => {
+  await db.books.clear()
+  await db.records.clear()
+  await db.cycleRecords.clear()
+  localStorage.clear()
+  const now = '2026-12-01T00:00:00.000Z'
+  await db.books.bulkAdd([
+    {
+      id: 'book-leap',
+      title: '改訂版 必携 英単語 LEAP',
+      subject: '英単語',
+      totalPages: 576,
+      catalogId: 'leap',
+      startDate: '2026-01-01',
+      deadline: '2026-02-01',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'book-kaishaku-70',
+      title: '入門 英文解釈の技術70',
+      subject: '構文・解釈',
+      totalPages: 197,
+      catalogId: 'nyumon-kaishaku-70',
+      startDate: '2026-01-01',
+      deadline: '2026-02-01',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'book-rules-1',
+      title: '関正生のThe Rules英語長文問題集1 入試基礎',
+      subject: '長文',
+      totalPages: 208,
+      catalogId: 'the-rules-1',
+      startDate: '2026-01-01',
+      deadline: '2026-02-01',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+  localStorage.setItem(
+    'schedule-app-schedule',
+    JSON.stringify([
+      { catalogId: 'leap', startDate: '2026-01-01', deadline: '2026-02-01' },
+      { catalogId: 'nyumon-kaishaku-70', startDate: '2026-01-01', deadline: '2026-02-01' },
+      { catalogId: 'the-rules-1', startDate: '2026-01-01', deadline: '2026-02-01' },
+    ]),
+  )
+
+  render(<App />)
+
+  // 表示: 改訂表の期限になっている
+  await waitFor(() => {
+    expect(screen.getAllByText(/期限 2028-02-05（/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/期限 2027-01-20（/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/期限 2027-02-06（/).length).toBeGreaterThan(0)
+  })
+  expect(screen.queryByText(/期限 2026-02-01（/)).toBeNull()
+
+  // DB の本: 改訂表の日付になっている
+  const leap = await db.books.get('book-leap')
+  expect(leap?.startDate).toBe('2027-01-02')
+  expect(leap?.deadline).toBe('2028-02-05')
+  const kaishaku70 = await db.books.get('book-kaishaku-70')
+  expect(kaishaku70?.startDate).toBe('2027-01-03')
+  expect(kaishaku70?.deadline).toBe('2027-01-20')
+  const rules1 = await db.books.get('book-rules-1')
+  expect(rules1?.startDate).toBe('2027-01-21')
+  expect(rules1?.deadline).toBe('2027-02-06')
+
+  // 保存スケジュール: 改訂表の日付になっている
+  const schedule = JSON.parse(localStorage.getItem('schedule-app-schedule') ?? '[]') as {
+    catalogId?: string
+    startDate: string
+    deadline: string
+  }[]
+  expect(schedule.find((e) => e.catalogId === 'leap')).toMatchObject({
+    startDate: '2027-01-02',
+    deadline: '2028-02-05',
+  })
+  expect(schedule.find((e) => e.catalogId === 'nyumon-kaishaku-70')).toMatchObject({
+    startDate: '2027-01-03',
+    deadline: '2027-01-20',
+  })
+  expect(schedule.find((e) => e.catalogId === 'the-rules-1')).toMatchObject({
+    startDate: '2027-01-21',
+    deadline: '2027-02-06',
   })
 })
 
