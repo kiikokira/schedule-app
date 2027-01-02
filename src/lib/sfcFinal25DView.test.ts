@@ -31,9 +31,11 @@ import {
 import {
   drawFinal25DBase,
   drawFinal25DLabels,
+  shadeFinal25DColor,
   type Final25DPlacedLabel,
   type Final25DRect,
 } from './sfcFinal25DArt'
+import type { Final25DBuilding } from './sfcFinal25DData'
 import { SHUTTLE_STOPS } from './sfcShuttleRoute'
 import { SHUTTLE_BUS_WIDTH, shuttleGlbDrawRect } from './sfcShuttleBus'
 import type {
@@ -72,6 +74,38 @@ import {
   resolveEntranceAccessPoint,
   type Final25DInteractionInfo,
 } from './sfcFinal25DFacilities'
+
+// drawFinal25DBuilding の bid ハッシュ色調ゆらぎを再現し、このテストで
+// 期待する壁グラデーション最明部・屋根色を厳密に特定するためのヘルパ。
+function mulberry32ForTest(seed: number): () => number {
+  let s = seed | 0
+  return () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+function hashSeedForTest(text: string): number {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+function expectedBuildingMaterialColors(b: Final25DBuilding): {
+  wallTop: string
+  band: string
+  roof: string
+} {
+  const rng = mulberry32ForTest(hashSeedForTest(b.bid))
+  const wallFactor = 0.95 + rng() * 0.05
+  const bandFactor = 0.95 + rng() * 0.1
+  const roofFactor = 0.95 + rng() * 0.1
+  return {
+    wallTop: shadeFinal25DColor(b.colors.wall, wallFactor),
+    band: shadeFinal25DColor(b.colors.band, bandFactor),
+    roof: shadeFinal25DColor(b.colors.roof, roofFactor),
+  }
+}
 
 describe('Phase 5 canvas pixel budget (display + offscreen cache)', () => {
   it('1x cache matches the 1626x1462 base canvas exactly', () => {
@@ -2542,8 +2576,12 @@ describe('Task 3 Final25D controller player integration', () => {
     const data = sharedMapData()
     const geometry = buildFinal25DGeometry(data)
     const enhancedGrid = createFinal25DEnhancedWalkGrid(data)
-    let occluded: { bid: string; point: { x: number; y: number }; wall: string; roof: string } | null =
-      null
+    let occluded: {
+      bid: string
+      point: { x: number; y: number }
+      wallTop: string
+      roof: string
+    } | null = null
     // Phase 18: initial outdoor states are validated against the walk grid
     // (createFinal25DPlayerState snaps/rejects non-walkable points), so pick a
     // standable cell that is still occluded by a building's projected wall/roof.
@@ -2561,11 +2599,12 @@ describe('Task 3 Final25D controller player integration', () => {
         if (occludingIds.length === 0) continue
         const entry = geometry.byBid.get(occludingIds[0]!)
         if (!entry) continue
+        const material = expectedBuildingMaterialColors(entry.building)
         occluded = {
           bid: entry.building.bid,
           point,
-          wall: entry.building.colors.wall,
-          roof: entry.building.colors.roof,
+          wallTop: material.wallTop,
+          roof: material.roof,
         }
         break
       }
@@ -2592,7 +2631,10 @@ describe('Task 3 Final25D controller player integration', () => {
     )
     const beforeLabels = firstLabel === -1 ? afterSprite : afterSprite.slice(0, firstLabel)
     const wallIndex = beforeLabels.findIndex(
-      (op) => op.type === 'fill' && op.fillStyle === occluded!.wall,
+      (op) =>
+        op.type === 'fill' &&
+        op.fillStyle.startsWith('linear-gradient(') &&
+        op.fillStyle.includes(`0:${occluded!.wallTop}`),
     )
     const roofIndex = beforeLabels.findIndex(
       (op) => op.type === 'fill' && op.fillStyle === occluded!.roof,
@@ -2621,7 +2663,10 @@ describe('Task 3 Final25D controller player integration', () => {
     )
     const beforeLabels2 = firstLabel2 === -1 ? after2 : after2.slice(0, firstLabel2)
     const buildingColors = new Set(
-      data.buildings.flatMap((b) => [b.colors.wall, b.colors.band, b.colors.roof]),
+      data.buildings.flatMap((b) => {
+        const material = expectedBuildingMaterialColors(b)
+        return [material.band, material.roof]
+      }),
     )
     const buildingFillsAfterPlayer = beforeLabels2.filter(
       (op) => op.type === 'fill' && buildingColors.has(op.fillStyle),
@@ -3333,8 +3378,9 @@ describe('Task 3 shuttle bus integration in Final25DViewController', () => {
     expect(roadColoredFills).toBe(expectedRoadFills + 1)
     // 4停留所マーカー円（外側リング7px・内側4.5px）は静的レイヤーに残る
     const allFills = ops.filter((o) => o.type === 'fill')
-    // 旧1340件 + 地面質感2249件（背景302＋緑365＋道路1448＋運動134、水面はグラデーションで置換し件数不変）
-    expect(allFills).toHaveLength(3589)
+    // 地面質感2249件（背景302＋緑365＋道路1448＋運動134）＋地上301＋シャトル9＋影81
+    // ＋建物1956（壁434＋帯868（基本434＋overlay434）＋屋根81＋屋根speckle573）= 4596
+    expect(allFills).toHaveLength(4596)
     const markerInnerFills = allFills.filter((o) => o.fillStyle === '#2f6f5e')
     expect(markerInnerFills).toHaveLength(SHUTTLE_STOPS.length)
     // 停留所ラベルは静的レイヤーに描かれない（画面空間の最終ラベル層へ移動）

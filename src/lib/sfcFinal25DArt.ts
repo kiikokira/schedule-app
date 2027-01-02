@@ -128,6 +128,17 @@ function fillColorToHex(fill: string): string | null {
   return `#${ch(m[1])}${ch(m[2])}${ch(m[3])}`
 }
 
+/**
+ * #hex / rgb(r,g,b) の色を factor 倍して #rrggbb で返す純粋関数。
+ * 解釈できない色形式や非有限 factor の場合は入力色をそのまま返す。
+ */
+export function shadeFinal25DColor(color: string, factor: number): string {
+  if (!Number.isFinite(factor)) return color
+  const hex = fillColorToHex(color)
+  if (!hex) return color
+  return scaleHexColor(hex, factor, factor, factor) ?? color
+}
+
 /** clip が使える環境でのみ形状内にクリップする（無ければ pointInRings 側で担保）。 */
 function clipToPath(ctx: CanvasRenderingContext2D, d: string): boolean {
   if (typeof ctx.clip !== 'function') return false
@@ -515,16 +526,84 @@ function drawWaterShape(
   ctx.globalAlpha = 1
 }
 
-/** 建物1棟を壁→バンド→屋根の順で論理座標に描く。 */
+// 屋根: 元の屋根色から channel ±5%以内の粒だけを控えめに重ねる（色相は変えない）。
+const ROOF_TEXTURE_LAYERS: readonly TextureLayer[] = [
+  { factors: [1.04, 1.03, 1.02], weight: 0.3, sizeMin: 1.8, sizeMax: 3.2, alpha: 0.45 },
+  { factors: [0.95, 0.95, 0.95], weight: 0.35, sizeMin: 1.8, sizeMax: 3.2, alpha: 0.5 },
+  { factors: [0.99, 0.98, 0.97], weight: 0.2, sizeMin: 1.6, sizeMax: 2.8, alpha: 0.4 },
+  { factors: [1.02, 0.99, 0.96], weight: 0.15, sizeMin: 1.8, sizeMax: 3, alpha: 0.4 },
+]
+const BAND_OVERLAY_ALPHA = 0.35
+const ROOF_PARAPET_WIDTH = 3
+
+function parapetStrokeFor(roofColor: string): string {
+  const hex = fillColorToHex(roofColor)
+  if (!hex) return 'rgba(70,64,54,0.38)'
+  const r = parseInt(hex.slice(1, 3), 16)
+  const g = parseInt(hex.slice(3, 5), 16)
+  const b = parseInt(hex.slice(5, 7), 16)
+  return `rgba(${r},${g},${b},0.38)`
+}
+
+/**
+ * 建物1棟を壁→バンド→屋根の順で論理座標に描く。
+ * 色調ゆらぎは bid ハッシュ由来で wall/band/roof それぞれ ±5%以内
+ * （壁は最明部が現行JSON色を超えないよう 0.95〜1.0 に収める）。
+ * 壁は上部明→下部暗の垂直グラデーション、屋根は控えめなspeckle＋半透明パラペット、
+ * bandは既存形状への暗色overlayのみ（窓・設備の新規追加なし）。
+ */
 export function drawFinal25DBuilding(ctx: CanvasRenderingContext2D, b: Final25DBuilding): void {
-  for (const d of b.walls) drawPath(ctx, d, { fill: b.colors.wall })
-  for (const d of b.bands) drawPath(ctx, d, { fill: b.colors.band })
+  const rng = mulberry32(hashSeed(b.bid))
+  const wallFactor = 0.95 + rng() * 0.05
+  const bandFactor = 0.95 + rng() * 0.1
+  const roofFactor = 0.95 + rng() * 0.1
+  const wallTop = shadeFinal25DColor(b.colors.wall, wallFactor)
+  const wallBaseHex = fillColorToHex(b.colors.wall)
+  const wallBottom = shadeFinal25DColor(b.colors.wall, wallFactor * 0.86)
+  for (const d of b.walls) {
+    let fill: string | CanvasGradient = wallTop
+    const rings = parsePathRings(d)
+    const bbox = rings.length > 0 ? ringsBBox(rings) : null
+    if (bbox && wallBaseHex && typeof ctx.createLinearGradient === 'function') {
+      try {
+        const g = ctx.createLinearGradient(0, bbox.minY, 0, bbox.maxY)
+        if (g && typeof g.addColorStop === 'function') {
+          g.addColorStop(0, wallTop)
+          g.addColorStop(1, wallBottom)
+          fill = g
+        }
+      } catch {
+        fill = wallTop
+      }
+    }
+    drawPath(ctx, d, { fill })
+  }
+  const bandColor = shadeFinal25DColor(b.colors.band, bandFactor)
+  const bandOverlayColor = shadeFinal25DColor(b.colors.band, bandFactor * 0.9)
+  for (const d of b.bands) {
+    drawPath(ctx, d, { fill: bandColor })
+    ctx.save()
+    ctx.globalAlpha = BAND_OVERLAY_ALPHA
+    drawPath(ctx, d, { fill: bandOverlayColor })
+    ctx.restore()
+    ctx.globalAlpha = 1
+  }
+  const roofColor = shadeFinal25DColor(b.colors.roof, roofFactor)
+  const roofTextureBase = fillColorToHex(b.colors.roof) ?? roofColor
+  const parapetStroke = parapetStrokeFor(roofColor)
   for (const d of b.roofs) {
     drawPath(ctx, d, {
-      fill: b.colors.roof,
+      fill: roofColor,
       stroke: b.colors.stroke,
       strokeWidth: b.colors.strokeWidth,
     })
+    drawShapeTexture(ctx, { d, fill: roofTextureBase }, ROOF_TEXTURE_LAYERS, {
+      seedSalt: 0x524f4f46,
+      minCount: 4,
+      maxCount: 20,
+      perArea: 350,
+    })
+    drawPath(ctx, d, { stroke: parapetStroke, strokeWidth: ROOF_PARAPET_WIDTH })
   }
 }
 
